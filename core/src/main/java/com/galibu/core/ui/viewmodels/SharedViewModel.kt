@@ -19,6 +19,39 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/**
+ * Consulta directa abierta desde el directorio pero todavía no enviada.
+ * No existe en el backend: el hilo se crea recién con el primer mensaje.
+ */
+data class DirectChatDraft(
+    val proId: String,
+    val proName: String,
+    val proSpecialty: String,
+    val address: String,
+    val department: String,
+    val municipality: String,
+    val clientId: String,
+    val clientName: String
+) {
+    fun toJobRequest(): JobRequest = JobRequest(
+        id = directDraftJobId(proId),
+        category = proSpecialty,
+        title = if (proSpecialty.isBlank()) "Consulta directa" else "Consulta sobre $proSpecialty",
+        description = "Chat de consulta directa con el profesional $proName.",
+        status = "NEGOTIATING",
+        clientId = clientId,
+        clientName = clientName,
+        professionalId = proId,
+        professionalName = proName,
+        address = address,
+        department = department,
+        municipality = municipality
+    )
+}
+
+/** Id local del borrador; nunca se envía al backend. */
+fun directDraftJobId(proId: String): String = "draft_direct_$proId"
+
 open class SharedViewModel(application: Application) : AndroidViewModel(application) {
 
     protected val database = AppDatabase.getDatabase(application)
@@ -269,6 +302,18 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
      */
     private val _pendingApplyJobId = MutableStateFlow<String?>(null)
     val pendingApplyJobId = _pendingApplyJobId.asStateFlow()
+
+    /**
+     * Consulta directa abierta desde el directorio del cliente. Igual que la
+     * postulación del profesional, no se crea nada en el backend al abrir el
+     * chat: la solicitud nace con el primer mensaje.
+     */
+    private val _directChatDraft = MutableStateFlow<DirectChatDraft?>(null)
+    val directChatDraft = _directChatDraft.asStateFlow()
+
+    val directChatDraftJob: StateFlow<JobRequest?> = _directChatDraft
+        .map { it?.toJobRequest() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _typingStatus = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val typingStatus = _typingStatus.asStateFlow()
@@ -986,15 +1031,19 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
 
         if (jobId != null) {
             // En un chat en borrador todavía no hay conversación en el backend
-            // (no existe la postulación): no se intenta bajar mensajes.
-            if (jobId != _pendingApplyJobId.value) {
+            // (no existe la postulación ni la consulta directa): no se intenta
+            // bajar mensajes ni detalle.
+            val isDraft = jobId == _pendingApplyJobId.value || isDirectDraftJob(jobId)
+            if (!isDraft) {
                 activeChatsListener = repository.pullChatsForJob(jobId)
             }
-            viewModelScope.launch {
-                try {
-                    repository.refreshJobDetails(jobId)
-                } catch (e: Exception) {
-                    Log.e("SharedViewModel", "Error refrescando detalle: ${e.localizedMessage}")
+            if (!isDraft) {
+                viewModelScope.launch {
+                    try {
+                        repository.refreshJobDetails(jobId)
+                    } catch (e: Exception) {
+                        Log.e("SharedViewModel", "Error refrescando detalle: ${e.localizedMessage}")
+                    }
                 }
             }
         }
@@ -1027,6 +1076,55 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         _pendingApplyJobId.value = parentJobId
     }
 
+    /** True si el id corresponde al borrador de consulta directa actual. */
+    fun isDirectDraftJob(jobId: String?): Boolean {
+        val draft = _directChatDraft.value ?: return false
+        return jobId == directDraftJobId(draft.proId)
+    }
+
+    /**
+     * Abre un chat de consulta directa sin crear nada en el backend. El hilo
+     * real se crea con el primer mensaje (ver [ensureDirectChatForDraft]).
+     * Devuelve el id local del borrador.
+     */
+    fun prepareDirectChatDraft(proId: String, proName: String, proSpecialty: String): String? {
+        val user = currentUser.value ?: return null
+        val draft = DirectChatDraft(
+            proId = proId,
+            proName = proName,
+            proSpecialty = proSpecialty,
+            address = user.address ?: "Ubicación del cliente",
+            department = user.department ?: "Bogotá D.C.",
+            municipality = user.municipality ?: "Bogotá",
+            clientId = user.id,
+            clientName = user.name
+        )
+        _directChatDraft.value = draft
+        val draftId = directDraftJobId(proId)
+        selectJob(draftId)
+        return draftId
+    }
+
+    /**
+     * Primer mensaje de la consulta directa: aquí se crea el hilo en el backend
+     * (o se reutiliza el que ya exista con ese profesional).
+     */
+    private suspend fun ensureDirectChatForDraft(): String? {
+        val draft = _directChatDraft.value ?: return null
+        val realId = repository.resolveChatJobId(
+            proId = draft.proId,
+            proName = draft.proName,
+            proSpecialty = draft.proSpecialty,
+            jobId = null,
+            direct = true
+        )
+        if (realId != null) {
+            _directChatDraft.value = null
+            selectJob(realId)
+        }
+        return realId
+    }
+
     /**
      * Primer mensaje del chat en borrador: aquí sí se crea la postulación y el
      * hilo pasa a ser el de la postulación (`app_...`).
@@ -1041,7 +1139,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
 
     fun startListening(jobId: String) {
         selectJob(jobId)
-        if (jobId == _pendingApplyJobId.value) {
+        if (jobId == _pendingApplyJobId.value || isDirectDraftJob(jobId)) {
             // Chat en borrador: aún no hay hilo ni estado de escritura en el backend.
             typingJob?.cancel()
             typingJob = null
@@ -1062,7 +1160,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
 
     fun stopListening() {
         val jobId = _selectedJobId.value
-        if (jobId != null && jobId != _pendingApplyJobId.value) {
+        if (jobId != null && jobId != _pendingApplyJobId.value && !isDirectDraftJob(jobId)) {
             viewModelScope.launch {
                 repository.setTypingStatus(jobId, false)
             }
@@ -1071,12 +1169,13 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         typingJob = null
         _typingStatus.value = emptyMap()
         _pendingApplyJobId.value = null
+        _directChatDraft.value = null
         selectJob(null)
     }
 
     fun setTyping(typing: Boolean) {
         val jobId = _selectedJobId.value ?: return
-        if (jobId == _pendingApplyJobId.value) return
+        if (jobId == _pendingApplyJobId.value || isDirectDraftJob(jobId)) return
         viewModelScope.launch {
             repository.setTypingStatus(jobId, typing)
         }
@@ -1111,6 +1210,26 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
             }
             return
         }
+        // Consulta directa en borrador: el primer mensaje crea el hilo real.
+        if (isDirectDraftJob(jobId)) {
+            viewModelScope.launch {
+                try {
+                    showLoading("Enviando mensaje...")
+                    val realId = ensureDirectChatForDraft()
+                    if (realId == null) {
+                        showSnackbar("No se pudo iniciar la conversación. Inténtalo de nuevo.")
+                        return@launch
+                    }
+                    repository.sendChatMessage(realId, text)
+                } catch (e: Exception) {
+                    Log.e("SharedViewModel", "Falla iniciando consulta directa: ${e.localizedMessage}")
+                    showSnackbar("No se pudo enviar el mensaje. Verifica tu conexión.")
+                } finally {
+                    hideLoading()
+                }
+            }
+            return
+        }
         viewModelScope.launch {
             try {
                 repository.sendChatMessage(jobId, text)
@@ -1131,15 +1250,24 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         val jobId = _selectedJobId.value ?: return
         viewModelScope.launch {
             try {
-                val targetId = if (jobId == _pendingApplyJobId.value) {
-                    val applicationId = ensureApplicationForDraft()
-                    if (applicationId == null) {
-                        showSnackbar("No se pudo enviar el mensaje: la solicitud ya no está disponible.")
-                        return@launch
+                val targetId = when {
+                    jobId == _pendingApplyJobId.value -> {
+                        val applicationId = ensureApplicationForDraft()
+                        if (applicationId == null) {
+                            showSnackbar("No se pudo enviar el mensaje: la solicitud ya no está disponible.")
+                            return@launch
+                        }
+                        applicationId
                     }
-                    applicationId
-                } else {
-                    jobId
+                    isDirectDraftJob(jobId) -> {
+                        val realId = ensureDirectChatForDraft()
+                        if (realId == null) {
+                            showSnackbar("No se pudo iniciar la conversación. Inténtalo de nuevo.")
+                            return@launch
+                        }
+                        realId
+                    }
+                    else -> jobId
                 }
                 repository.sendMessage(targetId, message)
             } catch (e: Exception) {
@@ -1153,15 +1281,24 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             try {
                 showLoading("Enviando imagen...")
-                val targetId = if (jobId == _pendingApplyJobId.value) {
-                    val applicationId = ensureApplicationForDraft()
-                    if (applicationId == null) {
-                        showSnackbar("No se pudo enviar la imagen: la solicitud ya no está disponible.")
-                        return@launch
+                val targetId = when {
+                    jobId == _pendingApplyJobId.value -> {
+                        val applicationId = ensureApplicationForDraft()
+                        if (applicationId == null) {
+                            showSnackbar("No se pudo enviar la imagen: la solicitud ya no está disponible.")
+                            return@launch
+                        }
+                        applicationId
                     }
-                    applicationId
-                } else {
-                    jobId
+                    isDirectDraftJob(jobId) -> {
+                        val realId = ensureDirectChatForDraft()
+                        if (realId == null) {
+                            showSnackbar("No se pudo iniciar la conversación. Inténtalo de nuevo.")
+                            return@launch
+                        }
+                        realId
+                    }
+                    else -> jobId
                 }
                 repository.sendImageMessage(targetId, imageBytes)
             } catch (e: Exception) {

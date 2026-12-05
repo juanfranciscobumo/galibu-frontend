@@ -1246,6 +1246,19 @@ class GalibuRepository(
      * para que el chat de consulta no muestre acciones de contratación.
      * Devuelve el id del job o null si hace falta crear uno y no hay sesión.
      */
+    /**
+     * Busca en la base local un hilo de consulta directa ya abierto con el
+     * profesional. Evita crear una segunda consulta al mismo profesional.
+     */
+    suspend fun findLocalDirectChat(proId: String): JobRequest? = withContext(Dispatchers.IO) {
+        try {
+            jobRequestDao.getDirectChatWithProfessionalSync(proId)
+        } catch (e: Exception) {
+            Log.e("GalibuRepository", "Error buscando chat directo con $proId: ${e.localizedMessage}")
+            null
+        }
+    }
+
     suspend fun resolveChatJobId(
         proId: String,
         proName: String,

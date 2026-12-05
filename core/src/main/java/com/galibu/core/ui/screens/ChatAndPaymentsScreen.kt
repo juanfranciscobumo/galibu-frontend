@@ -138,7 +138,11 @@ fun ChatAndPaymentsScreen(
 
     val currentUser by viewModel.currentUser.collectAsState()
     val activeRole by viewModel.activeRole.collectAsState()
-    val job by viewModel.selectedJob.collectAsState()
+    val roomJob by viewModel.selectedJob.collectAsState()
+    val draftJob by viewModel.directChatDraftJob.collectAsState()
+    // La consulta directa en borrador todavía no existe en Room/backend; se
+    // muestra el job local con los datos del profesional.
+    val job = roomJob ?: draftJob
     // Chat finalizado: se ve el historial pero no se puede escribir.
     val isChatLocked = remember(job?.status) {
         job?.status?.uppercase() in listOf("COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO")
@@ -195,7 +199,9 @@ fun ChatAndPaymentsScreen(
     LaunchedEffect(jobId) {
         val currentId = jobId
         if (currentId != null) {
-            viewModel.repository.refreshJobDetails(currentId)
+            if (!viewModel.isDirectDraftJob(currentId)) {
+                viewModel.repository.refreshJobDetails(currentId)
+            }
             viewModel.startListening(currentId)
         }
     }
@@ -205,6 +211,7 @@ fun ChatAndPaymentsScreen(
     LaunchedEffect(jobId) {
         val currentId = jobId ?: return@LaunchedEffect
         com.galibu.core.data.AppGraph.pushSignal.collect {
+            if (viewModel.isDirectDraftJob(currentId)) return@collect
             viewModel.repository.refreshChatsForJob(currentId)
             viewModel.repository.markAsRead(currentId)
             viewModel.clearUnread(currentId)
@@ -216,6 +223,7 @@ fun ChatAndPaymentsScreen(
     LaunchedEffect(jobId) {
         val currentId = jobId ?: return@LaunchedEffect
         com.galibu.core.data.AppGraph.syncEvents.collect { scope ->
+            if (viewModel.isDirectDraftJob(currentId)) return@collect
             when (scope) {
                 SyncScope.CHATS -> {
                     viewModel.repository.refreshChatsForJob(currentId)
@@ -981,6 +989,31 @@ fun ChatAndPaymentsScreen(
                     text = if (iAmClient) "Calificar al profesional" else "Calificar al cliente",
                     color = Color.White,
                     fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        // Consulta directa en borrador: se avisa que la solicitud se crea con
+        // el primer mensaje (igual que el borrador de postulación del profesional).
+        if (viewModel.isDirectDraftJob(jobId)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SurfaceBlueTint)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = PolishBlue,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Tu consulta se envía al escribir el primer mensaje. Aún no se ha creado ninguna solicitud.",
+                    color = PolishBlue,
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
         }

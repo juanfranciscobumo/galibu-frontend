@@ -93,6 +93,23 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
     ) {
         viewModelScope.launch {
             try {
+                if (direct && jobId.isNullOrBlank()) {
+                    // Reutiliza una consulta directa ya abierta; si no existe,
+                    // abre un borrador local. Nada se crea en el backend hasta
+                    // que el cliente envía el primer mensaje.
+                    val existing = repository.findLocalDirectChat(proId)
+                    if (existing != null) {
+                        onStarted(existing.id)
+                        return@launch
+                    }
+                    val draftId = prepareDirectChatDraft(proId, proName, proSpecialty)
+                    if (draftId != null) {
+                        onStarted(draftId)
+                    } else {
+                        showSnackbar("No se pudo abrir el chat. Inténtalo de nuevo.")
+                    }
+                    return@launch
+                }
                 showLoading("Iniciando chat...")
                 val resolved = repository.resolveChatJobId(proId, proName, proSpecialty, jobId, direct)
                 hideLoading()
