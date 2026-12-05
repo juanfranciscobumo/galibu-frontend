@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.galibu.core.data.model.*
 import com.galibu.core.ui.viewmodels.SharedViewModel
+import retrofit2.HttpException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +27,7 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
         photos: List<String>? = null) {
         viewModelScope.launch {
             try {
-                showLoading("Publicando solicitud de servicio en Galibu...")
+                showLoading("Publicando solicitud de servicio en Bues App...")
                 kotlinx.coroutines.delay(1200)
                 repository.createJobRequest(category, title, description, budget, address, department, municipality, suggestedPrice, photos = photos)
             } catch (e: Exception) {
@@ -76,6 +77,8 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
                     else "No se pudo publicar la solicitud. Verifica tu conexión."
                 )
                 Log.e("ClientViewModel", "Error creando solicitud: ${e.localizedMessage}")
+            } finally {
+                hideLoading()
             }
         }
     }
@@ -96,12 +99,24 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
                 if (resolved != null) {
                     onStarted(resolved)
                 } else {
-                    showAlert("Aviso", "No se pudo iniciar el chat. Verifica tu conexión e inténtalo nuevamente.", true)
+                    showSnackbar("No se pudo iniciar el chat. Inténtalo de nuevo.")
                 }
+            } catch (e: retrofit2.HttpException) {
+                hideLoading()
+                Log.e("ClientViewModel", "Chat rechazado (${e.code()}): ${e.localizedMessage}")
+                showSnackbar(
+                    repository.backendErrorMessage(e) ?: "No se pudo iniciar el chat. Inténtalo de nuevo."
+                )
+            } catch (e: java.io.IOException) {
+                hideLoading()
+                Log.e("ClientViewModel", "Chat sin conexión: ${e.localizedMessage}")
+                showSnackbar("Sin conexión: no se pudo iniciar el chat. Revisa tu internet.")
             } catch (e: Exception) {
                 hideLoading()
                 Log.e("ClientViewModel", "Error iniciando chat: ${e.localizedMessage}")
-                showError("No se pudo iniciar el chat. Verifica tu conexión e inténtalo nuevamente.")
+                showSnackbar("No se pudo iniciar el chat. Inténtalo de nuevo.")
+            } finally {
+                hideLoading()
             }
         }
     }
@@ -114,11 +129,26 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
                 hideLoading()
                 if (jobId != null) {
                     onResult(jobId)
+                } else {
+                    showSnackbar("No se pudo enviar la solicitud de contratación. Inténtalo de nuevo.")
                 }
+            } catch (e: retrofit2.HttpException) {
+                hideLoading()
+                Log.e("ClientViewModel", "Contratación rechazada (${e.code()}): ${e.localizedMessage}")
+                showError(
+                    repository.backendErrorMessage(e)
+                        ?: "No se pudo enviar la solicitud de contratación. Inténtalo de nuevo."
+                )
+            } catch (e: java.io.IOException) {
+                hideLoading()
+                Log.e("ClientViewModel", "Contratación sin conexión: ${e.localizedMessage}")
+                showError("Sin conexión: no se pudo enviar la solicitud de contratación.")
             } catch (e: Exception) {
                 hideLoading()
                 Log.e("ClientViewModel", "Error al contratar profesional: ${e.localizedMessage}")
-                showError("No se pudo enviar la solicitud de contratación. Verifica tu conexión e inténtalo nuevamente.")
+                showError("No se pudo enviar la solicitud de contratación. Inténtalo de nuevo.")
+            } finally {
+                hideLoading()
             }
         }
     }
@@ -130,12 +160,14 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
                 repository.clientAcceptJob(jobId)
                 repository.refreshJobDetails(jobId)
                 hideLoading()
-                showSuccess("Profesional aceptado. Pueden iniciar el servicio.")
+                showSnackbar("Profesional aceptado. Pueden iniciar el servicio.")
                 onComplete()
             } catch (e: Exception) {
                 hideLoading()
                 Log.e("ClientViewModel", "Error al aceptar profesional: ${e.localizedMessage}")
                 showError("No se pudo aceptar al profesional. Inténtalo de nuevo.")
+            } finally {
+                hideLoading()
             }
         }
     }
@@ -144,12 +176,20 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
         viewModelScope.launch {
             try {
                 showLoading("Cancelando solicitud...")
-                kotlinx.coroutines.delay(800)
                 repository.cancelJob(jobId, reason)
                 onComplete()
+            } catch (e: retrofit2.HttpException) {
+                Log.e("ClientViewModel", "Falla cancelar solicitud: ${e.code()} ${e.localizedMessage}")
+                showError(
+                    repository.backendErrorMessage(e)
+                        ?: "No se pudo cancelar la solicitud. Inténtalo de nuevo."
+                )
+            } catch (e: java.io.IOException) {
+                Log.e("ClientViewModel", "Falla cancelar solicitud (red): ${e.localizedMessage}")
+                showError("Sin conexión: no se pudo cancelar la solicitud. Revisa tu internet.")
             } catch (e: Exception) {
                 Log.e("ClientViewModel", "Falla cancelar solicitud: ${e.localizedMessage}")
-                showError("No se pudo cancelar la solicitud. Verifica tu conexión e inténtalo nuevamente.")
+                showError("No se pudo cancelar la solicitud. Inténtalo de nuevo.")
             } finally {
                 hideLoading()
             }
@@ -166,10 +206,21 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
                 repository.refreshJobDetails(jobId)
                 hideLoading()
                 onComplete()
+            } catch (e: retrofit2.HttpException) {
+                hideLoading()
+                Log.e("ClientViewModel", "Falla finalizar servicio: ${e.code()} ${e.localizedMessage}")
+                val serverMsg = repository.backendErrorMessage(e)
+                showAlert("Aviso", serverMsg ?: "No se pudo finalizar el servicio. Inténtalo de nuevo.", true)
+            } catch (e: java.io.IOException) {
+                hideLoading()
+                Log.e("ClientViewModel", "Falla finalizar servicio (red): ${e.localizedMessage}")
+                showAlert("Aviso", "Sin conexión: no se pudo finalizar el servicio. Verifica tu internet.", true)
             } catch (e: Exception) {
                 hideLoading()
                 Log.e("ClientViewModel", "Falla finalizar servicio: ${e.localizedMessage}")
-                showAlert("Aviso", "No se pudo finalizar el servicio: ${e.localizedMessage}", true)
+                showAlert("Aviso", "No se pudo finalizar el servicio. Inténtalo de nuevo.", true)
+            } finally {
+                hideLoading()
             }
         }
     }
@@ -187,10 +238,21 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
                 repository.refreshJobDetails(jobId)
                 hideLoading()
                 onComplete()
+            } catch (e: retrofit2.HttpException) {
+                hideLoading()
+                Log.e("ClientViewModel", "Falla finalizar servicio: ${e.code()} ${e.localizedMessage}")
+                val serverMsg = repository.backendErrorMessage(e)
+                showAlert("Aviso", serverMsg ?: "No se pudo finalizar el servicio. Inténtalo de nuevo.", true)
+            } catch (e: java.io.IOException) {
+                hideLoading()
+                Log.e("ClientViewModel", "Falla finalizar servicio (red): ${e.localizedMessage}")
+                showAlert("Aviso", "Sin conexión: no se pudo finalizar el servicio. Verifica tu internet.", true)
             } catch (e: Exception) {
                 hideLoading()
                 Log.e("ClientViewModel", "Falla finalizar servicio: ${e.localizedMessage}")
-                showAlert("Aviso", "No se pudo finalizar el servicio: ${e.localizedMessage}", true)
+                showAlert("Aviso", "No se pudo finalizar el servicio. Inténtalo de nuevo.", true)
+            } finally {
+                hideLoading()
             }
         }
     }

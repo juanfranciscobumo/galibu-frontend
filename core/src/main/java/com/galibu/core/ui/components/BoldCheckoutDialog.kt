@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -46,7 +47,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.galibu.core.ui.theme.*
 import com.galibu.core.ui.theme.PolishBlue
+import com.galibu.core.ui.theme.ErrorRed
+import com.galibu.core.ui.theme.WarningAmber
+import com.galibu.core.ui.theme.Radius
 import com.galibu.core.ui.theme.PolishNavy
 import com.galibu.core.ui.theme.PolishBg
 import com.galibu.core.ui.theme.PolishGrayText
@@ -110,13 +115,13 @@ fun BoldCheckoutDialog(
                         Text(
                             text = "Pago seguro con Bold",
                             color = PolishNavy,
-                            fontSize = 16.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "Tarjeta, PSE, Nequi o Botón Bancolombia",
                             color = PolishGrayText,
-                            fontSize = 11.sp
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
                     IconButton(onClick = onClose) {
@@ -209,10 +214,10 @@ fun BoldCheckoutDialog(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "Al terminar el pago volverás automáticamente a Galibu. " +
+                            text = "Al terminar el pago volverás automáticamente a Bues App. " +
                                 "Si tu banco no redirige, usa el botón de abajo.",
                             color = PolishGrayText,
-                            fontSize = 10.sp
+                            style = MaterialTheme.typography.labelSmall
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         TextButton(
@@ -223,7 +228,7 @@ fun BoldCheckoutDialog(
                                 text = "Ya realicé el pago · Verificar",
                                 color = PolishBlue,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                style = MaterialTheme.typography.bodyMedium
                             )
                         }
                     }

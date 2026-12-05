@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -54,7 +56,7 @@ class GalibuMessagingService : FirebaseMessagingService() {
         val jobId = remoteMessage.data["jobId"]
 
         // En primer plano el sistema no dibuja la notificación solo: la mostramos.
-        val title = remoteMessage.notification?.title ?: remoteMessage.data["title"] ?: "Galibu"
+        val title = remoteMessage.notification?.title ?: remoteMessage.data["title"] ?: "Bues App"
         val body = remoteMessage.notification?.body ?: remoteMessage.data["body"] ?: ""
         if (title.isNotBlank() || body.isNotBlank()) {
             showLocalNotification(title, body, jobId)
@@ -89,28 +91,71 @@ class GalibuMessagingService : FirebaseMessagingService() {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             jobId?.let { putExtra("jobId", it) }
         }
+        // Un requestCode por solicitud: si todas comparten el mismo, Android
+        // reutiliza el PendingIntent y al tocar una push antigua se abriría la
+        // última solicitud notificada.
         val pendingIntent = launchIntent?.let {
             PendingIntent.getActivity(
                 this,
-                0,
+                jobId?.hashCode() ?: 0,
                 it,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
         }
 
+        // Icono pequeño: silueta blanca propia (Android exige un icono
+        // monocromo). Antes se usaba el icono genérico "i" del sistema.
+        val smallIcon = resources.getIdentifier("ic_notification", "drawable", packageName)
+            .takeIf { it != 0 }
+            ?: applicationInfo.icon
+        // Icono grande: logo cuadrado de la app (color), visible a la derecha.
+        val logoRes = resources.getIdentifier("img_notification_logo", "drawable", packageName)
+            .takeIf { it != 0 }
+            ?: resources.getIdentifier("img_splash_logo", "drawable", packageName)
+        val largeIcon = if (logoRes != 0) {
+            BitmapFactory.decodeResource(resources, logoRes)?.let { bitmap ->
+                val maxSize = 256
+                if (bitmap.width > maxSize || bitmap.height > maxSize) {
+                    val ratio = minOf(
+                        maxSize.toFloat() / bitmap.width,
+                        maxSize.toFloat() / bitmap.height
+                    )
+                    Bitmap.createScaledBitmap(
+                        bitmap,
+                        (bitmap.width * ratio).toInt().coerceAtLeast(1),
+                        (bitmap.height * ratio).toInt().coerceAtLeast(1),
+                        true
+                    )
+                } else {
+                    bitmap
+                }
+            }
+        } else {
+            null
+        }
+
         val builder = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(smallIcon)
+            .setColor(0xFF0066FF.toInt())
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
+        if (largeIcon != null) {
+            builder.setLargeIcon(largeIcon)
+        }
         if (pendingIntent != null) {
             builder.setContentIntent(pendingIntent)
         }
 
-        NotificationManagerCompat.from(this)
-            .notify(jobId?.hashCode() ?: System.currentTimeMillis().toInt(), builder.build())
+        try {
+            NotificationManagerCompat.from(this)
+                .notify(jobId?.hashCode() ?: System.currentTimeMillis().toInt(), builder.build())
+        } catch (e: SecurityException) {
+            // Android 13+ sin permiso POST_NOTIFICATIONS: no se puede mostrar.
+            Log.w("GalibuMessaging", "Notificación bloqueada por permisos: ${e.localizedMessage}")
+        }
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,6 +32,7 @@ import com.galibu.core.ui.utils.ImageUtils
 import com.galibu.core.ui.utils.PriceUtils
 import com.galibu.core.ui.utils.capitalizeFirstLetter
 
+import com.galibu.core.ui.theme.*
 import com.galibu.core.ui.theme.PolishBg as ScreenBg
 import com.galibu.core.ui.theme.PolishDark as TextMain
 import com.galibu.core.ui.theme.PolishGrayText as TextSec
@@ -39,6 +41,9 @@ import com.galibu.core.ui.theme.StatusSuccessSoft as SuccessBg
 import com.galibu.core.ui.theme.PolishGreen as SuccessFg
 import com.galibu.core.ui.theme.PolishDark
 import com.galibu.core.ui.theme.PolishBlue
+import com.galibu.core.ui.theme.ErrorRed
+import com.galibu.core.ui.theme.WarningAmber
+import com.galibu.core.ui.theme.Radius
 import com.galibu.core.ui.theme.PolishBorder
 import com.galibu.core.ui.theme.PolishGrayText
 
@@ -60,7 +65,7 @@ fun PasswordField(
     ) {
         Text(
             text = label,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
             color = PolishDark // PolishDark
         )
@@ -70,7 +75,7 @@ fun PasswordField(
             onValueChange = onValueChange,
             placeholder = { Text("........", color = PolishGrayText) },
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(Radius.Md),
             visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             trailingIcon = {

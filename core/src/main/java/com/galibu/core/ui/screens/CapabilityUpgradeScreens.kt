@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -37,14 +39,20 @@ import com.galibu.core.ui.utils.ImageUtils
 import com.galibu.core.ui.utils.PriceUtils
 import com.galibu.core.ui.utils.capitalizeFirstLetter
 
+import com.galibu.core.ui.theme.*
 import com.galibu.core.ui.theme.PolishBg as ScreenBg
 import com.galibu.core.ui.theme.PolishDark as TextMain
+import com.galibu.core.ui.theme.PolishGrayText
 import com.galibu.core.ui.theme.PolishGrayText as TextSec
 import com.galibu.core.ui.theme.PolishBlue as BrandBlue
 import com.galibu.core.ui.theme.StatusSuccessSoft as SuccessBg
+import com.galibu.core.ui.theme.PolishGreen
 import com.galibu.core.ui.theme.PolishGreen as SuccessFg
 import com.galibu.core.ui.theme.PolishDark
 import com.galibu.core.ui.theme.PolishBlue
+import com.galibu.core.ui.theme.ErrorRed
+import com.galibu.core.ui.theme.WarningAmber
+import com.galibu.core.ui.theme.Radius
 import com.galibu.core.ui.theme.PolishBorder
 
 private const val MAX_PORTFOLIO_PHOTOS = 6
@@ -83,7 +91,7 @@ fun ActivateProfessionalScreen(
     val launchCamera = rememberCameraCaptureLauncher(
         maxDim = 640,
         onImageCaptured = { base64 -> if (photos.size < MAX_PORTFOLIO_PHOTOS) photos.add(base64) },
-        onError = { viewModel.showAlert("Aviso", it) }
+        onError = { viewModel.showSnackbar(it) }
     )
 
     Box(modifier = Modifier.fillMaxSize().background(ScreenBg)) {
@@ -105,7 +113,7 @@ fun ActivateProfessionalScreen(
                     onClick = onBack,
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(Radius.Md))
                         .background(Color.White)
                 ) {
                     Icon(
@@ -120,12 +128,12 @@ fun ActivateProfessionalScreen(
                         text = "Ofrecer mis servicios",
                         color = TextMain,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 26.sp
+                        style = MaterialTheme.typography.displaySmall
                     )
                     Text(
                         text = "Activa tu capacidad profesional",
                         color = TextSec,
-                        fontSize = 14.sp
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -137,7 +145,7 @@ fun ActivateProfessionalScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp),
                 colors = CardDefaults.cardColors(containerColor = SuccessBg),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(Radius.Xl),
                 border = BorderStroke(1.dp, Color(0xFFBBF7D0)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
@@ -154,8 +162,8 @@ fun ActivateProfessionalScreen(
                     )
                     Text(
                         text = "Al activarla recibirás 3 primeros trabajos de cortesía y podrás aparecer en la lista de profesionales.",
-                        color = Color(0xFF15803D),
-                        fontSize = 13.sp
+                        color = PolishGreen,
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -182,7 +190,7 @@ fun ActivateProfessionalScreen(
                 Text(
                     text = "Descripción",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = TextMain,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
@@ -190,7 +198,7 @@ fun ActivateProfessionalScreen(
                     value = workDescription,
                     onValueChange = { workDescription = it },
                     placeholder = { Text("Cuéntanos qué servicios ofreces...") },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(Radius.Md),
                     modifier = Modifier.fillMaxWidth(),
                     maxLines = 3,
                     minLines = 2
@@ -202,7 +210,7 @@ fun ActivateProfessionalScreen(
                 Text(
                     text = "Tarifa aproximada por hora (opcional)",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = TextMain,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
@@ -214,11 +222,11 @@ fun ActivateProfessionalScreen(
                             hourlyRateInput = PriceUtils.formatThousands(clean)
                         }
                     },
-                    placeholder = { Text("Ej: 35000", color = Color(0xFF94A3B8)) },
+                    placeholder = { Text("Ej: 35000", color = PolishGrayText) },
                     prefix = { Text("$ ") },
                     suffix = { Text("/hora") },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(Radius.Md),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -229,7 +237,7 @@ fun ActivateProfessionalScreen(
                 Text(
                     text = "Fotos de tus trabajos (opcional, hasta $MAX_PORTFOLIO_PHOTOS)",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = TextMain,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
@@ -243,8 +251,8 @@ fun ActivateProfessionalScreen(
                         Card(
                             onClick = { showPhotoSource = true },
                             colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
-                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, PolishBorder),
+                            shape = RoundedCornerShape(Radius.Md),
                             modifier = Modifier.size(90.dp),
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
@@ -260,7 +268,7 @@ fun ActivateProfessionalScreen(
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text("Foto", color = TextSec, fontSize = 12.sp)
+                                Text("Foto", color = TextSec, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -268,7 +276,7 @@ fun ActivateProfessionalScreen(
                         Box(
                             modifier = Modifier
                                 .size(90.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(Radius.Md))
                         ) {
                             AsyncImage(
                                 model = ImageUtils.getCoilModel(photo),
@@ -301,8 +309,8 @@ fun ActivateProfessionalScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = errorMessage!!,
-                        color = Color(0xFFDC2626),
-                        fontSize = 13.sp,
+                        color = ErrorRed,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -345,7 +353,7 @@ fun ActivateProfessionalScreen(
                         }
                     },
                     enabled = !isSubmitting,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(Radius.Lg),
                     colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -355,7 +363,7 @@ fun ActivateProfessionalScreen(
                         text = if (isSubmitting) "Activando..." else "Activar capacidad profesional",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        style = MaterialTheme.typography.titleMedium
                     )
                 }
                 Spacer(modifier = Modifier.height(40.dp))
@@ -379,11 +387,11 @@ fun ActivateProfessionalScreen(
                     text = "Nueva categoría",
                     fontWeight = FontWeight.Bold,
                     color = TextMain,
-                    fontSize = 20.sp
+                    style = MaterialTheme.typography.headlineMedium
                 )
                 Text(
                     text = "Escribe el nombre de tu categoría",
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = TextSec
                 )
                 OutlinedTextField(
@@ -391,7 +399,7 @@ fun ActivateProfessionalScreen(
                     onValueChange = { newCategoryInput = it },
                     placeholder = { Text("Ej: Domótica") },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(Radius.Md),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -472,7 +480,7 @@ fun ActivateClientScreen(
                     onClick = onBack,
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(Radius.Md))
                         .background(Color.White)
                 ) {
                     Icon(
@@ -487,12 +495,12 @@ fun ActivateClientScreen(
                         text = "Buscar un profesional",
                         color = TextMain,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 26.sp
+                        style = MaterialTheme.typography.displaySmall
                     )
                     Text(
                         text = "Activa tu capacidad cliente",
                         color = TextSec,
-                        fontSize = 14.sp
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -504,7 +512,7 @@ fun ActivateClientScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(Radius.Xl),
                 border = BorderStroke(1.dp, PolishBorder),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
@@ -512,7 +520,7 @@ fun ActivateClientScreen(
                     Text(
                         text = "Al activarla podrás:",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.titleSmall,
                         color = TextMain
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -536,7 +544,7 @@ fun ActivateClientScreen(
                                 tint = SuccessFg,
                                 modifier = Modifier.size(20.dp)
                             )
-                            Text(benefit, color = TextMain, fontSize = 14.sp)
+                            Text(benefit, color = TextMain, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -549,8 +557,8 @@ fun ActivateClientScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = errorMessage!!,
-                        color = Color(0xFFDC2626),
-                        fontSize = 13.sp,
+                        color = ErrorRed,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -569,7 +577,7 @@ fun ActivateClientScreen(
                         }
                     },
                     enabled = !isSubmitting,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(Radius.Lg),
                     colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -579,7 +587,7 @@ fun ActivateClientScreen(
                         text = if (isSubmitting) "Activando..." else "Activar capacidad cliente",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        style = MaterialTheme.typography.titleMedium
                     )
                 }
                 Spacer(modifier = Modifier.height(40.dp))

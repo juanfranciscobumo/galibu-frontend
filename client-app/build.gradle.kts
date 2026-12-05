@@ -14,6 +14,15 @@ val localProps = Properties().apply {
 }
 val apiUrl: String = localProps.getProperty("apiUrl", "http://129.38.111.104:8080/api/")
 
+// Versión real de la compilación: <base>.<nº de commits del repo>.
+// Ej.: galibuVersion=1.0 y 153 commits -> "1.0.153".
+val buildNumber = providers.exec {
+  commandLine("git", "rev-list", "--count", "HEAD")
+  workingDir = rootDir
+}.standardOutput.asText.map { it.trim().toIntOrNull() ?: 1 }
+val appVersion: String =
+  "${providers.gradleProperty("galibuVersion").get()}.${buildNumber.get()}"
+
 android {
   namespace = "com.galibu.client"
   compileSdk = 37
@@ -23,7 +32,7 @@ android {
     minSdk = 24
     targetSdk = 36
     versionCode = 1
-    versionName = providers.gradleProperty("galibuVersion").get()
+    versionName = appVersion
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("String", "API_URL", "\"$apiUrl\"")
   }
@@ -86,6 +95,7 @@ dependencies {
   implementation(libs.firebase.storage)
   implementation(libs.play.services.auth)
   implementation(libs.play.services.base)
+  implementation(libs.retrofit)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   debugImplementation(libs.androidx.compose.ui.tooling)

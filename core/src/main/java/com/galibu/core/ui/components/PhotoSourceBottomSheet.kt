@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -30,7 +31,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.galibu.core.ui.theme.*
 import com.galibu.core.ui.theme.PolishBlue
+import com.galibu.core.ui.theme.ErrorRed
+import com.galibu.core.ui.theme.WarningAmber
+import com.galibu.core.ui.theme.Radius
 import com.galibu.core.ui.theme.PolishDark
 import com.galibu.core.ui.theme.PolishGrayText
 import com.galibu.core.ui.theme.PolishIce
@@ -125,14 +130,14 @@ private fun PhotoSourceSheetContent(
     ) {
         Text(
             text = title,
-            fontSize = 18.sp,
+            style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = PolishDark
         )
 
         Text(
             text = message,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = PolishGrayText
         )
 
@@ -183,7 +188,7 @@ private fun PhotoSourceOption(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Radius.Md))
             .background(PolishIce)
             .clickable { onClick() }
             .padding(16.dp),
@@ -201,12 +206,12 @@ private fun PhotoSourceOption(
                 text = title,
                 fontWeight = FontWeight.Bold,
                 color = PolishDark,
-                fontSize = 15.sp
+                style = MaterialTheme.typography.titleSmall
             )
             Text(
                 text = subtitle,
                 color = PolishGrayText,
-                fontSize = 12.sp
+                style = MaterialTheme.typography.bodySmall
             )
         }
     }

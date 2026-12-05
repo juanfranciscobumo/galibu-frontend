@@ -19,9 +19,13 @@ import com.galibu.core.data.remote.DeviceTokenRequestDto
 import com.galibu.core.data.remote.PasswordChangeDto
 import com.galibu.core.data.remote.RefreshRequestDto
 import com.galibu.core.data.remote.RegisterRequestDto
+import com.galibu.core.data.remote.SendSupportMessageRequest
 import com.galibu.core.data.remote.StartServiceRequest
 import com.galibu.core.data.remote.SubscriptionCheckoutRequest
 import com.galibu.core.data.remote.SubscriptionDto
+import com.galibu.core.data.remote.SyncStateDto
+import com.galibu.core.data.remote.SupportConversationDto
+import com.galibu.core.data.remote.SupportMessageDto
 import com.galibu.core.data.remote.TokenStore
 import com.galibu.core.data.remote.UpdateProfileDto
 import com.galibu.core.data.remote.WalletTransactionDto
@@ -44,6 +48,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import com.galibu.core.data.firebase.awaitTask
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import java.io.IOException
@@ -228,8 +234,12 @@ class GalibuRepository(
     }
 
     /** Timestamp de la última ejecución de refreshJobs (para throttle). */
+    @Volatile
     private var lastRefreshJobsMs = 0L
     private val REFRESH_JOBS_THROTTLE_MS = 60_000L // 60 s entre refrescos automáticos (respaldo del push FCM)
+
+    /** Evita que dos refrescos (p. ej. push + sondeo) se pisen y dupliquen la descarga. */
+    private val refreshJobsMutex = Mutex()
 
     /** Resetea el throttle (p. ej. al cambiar de rol) para forzar un refresh. */
     fun resetRefreshThrottle() {
@@ -239,38 +249,56 @@ class GalibuRepository(
     /**
      * Pulls jobs from the backend (mine + marketplace when the role allows it)
      * and merges them into Room with the usual stale-cleanup.
-     * Throttled: no ejecuta más de una vez cada 30 segundos para reducir llamadas a la API.
+     *
+     * @param force ignora el throttle cuando el backend avisó de un cambio real.
      */
-    suspend fun refreshJobs() {
-        val user = _currentUser.value ?: return
-        val now = System.currentTimeMillis()
-        if (lastRefreshJobsMs > 0L && now - lastRefreshJobsMs < REFRESH_JOBS_THROTTLE_MS) {
-            Log.d("GalibuRepository", "refreshJobs throttled (última ejecución hace ${now - lastRefreshJobsMs}ms, mínimo ${REFRESH_JOBS_THROTTLE_MS}ms)")
-            return
+    suspend fun refreshJobs(force: Boolean = false) {
+        refreshJobsMutex.withLock {
+            val user = _currentUser.value ?: return
+            val now = System.currentTimeMillis()
+            if (!force && lastRefreshJobsMs > 0L && now - lastRefreshJobsMs < REFRESH_JOBS_THROTTLE_MS) {
+                Log.d("GalibuRepository", "refreshJobs throttled (última ejecución hace ${now - lastRefreshJobsMs}ms, mínimo ${REFRESH_JOBS_THROTTLE_MS}ms)")
+                return
+            }
+            lastRefreshJobsMs = now
+            val includeOpen = user.role.equals("PROFESSIONAL", ignoreCase = true) || user.role.equals("BOTH", ignoreCase = true)
+            val jobs = apiService.jobs(
+                clientId = user.id,
+                professionalId = user.id,
+                status = if (includeOpen) "OPEN" else null
+            )
+            syncJobsSnapshot(jobs, isFromCache = false, user.id)
         }
-        lastRefreshJobsMs = now
-        val includeOpen = user.role.equals("PROFESSIONAL", ignoreCase = true) || user.role.equals("BOTH", ignoreCase = true)
-        val jobs = apiService.jobs(
-            clientId = user.id,
-            professionalId = user.id,
-            status = if (includeOpen) "OPEN" else null
-        )
-        syncJobsSnapshot(jobs, isFromCache = false, user.id)
     }
 
     /**
-     * Fuerza un refresh de jobs ignorando el throttle (para pull-to-refresh manual).
+     * Fuerza un refresh de jobs ignorando el throttle (para pull-to-refresh manual
+     * o cuando el sondeo de sincronización detecta un cambio).
      */
     suspend fun forceRefreshJobs() {
-        lastRefreshJobsMs = 0L
-        refreshJobs()
+        refreshJobs(force = true)
+    }
+
+    /**
+     * Lectura ligera de versiones. Devuelve null si no hay red o el endpoint aún
+     * no está desplegado; en ese caso la app sigue con el respaldo periódico.
+     */
+    suspend fun fetchSyncState(): SyncStateDto? = withContext(Dispatchers.IO) {
+        try {
+            apiService.syncState()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.d("GalibuRepository", "Sync state no disponible: ${e.localizedMessage}")
+            null
+        }
     }
 
     suspend fun refreshJobDetails(jobId: String) {
         RequestTrace.withTransaction {
             try {
                 val job = apiService.getJob(jobId)
-                jobRequestDao.insertJob(job)
+                insertJobSafe(job)
             } catch (e: Exception) {
                 Log.e("GalibuRepository", "Error refrescando job $jobId: ${e.localizedMessage}")
             }
@@ -358,7 +386,7 @@ class GalibuRepository(
                     // professional if their bid is synced locally (jobIdsWithBids).
                     // Bids arrive via refreshBids()/refreshBidsForJob (backend).
 
-                    jobRequestDao.insertJob(job)
+                    insertJobSafe(job)
                 } catch (e: Exception) {
                     Log.e("GalibuRepository", "Error syncing/inserting single job ${job.id}: ${e.localizedMessage}")
                 }
@@ -371,7 +399,7 @@ class GalibuRepository(
                     if (localIds.isNotEmpty()) {
                         localIds.forEach { id ->
                             val localJob = jobRequestDao.getJobByIdSync(id)
-                            if (localJob != null) jobRequestDao.insertJob(localJob)
+                            if (localJob != null) insertJobSafe(localJob)
                         }
                     } else {
                         jobRequestDao.deleteAllJobs()
@@ -417,20 +445,24 @@ class GalibuRepository(
      * anything else, which then stays Room-only like the old rules did).
      * Returns the server version, or the input when offline/failed.
      */
-    private suspend fun pushProfileToBackend(profile: UserProfile): UserProfile {
+    /**
+     * @return Pair(profile, synced) — synced=false si falló la sincronización
+     * con el backend (se conserva la versión local).
+     */
+    private suspend fun pushProfileToBackend(profile: UserProfile): Pair<UserProfile, Boolean> {
         val currentId = _currentUser.value?.id
         if (currentUserIdMismatch(currentId, profile.id)) {
             try { userProfileDao.insertUser(profile) } catch (ignored: Exception) { }
-            return profile
+            return profile to false
         }
         return try {
             val updated = apiService.updateMe(profile.toUpdateDto())
             userProfileDao.insertUser(updated)
-            updated
+            updated to true
         } catch (e: Exception) {
             Log.e("GalibuRepository", "pushProfileToBackend falló, se conserva local: ${e.localizedMessage}")
             try { userProfileDao.insertUser(profile) } catch (ignored: Exception) { }
-            profile
+            profile to false
         }
     }
 
@@ -604,7 +636,7 @@ class GalibuRepository(
             }
             val updatedUser = target.copy(
                 id = target.id,
-                name = if (target.name.isBlank() || target.name == "María García" || target.name == "Cliente Galibu") name else target.name,
+                name = if (target.name.isBlank() || target.name == "María García" || target.name == "Cliente Bues App") name else target.name,
                 profilePhotoUrl = finalPhotoUrl,
                 phone = customPhone ?: target.phone,
                 department = customDepartment ?: target.department,
@@ -616,7 +648,7 @@ class GalibuRepository(
                 hourlyRate = customHourlyRate ?: target.hourlyRate
             )
             userProfileDao.insertUser(updatedUser)
-            val synced = pushProfileToBackend(updatedUser)
+            val (synced, _) = pushProfileToBackend(updatedUser)
             userProfileDao.insertUser(synced)
             setCurrentUser(synced)
             refreshCurrentUserProfile()
@@ -796,7 +828,7 @@ class GalibuRepository(
             hourlyRate = hourlyRate ?: base.hourlyRate,
             acceptedTerms = acceptedTerms
         )
-        val synced = pushProfileToBackend(withExtras)
+        val (synced, _) = pushProfileToBackend(withExtras)
         // Cuenta creada por Google: nace CLIENT en el backend. Si el usuario
         // eligió ser profesional en el wizard, el upgrade se hace aquí de forma
         // explícita (nunca por el rol que mande el cliente en /auth/google).
@@ -813,8 +845,8 @@ class GalibuRepository(
         try {
             val welcomeNotification = AppNotification(
                 userId = synced.id,
-                title = "¡Te damos la bienvenida a Galibu!",
-                body = "Gracias por registrarte de forma segura en Galibu. Aquí puedes solicitar servicios técnicos de confianza, recibir cotizaciones transparentes y realizar pagos ágiles con soporte garantizado.",
+                title = "¡Te damos la bienvenida a Bues App!",
+                body = "Gracias por registrarte de forma segura en Bues App. Aquí puedes solicitar servicios técnicos de confianza, recibir cotizaciones transparentes y realizar pagos ágiles con soporte garantizado.",
                 timestamp = System.currentTimeMillis(),
                 isRead = false
             )
@@ -828,8 +860,8 @@ class GalibuRepository(
         }
     }
 
-    suspend fun updateProfile(name: String, phone: String, workCategory: String?, profilePhotoUrl: String?, department: String? = "Bogotá D.C.", municipality: String? = "Bogotá", address: String? = null, hourlyRate: Double? = null, workPhotos: String? = null, workDescription: String? = null) = withContext(Dispatchers.IO) {
-        val user = _currentUser.value ?: return@withContext
+    suspend fun updateProfile(name: String, phone: String, workCategory: String?, profilePhotoUrl: String?, department: String? = "Bogotá D.C.", municipality: String? = "Bogotá", address: String? = null, hourlyRate: Double? = null, workPhotos: String? = null, workDescription: String? = null): Boolean = withContext(Dispatchers.IO) {
+        val user = _currentUser.value ?: return@withContext false
         val updated = user.copy(
             name = name,
             phone = phone,
@@ -842,14 +874,16 @@ class GalibuRepository(
             workPhotos = workPhotos ?: user.workPhotos,
             workDescription = workDescription ?: user.workDescription
         )
-        val synced = pushProfileToBackend(updated)
+        val (synced, ok) = pushProfileToBackend(updated)
         setCurrentUser(synced)
         AppTelemetry.event("profile.update", mapOf("hasPhoto" to (!profilePhotoUrl.isNullOrBlank()).toString()))
+        ok
     }
 
-    suspend fun updateUserDirectly(profile: UserProfile) = withContext(Dispatchers.IO) {
-        val synced = pushProfileToBackend(profile)
+    suspend fun updateUserDirectly(profile: UserProfile): Boolean = withContext(Dispatchers.IO) {
+        val (synced, ok) = pushProfileToBackend(profile)
         setCurrentUser(synced)
+        ok
     }
 
     suspend fun changePassword(currentPassword: String, newPassword: String): String? = withContext(Dispatchers.IO) {
@@ -890,8 +924,17 @@ class GalibuRepository(
         }
     }
 
+    suspend fun removeDeviceToken(fcmToken: String, platform: String = "ANDROID") = withContext(Dispatchers.IO) {
+        try {
+            apiService.removeDeviceToken(DeviceTokenRequestDto(fcmToken, platform))
+            AppTelemetry.event("device.token.removed")
+        } catch (e: Exception) {
+            Log.e("GalibuRepository", "removeDeviceToken falló: ${e.localizedMessage}")
+        }
+    }
+
     /** Extrae el campo `message` del JSON de error del backend, si viene. */
-    private fun backendErrorMessage(e: HttpException): String? {
+    fun backendErrorMessage(e: HttpException): String? {
         val body = try {
             e.response()?.errorBody()?.string().orEmpty()
         } catch (ignored: Exception) {
@@ -1159,8 +1202,16 @@ class GalibuRepository(
     fun getJobsByProfessional(proId: String): Flow<List<JobRequest>> = jobRequestDao.getJobsByProfessionalFlow(proId)
     fun getJobById(jobId: String): Flow<JobRequest?> = jobRequestDao.getJobByIdFlow(jobId)
 
+    /**
+     * Inserta un job en Room recortando las fotos para que ninguna fila
+     * supere el límite de CursorWindow (ver `sanitizePhotosForRoom`).
+     */
+    private suspend fun insertJobSafe(job: JobRequest) {
+        jobRequestDao.insertJob(job.copy(photos = sanitizePhotosForRoom(job.photos)))
+    }
+
     suspend fun insertJobDirectly(job: JobRequest) = withContext(Dispatchers.IO) {
-        jobRequestDao.insertJob(job)
+        insertJobSafe(job)
         if (!job.professionalId.isNullOrEmpty()) {
             val notification = AppNotification(
                 userId = job.professionalId,
@@ -1207,7 +1258,7 @@ class GalibuRepository(
                 val job = try { jobRequestDao.getJobByIdSync(jobId) } catch (e: Exception) { null }
                     ?: try {
                         apiService.getJob(jobId).also { remote ->
-                            try { jobRequestDao.insertJob(remote) } catch (e: Exception) {
+                            try { insertJobSafe(remote) } catch (e: Exception) {
                                 Log.e("GalibuRepository", "Error guardando job $jobId en Room: ${e.localizedMessage}")
                             }
                         }
@@ -1255,7 +1306,7 @@ class GalibuRepository(
                 AppTelemetry.error("chat", "No se pudo crear el hilo de chat", e)
                 return@withTransaction null
             }
-            jobRequestDao.insertJob(created)
+            insertJobSafe(created)
             AppTelemetry.event("chat.start", mapOf("jobId" to created.id))
             return@withTransaction created.id
         }
@@ -1301,7 +1352,7 @@ class GalibuRepository(
             null
         }
         if (created != null) {
-            try { jobRequestDao.insertJob(created) } catch (e: Exception) {
+            try { insertJobSafe(created) } catch (e: Exception) {
                 Log.e("GalibuRepository", "Error guardando chat de negociación: ${e.localizedMessage}")
             }
             AppTelemetry.event("chat.start", mapOf("jobId" to created.id, "offer" to job.id))
@@ -1370,7 +1421,7 @@ class GalibuRepository(
                 AppTelemetry.error("jobs", "No se pudo crear la solicitud", e)
                 throw e
             }
-            jobRequestDao.insertJob(created)
+            insertJobSafe(created)
             AppTelemetry.event(
                 "job.create",
                 mapOf(
@@ -1400,7 +1451,7 @@ class GalibuRepository(
                 val existing = apiService.jobs(clientId = user.id, professionalId = proId, status = null)
                     .firstOrNull { it.status == "NEGOTIATING" || it.status == "OPEN" }
                 if (existing != null) {
-                    jobRequestDao.insertJob(existing)
+                    insertJobSafe(existing)
                     AppTelemetry.event("job.hire", mapOf("jobId" to existing.id, "reused" to "true"))
                     return@withTransaction existing.id
                 }
@@ -1427,7 +1478,7 @@ class GalibuRepository(
                         proHourlyRate = baseHourlyRate
                     )
                 )
-                jobRequestDao.insertJob(created)
+                insertJobSafe(created)
                 AppTelemetry.event("job.hire", mapOf("jobId" to created.id, "category" to proSpecialty))
                 return@withTransaction created.id
             } catch (e: Exception) {
@@ -1452,7 +1503,7 @@ class GalibuRepository(
             Log.e("GalibuRepository", "applyToJob falló en backend: " + e.localizedMessage)
             throw e
         }
-        jobRequestDao.insertJob(application)
+        insertJobSafe(application)
         AppTelemetry.event("job.apply", mapOf("jobId" to jobId, "applicationId" to application.id))
         application
     }
@@ -1467,7 +1518,7 @@ class GalibuRepository(
             Log.e("GalibuRepository", "clientAcceptJob falló en backend: " + e.localizedMessage)
             throw e
         }
-        jobRequestDao.insertJob(accepted)
+        insertJobSafe(accepted)
         AppTelemetry.event("job.client_accept", mapOf("jobId" to jobId))
         accepted
     }
@@ -1479,7 +1530,7 @@ class GalibuRepository(
             Log.e("GalibuRepository", "professionalAcceptJob falló en backend: " + e.localizedMessage)
             throw e
         }
-        jobRequestDao.insertJob(accepted)
+        insertJobSafe(accepted)
         AppTelemetry.event("job.professional_accept", mapOf("jobId" to jobId))
         accepted
     }
@@ -1495,7 +1546,7 @@ class GalibuRepository(
             Log.e("GalibuRepository", "rejectApplication falló en backend: " + e.localizedMessage)
             throw e
         }
-        jobRequestDao.insertJob(rejected)
+        insertJobSafe(rejected)
         AppTelemetry.event("job.reject_application", mapOf("jobId" to jobId))
         rejected
     }
@@ -1524,7 +1575,7 @@ class GalibuRepository(
             Log.e("GalibuRepository", "cancelJob falló en backend: " + e.localizedMessage)
             throw e
         }
-        jobRequestDao.insertJob(cancelled)
+        insertJobSafe(cancelled)
         AppTelemetry.event("job.cancel", mapOf("jobId" to jobId, "wasAccepted" to wasAccepted.toString()))
         cancelled
     }
@@ -1538,6 +1589,16 @@ class GalibuRepository(
                 emptyList()
             }
         }
+
+    /** Conversación de soporte del usuario autenticado (la crea en el primer acceso). */
+    suspend fun getSupportConversation(): SupportConversationDto = withContext(Dispatchers.IO) {
+        apiService.supportConversation()
+    }
+
+    /** Envía un mensaje al equipo de soporte de Bues App. */
+    suspend fun sendSupportMessage(text: String): SupportMessageDto = withContext(Dispatchers.IO) {
+        apiService.sendSupportMessage(SendSupportMessageRequest(text))
+    }
 
     suspend fun sendMessage(jobId: String, message: ChatMessage) = withContext(Dispatchers.IO) {
         val saved = apiService.sendChat(jobId, com.galibu.core.data.remote.CreateChatMessageRequest(
@@ -1587,6 +1648,19 @@ class GalibuRepository(
             apiService.markChatsRead(jobId)
         } catch (e: Exception) {
             Log.e("GalibuRepository", "markAsRead falló en backend: ${e.localizedMessage}")
+        }
+    }
+
+    /**
+     * Conteo autoritativo de mensajes sin leer por solicitud.
+     * Devuelve null si falla la red para no borrar los badges ya visibles.
+     */
+    suspend fun fetchUnreadChatCounts(): Map<String, Int>? = withContext(Dispatchers.IO) {
+        try {
+            apiService.unreadChatCounts().mapValues { it.value.toInt() }
+        } catch (e: Exception) {
+            Log.e("GalibuRepository", "No se pudieron cargar los no leídos: ${e.localizedMessage}")
+            null
         }
     }
 
@@ -1660,7 +1734,7 @@ class GalibuRepository(
                     }
                     val refreshed = runCatching { apiService.getJob(jobId) }.getOrNull()
                     if (refreshed != null) {
-                        jobRequestDao.insertJob(refreshed)
+                        insertJobSafe(refreshed)
                         return@withContext refreshed
                     }
                 }
@@ -1668,7 +1742,7 @@ class GalibuRepository(
             Log.e("GalibuRepository", "finishService falló en backend: ${e.localizedMessage}")
             throw e
         }
-        jobRequestDao.insertJob(updatedJob)
+        insertJobSafe(updatedJob)
         // Notificación local (el backend también envía push)
         val currentUser = _currentUser.value
         if (currentUser != null) {
@@ -1703,7 +1777,12 @@ class GalibuRepository(
                     comment = review.ifBlank { null }
                 )
             )
+        } catch (e: retrofit2.HttpException) {
+            // Error de negocio (4xx): propagar para que la UI muestre el mensaje.
+            Log.e("GalibuRepository", "submitServiceRating rechazado por backend: ${e.code()} ${e.localizedMessage}")
+            throw e
         } catch (e: Exception) {
+            // Error de red: conservar local y sincronizar después.
             Log.e("GalibuRepository", "submitServiceRating backend falló, se conserva local: ${e.localizedMessage}")
         }
         val finalJob = job
@@ -1725,7 +1804,7 @@ class GalibuRepository(
             )
         }
         
-        jobRequestDao.insertJob(updatedJob)
+        insertJobSafe(updatedJob)
         // La calificación ya quedó persistida (backend + local): un fallo de
         // Firestore no debe mostrarse como error al usuario.
 
@@ -1820,7 +1899,7 @@ class GalibuRepository(
             Log.e("GalibuRepository", "startService falló en backend: ${e.localizedMessage}")
             throw e
         }
-        jobRequestDao.insertJob(updatedJob)
+        insertJobSafe(updatedJob)
         // El mensaje "servicio iniciado" lo crea el backend.
         AppTelemetry.event("job.start", mapOf("jobId" to jobId))
     }
@@ -1834,7 +1913,7 @@ class GalibuRepository(
                     comment = comment.ifBlank { null }
                 )
             )
-            jobRequestDao.insertJob(updatedJob)
+            insertJobSafe(updatedJob)
             // El mensaje "servicio finalizado" lo crea el backend.
             AppTelemetry.event("job.finish", mapOf("jobId" to jobId, "stars" to stars.toString()))
         } catch (e: HttpException) {
@@ -1859,7 +1938,7 @@ class GalibuRepository(
                     if (rateError.code() != 409) throw rateError
                 }
                 val refreshed = runCatching { apiService.getJob(jobId) }.getOrNull()
-                if (refreshed != null) jobRequestDao.insertJob(refreshed)
+                if (refreshed != null) insertJobSafe(refreshed)
                 AppTelemetry.event("job.rate_after_finish", mapOf("jobId" to jobId, "stars" to stars.toString()))
             } else {
                 Log.e("GalibuRepository", "finishService falló en backend: ${e.localizedMessage}")

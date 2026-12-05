@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,6 +30,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.galibu.core.ui.theme.PolishBlue
+import com.galibu.core.ui.theme.ErrorRed
+import com.galibu.core.ui.theme.WarningAmber
+import com.galibu.core.ui.theme.Radius
 import com.galibu.core.ui.theme.PolishNavy
 
 /**
@@ -69,7 +73,7 @@ fun GalibuLoadingOverlay(
         ) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(Radius.Xxl),
                 elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
                 modifier = Modifier.width(260.dp)
             ) {
@@ -87,7 +91,7 @@ fun GalibuLoadingOverlay(
                     Text(
                         text = message?.takeIf { it.isNotBlank() } ?: "Procesando...",
                         color = PolishNavy,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )

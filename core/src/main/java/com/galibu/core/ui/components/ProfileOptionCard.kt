@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.galibu.core.ui.theme.Radius
+import com.galibu.core.ui.theme.PolishBlue
 import com.galibu.core.ui.theme.*
 import com.galibu.core.ui.theme.PolishDark
 
@@ -34,12 +36,12 @@ fun ProfileOptionCard(
     title: String,
     titleColor: Color = PolishDark,
     showChevron: Boolean = true,
-    chevronColor: Color = Color(0xFF94A3B8),
+    chevronColor: Color = PolishGrayText,
     isProminent: Boolean = false,
     onClick: () -> Unit
 ) {
-    val bg = if (isProminent) Color(0xFFEFF6FF) else Color.White
-    val borderColor = if (isProminent) PolishBlue else Color(0xFFEFF2F5)
+    val bg = if (isProminent) SurfaceBlueTint else Color.White
+    val borderColor = if (isProminent) PolishBlue else SurfaceMuted
     val tColor = if (isProminent) PolishBlue else titleColor
     val weight = if (isProminent) FontWeight.Bold else FontWeight.SemiBold
     val size = if (isProminent) 16.sp else 15.sp
@@ -51,7 +53,7 @@ fun ProfileOptionCard(
             .fillMaxWidth()
             .clickable { onClick() },
         colors = CardDefaults.cardColors(containerColor = bg),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(Radius.Xl),
         border = BorderStroke(1.dp, borderColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {

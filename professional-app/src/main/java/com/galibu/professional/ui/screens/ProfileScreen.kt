@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -57,6 +58,9 @@ import com.galibu.core.ui.utils.PhotoUtils
 import com.galibu.core.ui.utils.capitalizeFirstLetter
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import com.galibu.core.ui.theme.Radius
+import com.galibu.core.ui.theme.PolishBlue
+import com.galibu.core.ui.theme.ErrorRed
 import com.galibu.core.ui.theme.*
 import com.galibu.core.ui.components.CategoryMultiSelectField
 import com.galibu.core.ui.components.GalibuAlertDialog
@@ -80,7 +84,8 @@ import com.galibu.core.ui.theme.PolishGreen
 
 enum class ProfileSubScreen {
     EDIT_INFO,
-    CHANGE_PASSWORD
+    CHANGE_PASSWORD,
+    SUPPORT
 }
 
 /** Límite de fotos del portafolio para no inflar el perfil ni la base local. */
@@ -164,13 +169,11 @@ fun ProfileScreen(
     var isFetchingGps by remember { mutableStateOf(false) }
     
     var showDeleteDialog by remember { mutableStateOf(false) }
-    var showSupportDialog by remember { mutableStateOf(false) }
     var showActivateClient by remember { mutableStateOf(false) }
     var showSuccessMessage by remember { mutableStateOf<String?>(null) }
     
     var showProfilePhotoSourceDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
-    var supportMessage by remember { mutableStateOf("") }
 
     val backendDeptList by viewModel.backendDepartments.collectAsState()
     var departmentsAndMunicipalities by remember {
@@ -290,7 +293,7 @@ fun ProfileScreen(
                 showSuccessMessage = "Foto de perfil actualizada correctamente"
             } catch (e: Exception) {
                 e.printStackTrace()
-                viewModel.showAlert("Aviso", "Error al guardar foto de la cámara")
+                viewModel.showSnackbar("Error al guardar la foto de la cámara. Inténtalo de nuevo.")
             }
         }
     }
@@ -302,10 +305,10 @@ fun ProfileScreen(
             try {
                 cameraLauncher.launch(null)
             } catch (e: Exception) {
-                viewModel.showAlert("Aviso", "No se pudo abrir la cámara: ${e.localizedMessage}")
+                viewModel.showSnackbar("No se pudo abrir la cámara. Inténtalo de nuevo.")
             }
         } else {
-            viewModel.showAlert("Aviso", "Se requiere permiso de cámara para tomar fotos.")
+            viewModel.showSnackbar("Se requiere permiso de cámara para tomar fotos.")
         }
     }
 
@@ -314,13 +317,13 @@ fun ProfileScreen(
     ) { uri ->
         if (uri != null) {
             if (portfolioPhotos.size >= MAX_PORTFOLIO_PHOTOS) {
-                viewModel.showWarning("Puedes agregar hasta $MAX_PORTFOLIO_PHOTOS fotos al portafolio.")
+                viewModel.showSnackbar("Puedes agregar hasta $MAX_PORTFOLIO_PHOTOS fotos al portafolio.")
             } else {
                 val base64 = ImageUtils.uriToBase64(context, uri, maxDim = 640)
                 if (base64 != null) {
                     portfolioPhotos.add(base64)
                 } else {
-                    viewModel.showError("No pudimos procesar esa imagen. Intenta con otra foto.")
+                    viewModel.showSnackbar("No pudimos procesar esa imagen. Intenta con otra foto.")
                 }
             }
         }
@@ -332,12 +335,12 @@ fun ProfileScreen(
         maxDim = 640,
         onImageCaptured = { base64 ->
             if (portfolioPhotos.size >= MAX_PORTFOLIO_PHOTOS) {
-                viewModel.showWarning("Puedes agregar hasta $MAX_PORTFOLIO_PHOTOS fotos al portafolio.")
+                viewModel.showSnackbar("Puedes agregar hasta $MAX_PORTFOLIO_PHOTOS fotos al portafolio.")
             } else {
                 portfolioPhotos.add(base64)
             }
         },
-        onError = { message -> viewModel.showError(message) }
+        onError = { message -> viewModel.showSnackbar(message) }
     )
 
     if (showPortfolioPhotoSourceDialog) {
@@ -362,7 +365,7 @@ fun ProfileScreen(
             try {
                 cameraLauncher.launch(null)
             } catch (e: Exception) {
-                viewModel.showAlert("Aviso", "No se pudo abrir la cámara: ${e.localizedMessage}")
+                viewModel.showSnackbar("No se pudo abrir la cámara. Inténtalo de nuevo.")
             }
         } else {
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
@@ -407,7 +410,7 @@ fun ProfileScreen(
                             },
                             modifier = Modifier
                                 .size(48.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(Radius.Md))
                                 .background(Color.White)
                         ) {
                             Icon(
@@ -420,27 +423,27 @@ fun ProfileScreen(
 
                         Text(
                             text = "Editar perfil",
-                            fontSize = 20.sp,
+                            style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
                             color = PolishDark,
                             modifier = Modifier.padding(start = 16.dp)
                         )
                     }
 
-                    HorizontalDivider(color = Color(0xFFEFF2F5), thickness = 1.dp)
+                    HorizontalDivider(color = SurfaceMuted, thickness = 1.dp)
 
                     if (forceEdit) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(Radius.Md))
                                 .background(PolishBlue.copy(alpha = 0.1f))
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
                             Text(
                                 text = "Completa tu perfil para continuar usando la app.",
                                 color = PolishBlue,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -448,8 +451,8 @@ fun ProfileScreen(
 
                     if (showSuccessMessage != null) {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFDCFCE7)),
-                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = SurfaceGreenTint),
+                            shape = RoundedCornerShape(Radius.Md),
                             modifier = Modifier.fillMaxWidth().clickable { showSuccessMessage = null }
                         ) {
                             Row(
@@ -458,7 +461,7 @@ fun ProfileScreen(
                             ) {
                                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = PolishGreen)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(text = showSuccessMessage!!, color = Color(0xFF15803D), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text(text = showSuccessMessage!!, color = PolishGreen, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -526,7 +529,7 @@ fun ProfileScreen(
                         Text(
                             text = "Nombre completo",
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = PolishDark
                         )
                         OutlinedTextField(
@@ -536,7 +539,7 @@ fun ProfileScreen(
                                     nameInput = newValue.capitalizeFirstLetter()
                                 }
                             },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(Radius.Lg),
                             modifier = Modifier.fillMaxWidth().testTag("edit_name_input"),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = Color.White,
@@ -553,18 +556,18 @@ fun ProfileScreen(
                         Text(
                             text = "Correo electrónico",
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = PolishDark
                         )
                         OutlinedTextField(
                             value = currentUser?.email ?: "",
                             onValueChange = {},
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(Radius.Lg),
                             readOnly = true,
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = Color(0xFFF1F5F9),
-                                unfocusedContainerColor = Color(0xFFF1F5F9),
+                                focusedContainerColor = SurfaceMuted,
+                                unfocusedContainerColor = SurfaceMuted,
                                 focusedBorderColor = PolishBorder,
                                 unfocusedBorderColor = PolishBorder,
                                 focusedTextColor = PolishGrayText,
@@ -580,14 +583,14 @@ fun ProfileScreen(
                         Text(
                             text = "Ubicación",
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = PolishDark
                         )
                         OutlinedTextField(
                             value = addressInput,
                             onValueChange = { addressInput = it.capitalizeFirstLetter() },
-                            placeholder = { Text("Calle 45 # 23-10", color = Color(0xFF94A3B8)) },
-                            shape = RoundedCornerShape(14.dp),
+                            placeholder = { Text("Calle 45 # 23-10", color = PolishGrayText) },
+                            shape = RoundedCornerShape(Radius.Lg),
                             modifier = Modifier.fillMaxWidth().testTag("edit_address_input"),
                             trailingIcon = {
                                 IconButton(onClick = {
@@ -632,7 +635,7 @@ fun ProfileScreen(
                         Text(
                             text = "Departamento",
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = PolishDark
                         )
                         Box(modifier = Modifier.fillMaxWidth()) {
@@ -640,7 +643,7 @@ fun ProfileScreen(
                                 value = currentDeptEdit,
                                 onValueChange = {},
                                 readOnly = true,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(Radius.Lg),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("edit_dept_input")
@@ -681,7 +684,7 @@ fun ProfileScreen(
                                 }
                                 orderedDepts.forEach { (dept, munis) ->
                                     DropdownMenuItem(
-                                        text = { Text(dept, color = PolishDark, fontSize = 14.sp) },
+                                        text = { Text(dept, color = PolishDark, style = MaterialTheme.typography.bodyMedium) },
                                         onClick = {
                                             currentDeptEdit = dept
                                             currentMuniEdit = munis.firstOrNull() ?: ""
@@ -698,7 +701,7 @@ fun ProfileScreen(
                         Text(
                             text = "Municipio",
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = PolishDark
                         )
                         Box(modifier = Modifier.fillMaxWidth()) {
@@ -724,7 +727,7 @@ fun ProfileScreen(
                                 value = currentMuniEdit,
                                 onValueChange = {},
                                 readOnly = true,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(Radius.Lg),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("edit_city_input")
@@ -753,7 +756,7 @@ fun ProfileScreen(
                             ) {
                                 currentMunis.forEach { muni ->
                                     DropdownMenuItem(
-                                        text = { Text(muni, color = PolishDark, fontSize = 14.sp) },
+                                        text = { Text(muni, color = PolishDark, style = MaterialTheme.typography.bodyMedium) },
                                         onClick = {
                                             currentMuniEdit = muni
                                             showMuniDropdown = false
@@ -821,14 +824,14 @@ fun ProfileScreen(
                                     text = "Agregar categoría",
                                     color = PolishDark,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp
+                                    style = MaterialTheme.typography.headlineSmall
                                 )
                                 OutlinedTextField(
                                     value = customCategoryInput,
                                     onValueChange = { customCategoryInput = it.capitalizeFirstLetter() },
                                     label = { Text("Nombre de la categoría") },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(Radius.Md),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = PolishBlue,
                                         unfocusedBorderColor = PolishBorder
@@ -875,7 +878,7 @@ fun ProfileScreen(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(Color(0xFFEFF6FF)),
+                                        .background(SurfaceBlueTint),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -890,12 +893,12 @@ fun ProfileScreen(
                                     Text(
                                         text = "Portafolio de trabajos",
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         color = PolishDark
                                     )
                                     Text(
                                         text = "Muestra tus mejores trabajos a los clientes",
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         color = PolishGrayText
                                     )
                                 }
@@ -909,18 +912,18 @@ fun ProfileScreen(
                                 placeholder = {
                                     Text(
                                         "Ej: Instalaciones eléctricas, reparaciones locativas y mantenimiento preventivo.",
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 13.sp
+                                        color = PolishGrayText,
+                                        style = MaterialTheme.typography.bodyMedium
                                     )
                                 },
                                 minLines = 3,
                                 maxLines = 5,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(Radius.Lg),
                                 supportingText = {
                                     Text(
                                         text = "${workDescriptionInput.length}/300",
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 10.sp,
+                                        color = PolishGrayText,
+                                        style = MaterialTheme.typography.labelSmall,
                                         modifier = Modifier.fillMaxWidth(),
                                         textAlign = TextAlign.End
                                     )
@@ -941,7 +944,7 @@ fun ProfileScreen(
                             Text(
                                 text = "Fotos (${portfolioPhotos.size}/$MAX_PORTFOLIO_PHOTOS)",
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = PolishDark
                             )
 
@@ -956,12 +959,12 @@ fun ProfileScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(90.dp)
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(RoundedCornerShape(Radius.Md))
                                             .background(Color.White)
                                             .border(
                                                 width = 1.dp,
-                                                color = Color(0xFFCBD5E1),
-                                                shape = RoundedCornerShape(12.dp)
+                                                color = PolishBorder,
+                                                shape = RoundedCornerShape(Radius.Md)
                                             )
                                             .clickable {
                                                 showPortfolioPhotoSourceDialog = true
@@ -980,7 +983,7 @@ fun ProfileScreen(
                                             Text(
                                                 text = "Agregar",
                                                 color = PolishGrayText,
-                                                fontSize = 11.sp
+                                                style = MaterialTheme.typography.labelMedium
                                             )
                                         }
                                     }
@@ -990,7 +993,7 @@ fun ProfileScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(90.dp)
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(RoundedCornerShape(Radius.Md))
                                     ) {
                                         AsyncImage(
                                             model = ImageUtils.getCoilModel(photo),
@@ -1024,7 +1027,7 @@ fun ProfileScreen(
 
                             Text(
                                 text = "Toca una foto para verla en grande. Máximo $MAX_PORTFOLIO_PHOTOS fotos.",
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = PolishGrayText
                             )
                         }
@@ -1039,19 +1042,19 @@ fun ProfileScreen(
                             val trimmedAddress = addressInput.trim()
 
                             if (trimmedName.isEmpty()) {
-                                viewModel.showError("Por favor complete todos los campos obligatorios.")
+                                viewModel.showSnackbar("Por favor complete todos los campos obligatorios.")
                                 return@Button
                             }
                             if (photoUrlInput.isNullOrBlank()) {
-                                viewModel.showError("Sube tu foto de perfil para continuar.")
+                                viewModel.showSnackbar("Sube tu foto de perfil para continuar.")
                                 return@Button
                             }
                             if (editCategories.isEmpty()) {
-                                viewModel.showError("Selecciona al menos una categoría.")
+                                viewModel.showSnackbar("Selecciona al menos una categoría.")
                                 return@Button
                             }
                             if (trimmedDept.isEmpty() || trimmedMuni.isEmpty() || trimmedAddress.isEmpty()) {
-                                viewModel.showError("Completa departamento, municipio y dirección para continuar.")
+                                viewModel.showSnackbar("Completa departamento, municipio y dirección para continuar.")
                                 return@Button
                             }
 
@@ -1076,7 +1079,7 @@ fun ProfileScreen(
                             showSuccessMessage = "Información actualizada exitosamente"
                             activeSubScreen = null
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(Radius.Lg),
                         colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1087,7 +1090,7 @@ fun ProfileScreen(
                             text = "Guardar cambios",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                            style = MaterialTheme.typography.titleMedium
                         )
                     }
                 }
@@ -1112,7 +1115,7 @@ fun ProfileScreen(
                             onClick = { activeSubScreen = null },
                             modifier = Modifier
                                 .size(48.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(Radius.Md))
                                 .background(Color.White)
                         ) {
                             Icon(
@@ -1125,14 +1128,14 @@ fun ProfileScreen(
                         
                         Text(
                             text = "Cambiar contraseña",
-                            fontSize = 20.sp,
+                            style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
                             color = PolishDark,
                             modifier = Modifier.padding(start = 16.dp)
                         )
                     }
 
-                    HorizontalDivider(color = Color(0xFFEFF2F5), thickness = 1.dp)
+                    HorizontalDivider(color = SurfaceMuted, thickness = 1.dp)
 
                     // Contraseña Actual Field
                     PasswordField(
@@ -1172,19 +1175,19 @@ fun ProfileScreen(
                     Button(
                         onClick = {
                             if (currentPasswordInput.isEmpty() || newPasswordInput.isEmpty() || confirmPasswordInput.isEmpty()) {
-                                viewModel.showError("Por favor complete todos los campos")
+                                viewModel.showSnackbar("Por favor complete todos los campos")
                                 return@Button
                             }
                             if (newPasswordInput != confirmPasswordInput) {
-                                viewModel.showError("La nueva contraseña y su confirmación no coinciden")
+                                viewModel.showSnackbar("La nueva contraseña y su confirmación no coinciden")
                                 return@Button
                             }
                             if (newPasswordInput.length < 8) {
-                                viewModel.showError("La nueva contraseña debe tener al menos 8 caracteres.")
+                                viewModel.showSnackbar("La nueva contraseña debe tener al menos 8 caracteres.")
                                 return@Button
                             }
                             if (newPasswordInput.length > 72) {
-                                viewModel.showError("La nueva contraseña no puede superar los 72 caracteres.")
+                                viewModel.showSnackbar("La nueva contraseña no puede superar los 72 caracteres.")
                                 return@Button
                             }
                             viewModel.changePassword(currentPasswordInput, newPasswordInput) { errorMsg ->
@@ -1195,11 +1198,11 @@ fun ProfileScreen(
                                     confirmPasswordInput = ""
                                     activeSubScreen = null
                                 } else {
-                                    viewModel.showError(errorMsg)
+                                    viewModel.showSnackbar(errorMsg)
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(Radius.Lg),
                         colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1210,10 +1213,16 @@ fun ProfileScreen(
                             text = "Cambiar contraseña",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                            style = MaterialTheme.typography.titleMedium
                         )
                     }
                 }
+            }
+            ProfileSubScreen.SUPPORT -> {
+                com.galibu.core.ui.screens.SupportScreen(
+                    viewModel = viewModel,
+                    onBack = { activeSubScreen = null }
+                )
             }
             null -> {
                 ProfileOverviewContent(
@@ -1238,7 +1247,7 @@ fun ProfileScreen(
                             activeSubScreen = ProfileSubScreen.CHANGE_PASSWORD
                         }
                     },
-                    onSupport = { showSupportDialog = true },
+                    onSupport = { activeSubScreen = ProfileSubScreen.SUPPORT },
                     onSwitchRole = onSwitchRole,
                     versionText = "v${com.galibu.professional.BuildConfig.VERSION_NAME}",
                     onActivateClient = { showActivateClient = true },
@@ -1282,7 +1291,7 @@ fun ProfileScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 560.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(Radius.Xl))
                         .background(Color.Black)
                 )
                 Box(
@@ -1307,81 +1316,15 @@ fun ProfileScreen(
 
     // Modal support dialogs
 
-    if (showSupportDialog) {
-        ModalBottomSheet(
-            onDismissRequest = { showSupportDialog = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = Color.White
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 32.dp)
-                    .imePadding(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "Ayuda y soporte técnico",
-                    color = PolishDark,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
-                )
-                Text(
-                    text = "¿Tienes inconvenientes con un servicio? Envía un reporte seguro al canal de soporte oficial de Galibu.",
-                    color = PolishGrayText,
-                    fontSize = 12.sp
-                )
-                OutlinedTextField(
-                    value = supportMessage,
-                    onValueChange = { supportMessage = it.capitalizeFirstLetter() },
-                    label = { Text("Detalle de tu reporte") },
-                    placeholder = { Text("Ej: El profesional no llegó a la hora de la cita...") },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = PolishBlue,
-                        focusedLabelColor = PolishBlue
-                    ),
-                    modifier = Modifier.fillMaxWidth().height(100.dp)
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TextButton(
-                        onClick = { showSupportDialog = false },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Cancelar", color = PolishGrayText)
-                    }
-                    Button(
-                        onClick = {
-                            if (supportMessage.isNotBlank()) {
-                                viewModel.showSnackbar("Reporte enviado con éxito")
-                                supportMessage = ""
-                                showSupportDialog = false
-                            } else {
-                                viewModel.showAlert("Aviso", "Escribe un mensaje o detalle de tu reporte")
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Enviar reporte", color = Color.White)
-                    }
-                }
-            }
-        }
-    }
-
     // DELETE ACCOUNT CONFIRMATION DIALOG (homologado con la app de clientes)
     if (showDeleteDialog) {
         GalibuAlertDialog(
-            title = "¿Eliminar tu Cuenta de Galibu?",
+            title = "¿Eliminar tu Cuenta de Bues App?",
             message = "Esta acción es irreversible y eliminará todo tu historial de servicios contratados, tus datos de contacto y tu billetera de saldo. ¿Realmente deseas continuar?",
             type = GalibuAlertType.ERROR,
             confirmText = "Eliminar",
             dismissText = "Cancelar",
-            confirmColor = Color(0xFFEF4444),
+            confirmColor = ErrorRed,
             onConfirm = {
                 showDeleteDialog = false
                 viewModel.deleteAccount { error ->
@@ -1398,11 +1341,11 @@ fun ProfileScreen(
     if (showLogoutDialog) {
         GalibuAlertDialog(
             title = "¿Cerrar Sesión?",
-            message = "¿Estás seguro de que deseas cerrar tu sesión en Galibu?",
+            message = "¿Estás seguro de que deseas cerrar tu sesión en Bues App?",
             type = GalibuAlertType.WARNING,
             confirmText = "Cerrar sesión",
             dismissText = "Cancelar",
-            confirmColor = Color(0xFFEF4444),
+            confirmColor = ErrorRed,
             onConfirm = {
                 showLogoutDialog = false
                 viewModel.logout()

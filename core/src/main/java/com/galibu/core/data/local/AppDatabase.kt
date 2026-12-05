@@ -15,7 +15,7 @@ import com.galibu.core.data.model.*
         ChatMessage::class,
         AppNotification::class
     ],
-    version = 24,
+    version = 25,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -193,6 +193,25 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v24 -> v25: limpia fotos gigantes ya guardadas.
+         *
+         * Las fotos base64 viven en `job_requests.photos`. Una fila que supera
+         * el límite de CursorWindow (~2 MB) rompe `getAllJobsFlow` con
+         * "Couldn't read row N, col 0 from CursorWindow". Las fotos completas
+         * siguen en el backend; aquí solo se descarta la copia local que no
+         * cabe. `length()` se evalúa dentro de SQLite, sin cargar el texto en
+         * un CursorWindow.
+         */
+        private val MIGRATION_24_25 = object : Migration(24, 25) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE job_requests SET photos = NULL " +
+                        "WHERE photos IS NOT NULL AND length(photos) > 900000"
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -212,7 +231,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_20_21,
                     MIGRATION_21_22,
                     MIGRATION_22_23,
-                    MIGRATION_23_24
+                    MIGRATION_23_24,
+                    MIGRATION_24_25
                 )
                 .fallbackToDestructiveMigration(true)
                 .build()

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -64,7 +65,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.galibu.core.ui.theme.*
 import com.galibu.core.ui.theme.PolishBlue
+import com.galibu.core.ui.theme.ErrorRed
+import com.galibu.core.ui.theme.WarningAmber
+import com.galibu.core.ui.theme.Radius
 import com.galibu.core.ui.theme.PolishBorder
 import com.galibu.core.ui.theme.PolishDark
 import com.galibu.core.ui.theme.PolishGrayText
@@ -84,24 +89,24 @@ data class CategoryVisual(
 fun categoryVisual(category: String): CategoryVisual {
     val key = category.trim().lowercase()
     return when {
-        key.contains("plomer") -> CategoryVisual(Icons.Default.WaterDrop, Color(0xFF2563EB))
+        key.contains("plomer") -> CategoryVisual(Icons.Default.WaterDrop, PolishBlue)
         key.contains("electric") -> CategoryVisual(Icons.Default.Bolt, Color(0xFFCA8A04))
-        key.contains("carpinter") -> CategoryVisual(Icons.Default.Hardware, Color(0xFFD97706))
+        key.contains("carpinter") -> CategoryVisual(Icons.Default.Hardware, WarningAmber)
         key.contains("pintura") -> CategoryVisual(Icons.Default.FormatPaint, Color(0xFFDB2777))
-        key.contains("alba") -> CategoryVisual(Icons.Default.Construction, Color(0xFF4F46E5))
+        key.contains("alba") -> CategoryVisual(Icons.Default.Construction, PolishBlue)
         key.contains("jardin") -> CategoryVisual(Icons.Default.Eco, PolishGreen)
         key.contains("cerraj") -> CategoryVisual(Icons.Default.Key, PolishGrayText)
         key.contains("fumig") -> CategoryVisual(Icons.Default.BugReport, Color(0xFF7C3AED))
-        key.contains("mecan") -> CategoryVisual(Icons.Default.Build, Color(0xFFDC2626))
+        key.contains("mecan") -> CategoryVisual(Icons.Default.Build, ErrorRed)
         key.contains("soldad") -> CategoryVisual(Icons.Default.Whatshot, Color(0xFFB45309))
         key.contains("climat") || key.contains("aire") ->
             CategoryVisual(Icons.Default.AcUnit, Color(0xFF0891B2))
         key.contains("limpieza") -> CategoryVisual(Icons.Default.CleaningServices, Color(0xFF0D9488))
-        key.contains("mudanza") -> CategoryVisual(Icons.Default.LocalShipping, Color(0xFF2563EB))
+        key.contains("mudanza") -> CategoryVisual(Icons.Default.LocalShipping, PolishBlue)
         key.contains("techad") || key.contains("techo") ->
             CategoryVisual(Icons.Default.Home, Color(0xFF92400E))
         key.contains("tecnolog") || key.contains("comput") ->
-            CategoryVisual(Icons.Default.Computer, Color(0xFF4F46E5))
+            CategoryVisual(Icons.Default.Computer, PolishBlue)
         key.contains("otro") -> CategoryVisual(Icons.Default.Category, PolishGrayText)
         else -> CategoryVisual(Icons.Default.Build, PolishBlue)
     }
@@ -120,7 +125,7 @@ fun CategoryBadge(
         modifier = modifier
             .background(
                 color = visual.color.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(20.dp)
+                shape = RoundedCornerShape(Radius.Xxl)
             )
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -137,7 +142,7 @@ fun CategoryBadge(
         Text(
             text = category,
             color = visual.color,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -157,14 +162,14 @@ fun ServiceCategoryTag(
         modifier = modifier
             .background(
                 color = visual.color.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(Radius.Sm)
             )
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Text(
             text = category,
             color = visual.color,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -229,7 +234,7 @@ fun CategorySingleSelectField(
         if (!label.isNullOrBlank()) {
             Text(
                 text = label,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = textColor
             )
@@ -250,7 +255,7 @@ fun CategorySingleSelectField(
                 readOnly = true,
                 singleLine = true,
                 placeholder = if (fieldText.isBlank()) {
-                    { Text(placeholder, color = mutedTextColor, fontSize = 14.sp) }
+                    { Text(placeholder, color = mutedTextColor, style = MaterialTheme.typography.bodyMedium) }
                 } else {
                     null
                 },
@@ -267,7 +272,7 @@ fun CategorySingleSelectField(
                 trailingIcon = {
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
                 },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Radius.Md),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = accentColor,
                     unfocusedBorderColor = borderColor,
@@ -283,7 +288,7 @@ fun CategorySingleSelectField(
             ExposedDropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Radius.Md),
                 containerColor = Color.White,
                 border = BorderStroke(1.dp, borderColor)
             ) {
@@ -293,7 +298,7 @@ fun CategorySingleSelectField(
                             Text(
                                 text = allOptionLabel,
                                 color = textColor,
-                                fontSize = 14.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium
                             )
                         },
@@ -321,7 +326,7 @@ fun CategorySingleSelectField(
                             Text(
                                 text = option,
                                 color = if (isCustomOption) accentColor else textColor,
-                                fontSize = 14.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (isCustomOption) FontWeight.SemiBold else FontWeight.Normal
                             )
                         },
@@ -384,7 +389,7 @@ fun CategoryMultiSelectField(
         if (!label.isNullOrBlank()) {
             Text(
                 text = label,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = textColor
             )
@@ -405,12 +410,12 @@ fun CategoryMultiSelectField(
                 readOnly = true,
                 singleLine = true,
                 placeholder = {
-                    Text(placeholder, color = mutedTextColor, fontSize = 14.sp)
+                    Text(placeholder, color = mutedTextColor, style = MaterialTheme.typography.bodyMedium)
                 },
                 trailingIcon = {
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
                 },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Radius.Md),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = accentColor,
                     unfocusedBorderColor = borderColor,
@@ -426,7 +431,7 @@ fun CategoryMultiSelectField(
             ExposedDropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Radius.Md),
                 containerColor = Color.White,
                 border = BorderStroke(1.dp, borderColor)
             ) {
@@ -454,7 +459,7 @@ fun CategoryMultiSelectField(
                                 Text(
                                     text = option,
                                     color = textColor,
-                                    fontSize = 14.sp
+                                    style = MaterialTheme.typography.bodyMedium
                                 )
                             }
                         },
@@ -482,7 +487,7 @@ fun CategoryMultiSelectField(
             ) {
                 selected.toList().forEach { chosen ->
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(Radius.Sm),
                         color = accentColor.copy(alpha = 0.08f)
                     ) {
                         Row(
@@ -496,7 +501,7 @@ fun CategoryMultiSelectField(
                         ) {
                             Text(
                                 text = chosen,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = accentColor,
                                 fontWeight = FontWeight.SemiBold
                             )

@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarOutline
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,13 +33,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.galibu.core.ui.theme.*
 import com.galibu.core.ui.theme.PolishBlue
+import com.galibu.core.ui.theme.ErrorRed
+import com.galibu.core.ui.theme.WarningAmber
+import com.galibu.core.ui.theme.Radius
 import com.galibu.core.ui.utils.capitalizeFirstLetter
 import com.galibu.core.ui.theme.PolishDark
 import com.galibu.core.ui.theme.PolishGrayText
 
 /**
- * Hoja única de calificación de Galibu, compartida por las apps cliente y
+ * Hoja única de calificación de Bues App, compartida por las apps cliente y
  * profesional.
  *
  * Mantiene el mismo diseño en todas las pantallas: título según quién recibe
@@ -81,7 +86,7 @@ fun GalibuRatingSheet(
         ) {
             Text(
                 text = title,
-                fontSize = 20.sp,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = PolishDark
             )
@@ -89,7 +94,7 @@ fun GalibuRatingSheet(
             Text(
                 text = "Comparte tu experiencia con ${targetName.ifBlank { "el usuario" }}.",
                 color = PolishGrayText,
-                fontSize = 13.sp
+                style = MaterialTheme.typography.bodyMedium
             )
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -102,7 +107,7 @@ fun GalibuRatingSheet(
                         Icon(
                             imageVector = if (star <= stars) Icons.Default.Star else Icons.Default.StarOutline,
                             contentDescription = "Estrella $star",
-                            tint = if (star <= stars) Color(0xFFF59E0B) else Color(0xFFCBD5E1)
+                            tint = if (star <= stars) WarningAmber else PolishBorder
                         )
                     }
                 }
@@ -112,8 +117,8 @@ fun GalibuRatingSheet(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Selecciona una calificación de 1 a 5 estrellas.",
-                    color = Color(0xFFEF4444),
-                    fontSize = 12.sp
+                    color = ErrorRed,
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
 
@@ -133,7 +138,7 @@ fun GalibuRatingSheet(
                     }
                     onSubmit(stars, comment.trim())
                 },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Radius.Md),
                 colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
                 modifier = Modifier
                     .fillMaxWidth()

@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.util.Log
 import coil.compose.AsyncImage
 import com.galibu.core.ui.theme.*
+import com.galibu.core.ui.theme.PolishIce
 import com.galibu.core.ui.utils.capitalizeFirstLetter
 import com.galibu.core.ui.components.CategoryMultiSelectField
 import com.galibu.core.ui.components.GalibuAlertDialog
@@ -77,6 +79,10 @@ import com.google.android.gms.common.api.ApiException
 import androidx.activity.ComponentActivity
 import com.galibu.core.ui.theme.PolishBg
 import com.galibu.core.ui.theme.PolishBlue
+import com.galibu.core.ui.theme.PolishGreen
+import com.galibu.core.ui.theme.ErrorRed
+import com.galibu.core.ui.theme.WarningAmber
+import com.galibu.core.ui.theme.Radius
 import com.galibu.core.ui.theme.PolishBorder
 import com.galibu.core.ui.theme.PolishDark
 import com.galibu.core.ui.theme.PolishGrayText
@@ -88,11 +94,11 @@ private val textMain = PolishDark
 private val textSec = PolishGrayText
 private val borderLight = PolishBorder
 private val bgLightField = PolishBg
-private val successGreen = Color(0xFF10B981)
-private val errorRed = Color(0xFFEF4444)
-private val warningYellow = Color(0xFFD97706)
-private val lightRedBg = Color(0xFFFEE2E2)
-private val lightYellowBg = Color(0xFFFEF08A)
+private val successGreen = PolishGreen
+private val errorRed = ErrorRed
+private val warningYellow = WarningAmber
+private val lightRedBg = SurfaceRedTint
+private val lightYellowBg = SurfaceAmberTint
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -211,7 +217,7 @@ fun AuthScreen(
         }
     }
 
-    // Los errores se muestran con la alerta global de Galibu (card unificada).
+    // Los errores se muestran con la alerta global de Bues App (card unificada).
     LaunchedEffect(errorMessage) {
         val message = errorMessage
         if (!message.isNullOrBlank()) {
@@ -933,8 +939,8 @@ private fun LoginContent(
         // Brand logo
         Image(
             painter = painterResource(logoResId),
-            contentDescription = "Galibu Logo",
-            modifier = Modifier.size(width = 61.dp, height = 72.dp),
+            contentDescription = "Bues App Logo",
+            modifier = Modifier.size(88.dp),
             contentScale = ContentScale.Fit
         )
 
@@ -942,8 +948,8 @@ private fun LoginContent(
 
         Text(
             text = "Servicios que conectan,",
-            color = Color(0xFF334155),
-            fontSize = 14.sp,
+            color = PolishDark,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 24.dp)
@@ -951,7 +957,7 @@ private fun LoginContent(
         Text(
             text = "soluciones que llegan.",
             color = PolishBlue,
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 24.dp)
@@ -986,7 +992,7 @@ private fun LoginContent(
                     text = "Continuar con Google",
                     color = textMain,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
+                    style = MaterialTheme.typography.titleSmall
                 )
             }
         }
@@ -1002,7 +1008,7 @@ private fun LoginContent(
             Text(
                 text = "o con tu correo",
                 color = textSec,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
             HorizontalDivider(modifier = Modifier.weight(1f), color = borderLight)
@@ -1014,7 +1020,7 @@ private fun LoginContent(
         Text(
             text = "Correo electrónico",
             color = textMain,
-            fontSize = 15.sp,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .align(Alignment.Start)
@@ -1025,7 +1031,7 @@ private fun LoginContent(
             onValueChange = onEmailChange,
             placeholder = { Text("correo@ejemplo.com", color = textSec) },
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(Radius.Md),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = bgLightField,
@@ -1063,7 +1069,7 @@ private fun LoginContent(
                 text = "¿Olvidaste tu contraseña?",
                 color = brandBlue,
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier
                     .clickable { onForgotPasswordClick() }
                     .testTag("forgot_password_btn")
@@ -1077,7 +1083,7 @@ private fun LoginContent(
             onClick = onLoginClick,
             enabled = !isLoggingIn,
             colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(Radius.Xl),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
@@ -1086,7 +1092,7 @@ private fun LoginContent(
             Text(
                 text = "Iniciar sesión",
                 fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.titleMedium,
                 color = Color.White
             )
         }
@@ -1101,13 +1107,13 @@ private fun LoginContent(
             Text(
                 text = "¿No tienes cuenta? ",
                 color = textSec,
-                fontSize = 15.sp
+                style = MaterialTheme.typography.titleSmall
             )
             Text(
                 text = "Regístrate gratis",
                 color = brandBlue,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier
                     .clickable { onRegisterClick() }
                     .testTag("login_register_btn")
@@ -1215,7 +1221,7 @@ private fun RegistrationContent(
                     },
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(Radius.Md))
                         .background(Color.White)
                 ) {
                     Icon(
@@ -1235,13 +1241,13 @@ private fun RegistrationContent(
                 Column {
                     Text(
                         text = "Crear cuenta",
-                        fontSize = 22.sp,
+                        style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = textMain
                     )
                     Text(
                         text = stepSubtitle,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = textSec
                     )
                 }
@@ -1249,8 +1255,8 @@ private fun RegistrationContent(
 
             Image(
                 painter = painterResource(logoResId),
-                contentDescription = "Logo Small",
-                modifier = Modifier.size(width = 27.dp, height = 32.dp),
+                contentDescription = "Logo Bues App",
+                modifier = Modifier.size(30.dp),
                 contentScale = ContentScale.Fit
             )
         }
@@ -1281,13 +1287,13 @@ private fun RegistrationContent(
                 // ================== STEP 1: PROFILE DETAILS ==================
                 Text(
                     text = "Datos de tu perfil",
-                    fontSize = 26.sp,
+                    style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain
                 )
                 Text(
                     text = "Sube una foto y completa tus datos básicos",
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     color = textSec,
                     modifier = Modifier.padding(top = 4.dp, bottom = 24.dp)
                 )
@@ -1297,7 +1303,7 @@ private fun RegistrationContent(
                 OutlinedButton(
                     onClick = onGoogleSignIn,
                     enabled = !isGoogleAuthenticating,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(Radius.Lg),
                     border = BorderStroke(1.dp, borderLight),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = Color.White,
@@ -1321,17 +1327,17 @@ private fun RegistrationContent(
                             "Continuar con Google"
                         },
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
+                        style = MaterialTheme.typography.titleSmall
                     )
                 }
 
                 Text(
                     text = if (isGoogleAutocomplete) {
-                        "Datos tomados de Google. Elige cómo usarás Galibu y continúa."
+                        "Datos tomados de Google. Elige cómo usarás Bues App y continúa."
                     } else {
                         "o completa tus datos manualmente"
                     },
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = textSec,
                     modifier = Modifier.padding(top = 10.dp, bottom = 20.dp)
                 )
@@ -1339,8 +1345,8 @@ private fun RegistrationContent(
                 // Intención explícita de uso. CLIENT es el default seguro;
                 // BOTH nunca se activa solo y se puede cambiar antes de enviar.
                 Text(
-                    text = "¿Cómo vas a usar Galibu?",
-                    fontSize = 15.sp,
+                    text = "¿Cómo vas a usar Bues App?",
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain,
                     modifier = Modifier
@@ -1424,7 +1430,7 @@ private fun RegistrationContent(
                 // Name Input
                 Text(
                     text = "Nombre completo",
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain,
                     modifier = Modifier
@@ -1436,7 +1442,7 @@ private fun RegistrationContent(
                     onValueChange = onNameChange,
                     placeholder = { Text("Ej: María García", color = textSec) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(Radius.Md),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = bgLightField,
                         unfocusedContainerColor = bgLightField,
@@ -1455,7 +1461,7 @@ private fun RegistrationContent(
                 // Email Input (Moved to Step 2 to match the images!)
                 Text(
                     text = "Correo electrónico",
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain,
                     modifier = Modifier
@@ -1467,7 +1473,7 @@ private fun RegistrationContent(
                     onValueChange = onEmailChange,
                     placeholder = { Text("correo@ejemplo.com", color = textSec) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(Radius.Md),
                     readOnly = isGoogleAutocomplete,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -1516,7 +1522,7 @@ private fun RegistrationContent(
                     // Hourly rate estimation label
                     Text(
                         text = "Tarifa aproximada por hora (opcional)",
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = textMain,
                         modifier = Modifier
@@ -1532,7 +1538,7 @@ private fun RegistrationContent(
                         prefix = { Text("$ ", color = textMain) },
                         suffix = { Text("/hora", color = textSec) },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(Radius.Md),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = bgLightField,
@@ -1569,7 +1575,7 @@ private fun RegistrationContent(
                             FilterChip(
                                 selected = isSelected,
                                 onClick = { onHourlyRateInputChange(amt) },
-                                label = { Text(displayAmt, fontSize = 13.sp) },
+                                label = { Text(displayAmt, style = MaterialTheme.typography.bodyMedium) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = lightBlueActive,
                                     selectedLabelColor = brandBlue
@@ -1580,7 +1586,7 @@ private fun RegistrationContent(
 
                     Text(
                         text = "Esta tarifa es referencial. Puedes negociar en cada servicio. Es opcional: si la dejas vacía, no bloquea tu registro.",
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = textSec,
                         modifier = Modifier
                             .align(Alignment.Start)
@@ -1590,7 +1596,7 @@ private fun RegistrationContent(
                     // Work photos option (Image 7)
                     Text(
                         text = "Fotos de tus trabajos (opcional)",
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = textMain,
                         modifier = Modifier
@@ -1610,8 +1616,8 @@ private fun RegistrationContent(
                         Card(
                             onClick = { onAddWorkPhotoClick() },
                             colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
-                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, PolishBorder),
+                            shape = RoundedCornerShape(Radius.Md),
                             modifier = Modifier.size(90.dp)
                         ) {
                             Column(
@@ -1626,7 +1632,7 @@ private fun RegistrationContent(
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text("Foto", color = textSec, fontSize = 12.sp)
+                                Text("Foto", color = textSec, style = MaterialTheme.typography.bodySmall)
                             }
                         }
 
@@ -1635,7 +1641,7 @@ private fun RegistrationContent(
                             Box(
                                 modifier = Modifier
                                     .size(90.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(Radius.Md))
                             ) {
                                 AsyncImage(
                                     model = ImageUtils.getCoilModel(photoBase64),
@@ -1681,7 +1687,7 @@ private fun RegistrationContent(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(Radius.Lg),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
@@ -1691,7 +1697,7 @@ private fun RegistrationContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Text("Continuar", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 16.sp)
+                        Text("Continuar", fontWeight = FontWeight.Bold, color = Color.White, style = MaterialTheme.typography.titleMedium)
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
@@ -1707,13 +1713,13 @@ private fun RegistrationContent(
                 // ================== STEP 2: LOCATION DETAILS ==================
                 Text(
                     text = "Ubícanos en el mapa",
-                    fontSize = 26.sp,
+                    style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain
                 )
                 Text(
                     text = "Detecta o escribe tu dirección, y selecciona departamento y municipio",
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     color = textSec,
                     modifier = Modifier.padding(top = 4.dp, bottom = 28.dp)
                 )
@@ -1721,7 +1727,7 @@ private fun RegistrationContent(
                 // Address label
                 Text(
                     text = "Dirección de domicilio",
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain,
                     modifier = Modifier
@@ -1735,7 +1741,7 @@ private fun RegistrationContent(
                     onValueChange = onAddressManualOrGpsChange,
                     placeholder = { Text("Ej: Calle 45 # 10-20, Piso 3", color = textSec) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(Radius.Md),
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.LocationOn,
@@ -1780,7 +1786,7 @@ private fun RegistrationContent(
                 // Department label
                 Text(
                     text = "Departamento",
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain,
                     modifier = Modifier
@@ -1799,7 +1805,7 @@ private fun RegistrationContent(
                         onValueChange = {},
                         readOnly = true,
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(Radius.Md),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = bgLightField,
                             unfocusedContainerColor = bgLightField,
@@ -1853,7 +1859,7 @@ private fun RegistrationContent(
                 // Municipality label
                 Text(
                     text = "Municipio",
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain,
                     modifier = Modifier
@@ -1872,7 +1878,7 @@ private fun RegistrationContent(
                         onValueChange = {},
                         readOnly = true,
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(Radius.Md),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = bgLightField,
                             unfocusedContainerColor = bgLightField,
@@ -1933,7 +1939,7 @@ private fun RegistrationContent(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(Radius.Lg),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
@@ -1943,7 +1949,7 @@ private fun RegistrationContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Text("Continuar", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 16.sp)
+                        Text("Continuar", fontWeight = FontWeight.Bold, color = Color.White, style = MaterialTheme.typography.titleMedium)
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
@@ -1959,13 +1965,13 @@ private fun RegistrationContent(
                 // ================== STEP 3: CREDENTIALS ==================
                 Text(
                     text = if (isGoogleAutocomplete) "Completa tu registro" else "Crea tus credenciales",
-                    fontSize = 26.sp,
+                    style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain
                 )
                 Text(
                     text = if (isGoogleAutocomplete) "Acepta los términos y condiciones de servicio para finalizar" else "Ingresa tu contraseña de acceso",
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     color = textSec,
                     modifier = Modifier.padding(top = 4.dp, bottom = 28.dp)
                 )
@@ -1973,7 +1979,7 @@ private fun RegistrationContent(
                 // Email display (Read-Only)
                 Text(
                     text = "Tu correo electrónico",
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain,
                     modifier = Modifier
@@ -1985,7 +1991,7 @@ private fun RegistrationContent(
                     onValueChange = {},
                     readOnly = true,
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(Radius.Md),
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Email,
@@ -2063,7 +2069,7 @@ private fun RegistrationContent(
                     Text(
                         text = annotatedTermsText,
                         color = textSec,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier
                             .weight(1f)
                             .clickable { onShowTermsContractChange(true) }
@@ -2086,7 +2092,7 @@ private fun RegistrationContent(
                         } else if (doPasswordsMismatch) {
                             onErrorMessageChange("Las contraseñas no coinciden")
                         } else if (!acceptedTerms) {
-                            onErrorMessageChange("Debes aceptar los Términos y Condiciones de Galibu para continuar.")
+                            onErrorMessageChange("Debes aceptar los Términos y Condiciones de Bues App para continuar.")
                         } else {
                             val rateVal = com.galibu.core.ui.utils.PriceUtils.cleanPrice(hourlyRateInput).toDoubleOrNull()
                             // Tarifa opcional: si el usuario escribe una, debe ser al menos el
@@ -2131,7 +2137,7 @@ private fun RegistrationContent(
                     }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(Radius.Lg),
                     enabled = !isRegistering,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2142,7 +2148,7 @@ private fun RegistrationContent(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Text("Registrarme", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 16.sp)
+                        Text("Registrarme", fontWeight = FontWeight.Bold, color = Color.White, style = MaterialTheme.typography.titleMedium)
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
                             imageVector = Icons.Default.Check,
@@ -2174,14 +2180,14 @@ private fun RegistrationContent(
             ) {
                 Text(
                     text = "Nueva Especialidad",
-                    fontSize = 20.sp,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = textMain
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Escribe una especialidad diferente a las registradas en la plataforma.",
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = textSec
                 )
                 Spacer(modifier = Modifier.height(16.dp))
@@ -2190,7 +2196,7 @@ private fun RegistrationContent(
                     onValueChange = { customSpecialtyInput = it.capitalizeFirstLetter() },
                     placeholder = { Text("Ej: Carpintero Naval", color = textSec) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(Radius.Md),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = bgLightField,
                         unfocusedContainerColor = bgLightField,
@@ -2213,7 +2219,7 @@ private fun RegistrationContent(
                         },
                         modifier = Modifier.weight(1f),
                         border = BorderStroke(1.dp, borderLight),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(Radius.Md)
                     ) {
                         Text("Cancelar", color = textMain)
                     }
@@ -2235,7 +2241,7 @@ private fun RegistrationContent(
                         },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(Radius.Md)
                     ) {
                         Text("Añadir", color = Color.White)
                     }
@@ -2245,46 +2251,64 @@ private fun RegistrationContent(
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun TermsAndConditionsDialog(
     onDismiss: () -> Unit,
     onAccept: () -> Unit
 ) {
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Términos y Condiciones", fontWeight = FontWeight.Bold) },
-        text = {
+        containerColor = CardSurface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = "Términos y Condiciones",
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineSmall,
+                color = textMain
+            )
+            Spacer(modifier = Modifier.height(12.dp))
             Column(
                 modifier = Modifier
-                    .height(300.dp)
+                    .fillMaxWidth()
+                    .height(320.dp)
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    text = "Bienvenido a Galibu, la plataforma líder de intermediación de servicios y oficios profesionales.\n\n" +
+                    text = "Bienvenido a Bues App, la plataforma líder de intermediación de servicios y oficios profesionales.\n\n" +
                            "1. Aceptación de los Términos:\nAl registrarte y hacer uso de nuestra aplicación, aceptas de manera incondicional estar vinculado por las cláusulas descritas aquí de conformidad con las leyes vigentes.\n\n" +
                            "2. Alcance del Servicio:\nGalibu actúa exclusivamente como un canal de intermediación tecnológica neutral. No nos responsabilizamos por los acuerdos privados, contratos, tarifas o la calidad del servicio técnico y operativo prestado por los Proveedores de servicios independientes de la plataforma.\n\n" +
                            "3. Política de Verificación:\nRealizamos esfuerzos diligentes para validar los datos de identidad provistos por los profesionales registrados, pero no garantizamos la absoluta idoneidad de cada usuario. Se insta a los clientes a evaluar los perfiles y ratings con discreción.\n\n" +
-                           "4. Solución de Controversias:\nCualquier reclamo o disputa civil y comercial deberá ser resuelto de mutuo acuerdo entre las partes involucradas, eximiendo de todo reclamo civil extracontractual a Galibu SAS.",
-                    fontSize = 14.sp,
+                           "4. Solución de Controversias:\nCualquier reclamo o disputa civil y comercial deberá ser resuelto de mutuo acuerdo entre las partes involucradas, eximiendo de todo reclamo civil extracontractual a Bues App SAS.",
+                    style = MaterialTheme.typography.bodyMedium,
                     lineHeight = 20.sp,
                     color = textSec
                 )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = onAccept,
-                colors = ButtonDefaults.buttonColors(containerColor = brandBlue)
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
             ) {
-                Text("Aceptar", color = Color.White)
+                TextButton(onClick = onDismiss) {
+                    Text("Cerrar", color = textSec)
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(
+                    onClick = onAccept,
+                    colors = ButtonDefaults.buttonColors(containerColor = brandBlue)
+                ) {
+                    Text("Aceptar", color = Color.White)
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cerrar", color = textSec)
-            }
+            Spacer(modifier = Modifier.height(8.dp))
         }
-    )
+    }
 }
 
 @Composable
@@ -2331,14 +2355,14 @@ private fun RoleIntentCard(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val bg = if (selected) Color(0xFFEFF6FF) else Color.White
-    val borderColor = if (selected) Color(0xFF2563EB) else Color(0xFFEFF2F5)
+    val bg = if (selected) SurfaceBlueTint else Color.White
+    val borderColor = if (selected) PolishBlue else SurfaceMuted
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() },
         colors = CardDefaults.cardColors(containerColor = bg),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(Radius.Lg),
         border = BorderStroke(1.dp, borderColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -2352,7 +2376,7 @@ private fun RoleIntentCard(
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .background(if (selected) Color(0xFF2563EB) else Color(0xFFF1F5F9))
+                    .background(if (selected) PolishBlue else SurfaceMuted)
                     .clip(RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
@@ -2366,14 +2390,14 @@ private fun RoleIntentCard(
             Column {
                 Text(
                     text = title,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (selected) Color(0xFF1E293B) else Color(0xFF334155)
+                    color = if (selected) PolishDark else PolishDark
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = PolishGrayText
                 )
             }

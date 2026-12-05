@@ -15,6 +15,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,6 +39,9 @@ import com.galibu.professional.ui.screens.ProfessionalDashboardScreen
 import com.galibu.client.ui.viewmodels.ClientViewModel
 import com.galibu.professional.ui.viewmodels.ProfessionalViewModel
 import com.galibu.core.ui.theme.*
+import com.galibu.core.ui.theme.DarkGrayBg
+import com.galibu.core.ui.theme.GalibuTheme
+import com.galibu.core.ui.theme.PolishBlue
 import com.galibu.core.ui.components.GalibuLoadingOverlay
 import com.galibu.core.ui.components.GalibuAlertDialog
 import com.galibu.core.data.remote.ApiConfig
@@ -60,13 +64,28 @@ class MainActivity : ComponentActivity() {
     }
     private val pendingOpenJobId = androidx.compose.runtime.mutableStateOf<String?>(null)
 
+    /**
+     * El `jobId` llega como extra cuando la notificación la dibuja el sistema
+     * (push en segundo plano) o como `open_job_id` en versiones anteriores.
+     */
+    private fun extractJobIdFromIntent(intent: android.content.Intent?): String? =
+        intent?.getStringExtra("jobId") ?: intent?.getStringExtra("open_job_id")
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pendingOpenJobId.value = intent.getStringExtra("open_job_id")
+        pendingOpenJobId.value = extractJobIdFromIntent(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Sondeo ligero de cambios solo con la app en primer plano. Las
+        // pantallas visibles se refrescan al instante cuando cambia su dominio.
+        com.galibu.core.data.AppGraph.startRealtimeSync(application)
     }
 
     override fun onStop() {
+        com.galibu.core.data.AppGraph.stopRealtimeSync()
         AppTelemetry.flush()
         super.onStop()
     }
@@ -76,7 +95,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         ApiConfig.baseUrl = BuildConfig.API_URL
         AppTelemetry.init("galibu", BuildConfig.VERSION_NAME)
-        pendingOpenJobId.value = intent?.getStringExtra("open_job_id")
+        pendingOpenJobId.value = extractJobIdFromIntent(intent)
 
         viewModel = ViewModelProvider(this)[ClientViewModel::class.java]
 
@@ -92,8 +111,15 @@ class MainActivity : ComponentActivity() {
                 val sessionReady by viewModel.sessionReady.collectAsState()
                 val activeRole by viewModel.activeRole.collectAsState()
                 val activeNotification by viewModel.activeBannerNotification.collectAsState()
-                val isGlobalLoading by viewModel.isGlobalLoading.collectAsState()
-                val globalLoadingMessage by viewModel.globalLoadingMessage.collectAsState()
+                val clientIsGlobalLoading by viewModel.isGlobalLoading.collectAsState()
+                val clientGlobalLoadingMessage by viewModel.globalLoadingMessage.collectAsState()
+                // El modo profesional usa otra instancia de SharedViewModel: el
+                // overlay debe escuchar la del rol activo o sus procesos quedan
+                // sin indicador de carga (login, guardar perfil, iniciar servicio).
+                val proIsGlobalLoading by proViewModel.isGlobalLoading.collectAsState()
+                val proGlobalLoadingMessage by proViewModel.globalLoadingMessage.collectAsState()
+                val isGlobalLoading = if (activeRole == "PROFESSIONAL") proIsGlobalLoading else clientIsGlobalLoading
+                val globalLoadingMessage = if (activeRole == "PROFESSIONAL") proGlobalLoadingMessage else clientGlobalLoadingMessage
                 val globalAlert by viewModel.globalAlert.collectAsState()
                 val snackbarHostState = remember { SnackbarHostState() }
                 var pendingDetailJobId by remember { mutableStateOf<String?>(null) }
@@ -105,6 +131,17 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     viewModel.snackbarMessages.collect { msg ->
                         snackbarHostState.showSnackbar(msg)
+                    }
+                }
+
+                // El modo profesional usa su propio ViewModel: sus snackbars se
+                // muestran en este host raíz, que queda por encima del chat
+                // superpuesto (antes se perdían detrás del overlay del chat).
+                LaunchedEffect(activeRole) {
+                    if (activeRole == "PROFESSIONAL") {
+                        proViewModel.snackbarMessages.collect { msg ->
+                            snackbarHostState.showSnackbar(msg)
+                        }
                     }
                 }
 
@@ -199,23 +236,23 @@ class MainActivity : ComponentActivity() {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Image(
                                     painter = painterResource(id = R.drawable.img_splash_logo),
-                                    contentDescription = "Logo Galibu",
-                                    modifier = Modifier.size(width = 61.dp, height = 72.dp)
+                                    contentDescription = "Logo Bues App",
+                                    modifier = Modifier.size(92.dp)
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                Text("Galibu", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = PolishBlue)
+                                Text("Bues App", style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold, color = PolishBlue)
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Text(
                                     text = "Servicios que conectan,",
-                                    fontSize = 14.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF334155),
+                                    color = PolishDark,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(horizontal = 24.dp)
                                 )
                                 Text(
                                     text = "soluciones que llegan.",
-                                    fontSize = 14.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium,
                                     color = PolishBlue,
                                     textAlign = TextAlign.Center,
@@ -365,6 +402,22 @@ class MainActivity : ComponentActivity() {
                                     onConfirm = { viewModel.dismissAlert() },
                                     onDismissRequest = { viewModel.dismissAlert() }
                                 )
+                            }
+
+                            // El modo profesional usa su propio ViewModel: sus alertas
+                            // (showError/showAlert) antes no se dibujaban en ninguna
+                            // parte y el usuario nunca veía el motivo del fallo.
+                            if (activeRole == "PROFESSIONAL") {
+                                val proAlert by proViewModel.globalAlert.collectAsState()
+                                proAlert?.let { alert ->
+                                    GalibuAlertDialog(
+                                        title = alert.title,
+                                        message = alert.message,
+                                        type = alert.type,
+                                        onConfirm = { proViewModel.dismissAlert() },
+                                        onDismissRequest = { proViewModel.dismissAlert() }
+                                    )
+                                }
                             }
 
                             SnackbarHost(hostState = snackbarHostState)

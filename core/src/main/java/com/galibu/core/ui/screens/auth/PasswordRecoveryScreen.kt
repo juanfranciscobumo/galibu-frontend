@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,13 +27,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.galibu.core.ui.components.PasswordField
 import com.galibu.core.ui.viewmodels.SharedViewModel
+import com.galibu.core.ui.theme.*
+import com.galibu.core.ui.theme.Radius
+import com.galibu.core.ui.theme.PolishBlue
+import com.galibu.core.ui.theme.ErrorRed
 import com.galibu.core.ui.theme.PolishDark
 import com.galibu.core.ui.theme.PolishGrayText
+import com.galibu.core.ui.theme.WarningAmber
 
-private val RecoveryBrandBlue = Color(0xFF2563EB)
+private val RecoveryBrandBlue = PolishBlue
 private val RecoveryTextMain = PolishDark
 private val RecoveryTextSec = PolishGrayText
-private val RecoveryError = Color(0xFFDC2626)
+private val RecoveryError = ErrorRed
 
 /**
  * Pantalla de recuperación de contraseña en 2 pasos:
@@ -97,7 +103,7 @@ fun ForgotPasswordRecoveryScreen(
                     onClick = back,
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(Radius.Md))
                         .background(Color.White)
                 ) {
                     Icon(
@@ -110,7 +116,7 @@ fun ForgotPasswordRecoveryScreen(
 
                 Text(
                     text = if (step == 3) "Contraseña actualizada" else "Recuperar contraseña",
-                    fontSize = 20.sp,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = RecoveryTextMain,
                     modifier = Modifier.padding(start = 4.dp)
@@ -125,7 +131,7 @@ fun ForgotPasswordRecoveryScreen(
                 1 -> {
                     Text(
                         text = "Ingresa tu correo electrónico y te enviaremos un código de 6 dígitos para restablecer tu contraseña.",
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.titleSmall,
                         color = RecoveryTextSec,
                         textAlign = TextAlign.Center,
                         lineHeight = 22.sp,
@@ -139,13 +145,13 @@ fun ForgotPasswordRecoveryScreen(
                         onValueChange = { onEmailChange(it); localError = null },
                         placeholder = { Text("Correo electrónico", color = RecoveryTextSec) },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(Radius.Md),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Color.White,
                             unfocusedContainerColor = Color.White,
                             focusedBorderColor = RecoveryBrandBlue,
-                            unfocusedBorderColor = Color(0xFFCBD5E1),
+                            unfocusedBorderColor = PolishBorder,
                             focusedTextColor = RecoveryTextMain,
                             unfocusedTextColor = RecoveryTextMain
                         ),
@@ -157,7 +163,7 @@ fun ForgotPasswordRecoveryScreen(
                         Text(
                             text = localError!!,
                             color = RecoveryError,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth()
@@ -191,13 +197,13 @@ fun ForgotPasswordRecoveryScreen(
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = RecoveryBrandBlue),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(Radius.Lg),
                         modifier = Modifier.fillMaxWidth().height(52.dp)
                     ) {
                         Text(
                             text = "Enviar código",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             color = Color.White
                         )
                     }
@@ -206,7 +212,7 @@ fun ForgotPasswordRecoveryScreen(
                 2 -> {
                     Text(
                         text = "Enviamos un código de 6 dígitos a $confirmedEmail. Vence en 15 minutos. Ingrésalo y escribe tu nueva contraseña.",
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.titleSmall,
                         color = RecoveryTextSec,
                         textAlign = TextAlign.Center,
                         lineHeight = 22.sp,
@@ -220,13 +226,13 @@ fun ForgotPasswordRecoveryScreen(
                         onValueChange = { input -> onCodeChange(input.filter { it.isDigit() }.take(6)); localError = null },
                         placeholder = { Text("Código de 6 dígitos", color = RecoveryTextSec) },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(Radius.Md),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Color.White,
                             unfocusedContainerColor = Color.White,
                             focusedBorderColor = RecoveryBrandBlue,
-                            unfocusedBorderColor = Color(0xFFCBD5E1),
+                            unfocusedBorderColor = PolishBorder,
                             focusedTextColor = RecoveryTextMain,
                             unfocusedTextColor = RecoveryTextMain
                         ),
@@ -260,7 +266,7 @@ fun ForgotPasswordRecoveryScreen(
                         Text(
                             text = localError!!,
                             color = RecoveryError,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth()
@@ -294,13 +300,13 @@ fun ForgotPasswordRecoveryScreen(
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = RecoveryBrandBlue),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(Radius.Lg),
                         modifier = Modifier.fillMaxWidth().height(52.dp)
                     ) {
                         Text(
                             text = "Restablecer contraseña",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             color = Color.White
                         )
                     }
@@ -329,7 +335,7 @@ fun ForgotPasswordRecoveryScreen(
                 else -> {
                     Text(
                         text = "Tu contraseña se actualizó correctamente. Ya puedes iniciar sesión con tu nueva contraseña.",
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.titleSmall,
                         color = RecoveryTextSec,
                         textAlign = TextAlign.Center,
                         lineHeight = 22.sp,
@@ -341,13 +347,13 @@ fun ForgotPasswordRecoveryScreen(
                     Button(
                         onClick = onDismiss,
                         colors = ButtonDefaults.buttonColors(containerColor = RecoveryBrandBlue),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(Radius.Lg),
                         modifier = Modifier.fillMaxWidth().height(52.dp)
                     ) {
                         Text(
                             text = "Volver a iniciar sesión",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             color = Color.White
                         )
                     }
@@ -360,7 +366,7 @@ fun ForgotPasswordRecoveryScreen(
                 text = "Volver a iniciar sesión",
                 color = RecoveryBrandBlue,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleSmall,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.galibu.core.data.model.*
 import com.galibu.core.data.remote.BoldCheckoutResponse
 import com.galibu.core.ui.viewmodels.SharedViewModel
+import retrofit2.HttpException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +18,7 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
     private val _boldCheckout = MutableStateFlow<BoldCheckoutResponse?>(null)
     val boldCheckout: StateFlow<BoldCheckoutResponse?> = _boldCheckout.asStateFlow()
 
-    /** Se dispara cuando el backend exige Galibu Pro (HTTP 402) para abrir el paywall. */
+    /** Se dispara cuando el backend exige Bues Pro (HTTP 402) para abrir el paywall. */
     private val _paywallRequested = MutableStateFlow(false)
     val paywallRequested: StateFlow<Boolean> = _paywallRequested.asStateFlow()
 
@@ -29,7 +30,7 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
         _paywallRequested.value = false
     }
 
-    /** Crea el link de pago de Bold para activar o renovar Galibu Pro. */
+    /** Crea el link de pago de Bold para activar o renovar Bues Pro. */
     fun startPlanCheckout(plan: String) {
         viewModelScope.launch {
             try {
@@ -77,7 +78,7 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
                         "PAID" -> {
                             loadSubscription()
                             repository.refreshMe()
-                            showSuccess("¡Galibu Pro activado! Ya puedes seguir tomando trabajos.")
+                            showSnackbar("¡Bues Pro activado! Ya puedes seguir tomando trabajos.")
                             return@launch
                         }
                         "REJECTED", "CANCELLED", "EXPIRED" -> {
@@ -131,12 +132,12 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
 
     private fun handleProError(msg: String, fallback: String) {
         when {
-            msg.contains("402") || msg.contains("Galibu Pro", ignoreCase = true) ||
+            msg.contains("402") || msg.contains("Bues Pro", ignoreCase = true) ||
                 msg.contains("servicios gratis", ignoreCase = true) -> {
                 _paywallRequested.value = true
                 showWarning(
-                    "Usaste tus 3 servicios gratis. Activa Galibu Pro para seguir tomando trabajos.",
-                    "Galibu Pro"
+                    "Usaste tus 3 servicios gratis. Activa Bues Pro para seguir tomando trabajos.",
+                    "Bues Pro"
                 )
             }
             else -> showError(fallback)
@@ -166,6 +167,8 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
                     e.localizedMessage ?: "",
                     "No se pudo enviar la solicitud. Puede que la publicación ya esté cerrada."
                 )
+            } finally {
+                hideLoading()
             }
         }
     }
@@ -188,26 +191,15 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
                 hideLoading()
                 Log.e("ProfessionalViewModel", "Error al declinar invitación: ${e.localizedMessage}")
                 showError("No se pudo declinar la invitación. Verifica tu conexión e inténtalo nuevamente.")
+            } finally {
+                hideLoading()
             }
         }
     }
 
-    override fun startService(jobId: String, verificationCode: String, onResult: () -> Unit) {
-        viewModelScope.launch {
-            try {
-                showLoading("Iniciando servicio...")
-                kotlinx.coroutines.delay(800)
-                repository.startService(jobId, verificationCode)
-                repository.refreshJobDetails(jobId)
-                hideLoading()
-                onResult()
-            } catch (e: Exception) {
-                hideLoading()
-                showError("Código de verificación inválido o no se pudo iniciar el servicio.")
-                Log.e("ProfessionalViewModel", "Error al iniciar servicio: ${e.localizedMessage}")
-            }
-        }
-    }
+    // `startService` se hereda de SharedViewModel: publica el error en
+    // `startServiceError`, que la hoja del código muestra en línea (antes la
+    // alerta global de este ViewModel no se dibujaba en ninguna parte).
 
     fun finishService(jobId: String, stars: Int?, comment: String?, onResult: () -> Unit = {}) {
         viewModelScope.launch {
@@ -218,10 +210,21 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
                 repository.refreshJobDetails(jobId)
                 hideLoading()
                 onResult()
+            } catch (e: retrofit2.HttpException) {
+                hideLoading()
+                Log.e("ProfessionalViewModel", "Falla finalizar servicio: ${e.code()} ${e.localizedMessage}")
+                val serverMsg = repository.backendErrorMessage(e)
+                showError(serverMsg ?: "No se pudo finalizar el servicio. Inténtalo de nuevo.")
+            } catch (e: java.io.IOException) {
+                hideLoading()
+                Log.e("ProfessionalViewModel", "Falla finalizar servicio (red): ${e.localizedMessage}")
+                showError("Sin conexión: no se pudo finalizar el servicio. Verifica tu internet.")
             } catch (e: Exception) {
                 hideLoading()
-                showError("No se pudo finalizar el servicio. Verifica tu conexión e inténtalo nuevamente.")
                 Log.e("ProfessionalViewModel", "Error al finalizar servicio: ${e.localizedMessage}")
+                showError("No se pudo finalizar el servicio. Inténtalo de nuevo.")
+            } finally {
+                hideLoading()
             }
         }
     }

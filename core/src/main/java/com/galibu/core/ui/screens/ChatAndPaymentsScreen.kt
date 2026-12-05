@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.runtime.*
@@ -29,12 +30,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.galibu.core.data.model.ChatMessage
 import com.galibu.core.data.model.UserProfile
+import com.galibu.core.data.SyncScope
 import com.galibu.core.ui.utils.capitalizeFirstLetter
+import com.galibu.core.ui.components.GalibuAlertDialog
+import com.galibu.core.ui.components.GalibuAlertType
 import com.galibu.core.ui.components.GalibuRatingSheet
 import com.galibu.core.ui.components.PhotoSourceBottomSheet
 import com.galibu.core.ui.components.rememberCameraCaptureLauncher
@@ -46,6 +51,9 @@ import java.text.NumberFormat
 import java.util.Locale
 import com.galibu.core.ui.theme.PolishBg
 import com.galibu.core.ui.theme.PolishBlue
+import com.galibu.core.ui.theme.ErrorRed
+import com.galibu.core.ui.theme.WarningAmber
+import com.galibu.core.ui.theme.Radius
 import com.galibu.core.ui.theme.PolishBorder
 import com.galibu.core.ui.theme.PolishDark
 import com.galibu.core.ui.theme.PolishGrayText
@@ -64,6 +72,8 @@ fun ChatAndPaymentsScreen(
     onHireProfessional: (String, Double) -> Unit = { _, _ -> },
     /** Chat de consulta abierto desde el directorio: sin acciones de contratación. */
     isDirectConsult: Boolean = false,
+    /** Dentro de una hoja inferior: sin inset de barra de estado y con botón para minimizar. */
+    embedded: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     // El botón atrás del sistema hace lo mismo que la flecha de la cabecera:
@@ -104,10 +114,10 @@ fun ChatAndPaymentsScreen(
                 viewModel.sendImageMessage(bytes)
             } catch (e: Exception) {
                 e.printStackTrace()
-                viewModel.showAlert("Aviso", "No se pudo enviar la foto.")
+                viewModel.showSnackbar("No se pudo enviar la foto. Inténtalo de nuevo.")
             }
         },
-        onError = { message -> viewModel.showAlert("Aviso", message) }
+        onError = { message -> viewModel.showSnackbar(message) }
     )
 
     if (showImageSourceDialog) {
@@ -135,6 +145,18 @@ fun ChatAndPaymentsScreen(
     }
     val jobId by viewModel.selectedJobId.collectAsState()
     val pendingApplyJobId by viewModel.pendingApplyJobId.collectAsState()
+
+    // Si el chat viene de un push a una solicitud que ya no existe, el job
+    // nunca se resuelve: no dejar el encabezado en "Cargando..." infinito.
+    var jobHeaderTimedOut by remember(jobId) { mutableStateOf(false) }
+    LaunchedEffect(jobId) {
+        if (jobId == null) return@LaunchedEffect
+        jobHeaderTimedOut = false
+        if (job == null) {
+            delay(6_000)
+            if (job == null) jobHeaderTimedOut = true
+        }
+    }
 
     val messages by viewModel.messages.collectAsState()
     val isPartnerTyping by viewModel.isPartnerTyping.collectAsState()
@@ -171,6 +193,34 @@ fun ChatAndPaymentsScreen(
         if (currentId != null) {
             viewModel.repository.refreshJobDetails(currentId)
             viewModel.startListening(currentId)
+        }
+    }
+
+    // Mensaje nuevo con el chat abierto: se trae el hilo por push (sin polling)
+    // y se marca leído para que el badge no quede colgado.
+    LaunchedEffect(jobId) {
+        val currentId = jobId ?: return@LaunchedEffect
+        com.galibu.core.data.AppGraph.pushSignal.collect {
+            viewModel.repository.refreshChatsForJob(currentId)
+            viewModel.repository.markAsRead(currentId)
+            viewModel.clearUnread(currentId)
+        }
+    }
+
+    // Respaldo del push: si el sondeo de sincronización detecta un mensaje o un
+    // cambio de estado, el chat abierto se actualiza sin esperar a otra pantalla.
+    LaunchedEffect(jobId) {
+        val currentId = jobId ?: return@LaunchedEffect
+        com.galibu.core.data.AppGraph.syncEvents.collect { scope ->
+            when (scope) {
+                SyncScope.CHATS -> {
+                    viewModel.repository.refreshChatsForJob(currentId)
+                    viewModel.repository.markAsRead(currentId)
+                    viewModel.clearUnread(currentId)
+                }
+                SyncScope.JOBS -> viewModel.repository.refreshJobDetails(currentId)
+                else -> Unit
+            }
         }
     }
 
@@ -263,8 +313,10 @@ fun ChatAndPaymentsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .border(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                .then(
+                    if (embedded) Modifier
+                    else Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                )
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -273,12 +325,13 @@ fun ChatAndPaymentsScreen(
                 onClick = onBack,
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(Radius.Md))
                     .background(Color.White)
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Volver",
+                    imageVector = if (embedded) Icons.Default.KeyboardArrowDown
+                    else Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = if (embedded) "Minimizar chat" else "Volver",
                     tint = PolishDark,
                     modifier = Modifier.size(24.dp)
                 )
@@ -317,7 +370,7 @@ fun ChatAndPaymentsScreen(
                             text = initials,
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            style = MaterialTheme.typography.titleSmall
                         )
                     }
                 }
@@ -336,7 +389,7 @@ fun ChatAndPaymentsScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(CircleShape)
-                                .background(Color(0xFF22C55E)) // Bright green online circle
+                                .background(PolishGreen) // Bright green online circle
                         )
                     }
                 }
@@ -350,25 +403,29 @@ fun ChatAndPaymentsScreen(
                     text = targetUserName,
                     color = PolishDark,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp,
-                    maxLines = 1
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val (statusText, statusColor) = if (job == null) {
-                        Pair("Cargando...", Color(0xFF94A3B8))
+                        Pair(
+                            if (jobHeaderTimedOut) "Chat no disponible" else "Cargando...",
+                            PolishGrayText
+                        )
                     } else {
                         when (job?.status?.uppercase()) {
-                            "ACCEPTED", "ACEPTADO" -> Pair("Servicio activo", Color(0xFF22C55E))
+                            "ACCEPTED", "ACEPTADO" -> Pair("Servicio activo", PolishGreen)
                             "IN_PROGRESS", "EN_PROGRESO" -> Pair("En progreso", PolishGreen)
-                            "PENDING_RATING", "PENDIENTE_CALIFICACION" -> Pair("Por calificar", Color(0xFFD97706))
-                            "COMPLETED", "COMPLETADO" -> Pair("Finalizado", Color(0xFF94A3B8))
+                            "PENDING_RATING", "PENDIENTE_CALIFICACION" -> Pair("Por calificar", WarningAmber)
+                            "COMPLETED", "COMPLETADO" -> Pair("Finalizado", PolishGrayText)
                             "OPEN", "ABIERTA", "NEGOTIATING", "NEGOCIANDO", "PENDING", "COUNTERED_BY_CLIENT", "COUNTERED_BY_PROFESSIONAL", "ASSIGNED" -> Pair("En negociación", Color(0xFF3B82F6))
-                            "CANCELLED", "CANCELADO" -> Pair("Cancelado", Color(0xFFEF4444))
-                            "CLOSED", "CERRADO" -> Pair("Cerrado", Color(0xFF94A3B8))
-                            else -> Pair(job?.status ?: "Desconocido", Color(0xFF94A3B8))
+                            "CANCELLED", "CANCELADO" -> Pair("Cancelado", ErrorRed)
+                            "CLOSED", "CERRADO" -> Pair("Cerrado", PolishGrayText)
+                            else -> Pair(job?.status ?: "Desconocido", PolishGrayText)
                         }
                     }
                     Box(
@@ -380,7 +437,7 @@ fun ChatAndPaymentsScreen(
                     Text(
                         text = statusText,
                         color = PolishGrayText,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -401,7 +458,7 @@ fun ChatAndPaymentsScreen(
                     .padding(vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                items(messages) { msg ->
+                items(messages, key = { it.id }) { msg ->
                     val isOwn = msg.senderId == currentUser?.id
                     val isSystem = msg.senderId == "system"
                     val isSystemLightning = msg.senderId == "system_lightning"
@@ -430,8 +487,8 @@ fun ChatAndPaymentsScreen(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "9:09",
-                                    color = Color(0xFF94A3B8),
-                                    fontSize = 11.sp,
+                                    color = PolishGrayText,
+                                    style = MaterialTheme.typography.labelMedium,
                                     modifier = Modifier.padding(end = 4.dp)
                                 )
                             }
@@ -441,15 +498,15 @@ fun ChatAndPaymentsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 8.dp, horizontal = 24.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFFF1F5F9))
+                                .clip(RoundedCornerShape(Radius.Sm))
+                                .background(SurfaceMuted)
                                 .padding(10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = msg.text,
-                                color = Color(0xFF475569),
-                                fontSize = 12.sp,
+                                color = PolishGrayText,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center
                             )
@@ -481,7 +538,7 @@ fun ChatAndPaymentsScreen(
                                             if (!isOwn) {
                                                 Modifier.border(
                                                     width = 1.dp,
-                                                    color = Color(0xFFF1F5F9),
+                                                    color = SurfaceMuted,
                                                     shape = RoundedCornerShape(
                                                         topStart = 16.dp,
                                                         topEnd = 16.dp,
@@ -500,14 +557,14 @@ fun ChatAndPaymentsScreen(
                                             modifier = Modifier
                                                 .widthIn(max = 200.dp)
                                                 .heightIn(max = 250.dp)
-                                                .clip(RoundedCornerShape(8.dp)),
+                                                .clip(RoundedCornerShape(Radius.Sm)),
                                             contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                         )
                                     } else {
                                         Text(
                                             text = msg.text,
-                                            color = if (isOwn) Color.White else Color(0xFF1E293B),
-                                            fontSize = 15.sp,
+                                            color = if (isOwn) Color.White else PolishDark,
+                                            style = MaterialTheme.typography.titleSmall,
                                             lineHeight = 20.sp
                                         )
                                     }
@@ -520,22 +577,22 @@ fun ChatAndPaymentsScreen(
                                 ) {
                                     Text(
                                         text = formatCustomTime(msg),
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 11.sp
+                                        color = PolishGrayText,
+                                        style = MaterialTheme.typography.labelMedium
                                     )
                                     if (isOwn) {
                                         if (msg.read) {
                                             Text(
                                                 text = "✓✓ leído",
                                                 color = PolishBlue,
-                                                fontSize = 11.sp,
+                                                style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         } else {
                                             Text(
                                                 text = "✓ enviado",
-                                                color = Color(0xFF94A3B8),
-                                                fontSize = 11.sp
+                                                color = PolishGrayText,
+                                                style = MaterialTheme.typography.labelMedium
                                             )
                                         }
                                     }
@@ -567,7 +624,7 @@ fun ChatAndPaymentsScreen(
                                         .background(Color.White)
                                         .border(
                                             width = 1.dp,
-                                            color = Color(0xFFF1F5F9),
+                                            color = SurfaceMuted,
                                             shape = RoundedCornerShape(
                                                 topStart = 16.dp,
                                                 topEnd = 16.dp,
@@ -592,7 +649,7 @@ fun ChatAndPaymentsScreen(
                                         Text(
                                             text = "$partnerName está escribiendo...",
                                             color = PolishGrayText,
-                                            fontSize = 13.sp
+                                            style = MaterialTheme.typography.bodyMedium
                                         )
                                     }
                                 }
@@ -617,24 +674,24 @@ fun ChatAndPaymentsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFFEFF6FF))
-                    .border(1.dp, Color(0xFFBFDBFE), RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(Radius.Lg))
+                    .background(SurfaceBlueTint)
+                    .border(1.dp, Color(0xFFBFDBFE), RoundedCornerShape(Radius.Lg))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = Icons.Default.Handshake,
                     contentDescription = null,
-                    tint = Color(0xFF1D4ED8),
+                    tint = PolishBlue,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Acordar precio",
-                        color = Color(0xFF1E3A8A),
-                        fontSize = 13.sp,
+                        color = PolishBlue,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
@@ -643,8 +700,8 @@ fun ChatAndPaymentsScreen(
                         } else {
                             "Aún no hay un precio acordado"
                         },
-                        color = Color(0xFF475569),
-                        fontSize = 11.sp
+                        color = PolishGrayText,
+                        style = MaterialTheme.typography.labelMedium
                     )
                 }
             }
@@ -662,13 +719,13 @@ fun ChatAndPaymentsScreen(
                 quickMessages.forEach { item ->
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(Radius.Xxl))
                             .background(Color.White)
-                            .border(1.dp, PolishBorder, RoundedCornerShape(20.dp))
+                            .border(1.dp, PolishBorder, RoundedCornerShape(Radius.Xxl))
                             .clickable { viewModel.sendChatMessage(item) }
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Text(item, color = PolishBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(item, color = PolishBlue, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -688,15 +745,15 @@ fun ChatAndPaymentsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFFF1F5F9))
+                    .background(SurfaceMuted)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (iStillHaveToRate) {
                     Button(
                         onClick = { showReviewDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF9800)),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = WarningAmber),
+                        shape = RoundedCornerShape(Radius.Md),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(
@@ -710,7 +767,7 @@ fun ChatAndPaymentsScreen(
                             text = if (iAmClient) "Calificar al profesional" else "Calificar al cliente",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
@@ -718,7 +775,7 @@ fun ChatAndPaymentsScreen(
                 Text(
                     text = "Chat finalizado. Puedes ver el historial, pero ya no se pueden enviar mensajes.",
                     color = PolishGrayText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )
             }
@@ -744,7 +801,7 @@ fun ChatAndPaymentsScreen(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = PolishGreen),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(Radius.Md),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -759,15 +816,15 @@ fun ChatAndPaymentsScreen(
                 if (canRejectInChat) {
                     OutlinedButton(
                         onClick = { showRejectConfirm = true },
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color(0xFFDC2626)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFDC2626)),
+                        shape = RoundedCornerShape(Radius.Md),
+                        border = BorderStroke(1.dp, ErrorRed),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
                             .padding(bottom = 8.dp)
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFFDC2626), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Close, contentDescription = null, tint = ErrorRed, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Rechazar profesional", fontWeight = FontWeight.Bold)
                     }
@@ -783,7 +840,7 @@ fun ChatAndPaymentsScreen(
             Button(
                 onClick = { job?.id?.let { viewModel.professionalAccept(it) } },
                 colors = ButtonDefaults.buttonColors(containerColor = PolishGreen),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(Radius.Md),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -794,15 +851,15 @@ fun ChatAndPaymentsScreen(
             }
             OutlinedButton(
                 onClick = { showRejectConsultConfirm = true },
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, Color(0xFFDC2626)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFDC2626)),
+                shape = RoundedCornerShape(Radius.Md),
+                border = BorderStroke(1.dp, ErrorRed),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 8.dp)
             ) {
-                Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFFDC2626), modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Close, contentDescription = null, tint = ErrorRed, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Rechazar solicitud", fontWeight = FontWeight.Bold)
             }
@@ -815,21 +872,21 @@ fun ChatAndPaymentsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFFEFF6FF))
+                    .background(SurfaceBlueTint)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = Icons.Default.Info,
                     contentDescription = null,
-                    tint = Color(0xFF1D4ED8),
+                    tint = PolishBlue,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Tu solicitud se envía al escribir el primer mensaje. Así solo contactas a los clientes que te interesan.",
-                    color = Color(0xFF1E3A8A),
-                    fontSize = 12.sp
+                    color = PolishBlue,
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
         }
@@ -839,8 +896,11 @@ fun ChatAndPaymentsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.White)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .border(width = 1.dp, color = Color(0xFFF1F5F9))
+                .then(
+                    if (embedded) Modifier
+                    else Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                )
+                .border(width = 1.dp, color = SurfaceMuted)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -848,8 +908,8 @@ fun ChatAndPaymentsScreen(
             Box(
                 modifier = Modifier
                     .size(46.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(width = 1.dp, color = PolishBorder, shape = RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(Radius.Md))
+                    .border(width = 1.dp, color = PolishBorder, shape = RoundedCornerShape(Radius.Md))
                     .clickable { showImageSourceDialog = true },
                 contentAlignment = Alignment.Center
             ) {
@@ -867,15 +927,15 @@ fun ChatAndPaymentsScreen(
             OutlinedTextField(
                 value = messageText,
                 onValueChange = { messageText = it.capitalizeFirstLetter() },
-                placeholder = { Text("Escribe un mensaje...", color = Color(0xFF94A3B8), fontSize = 14.sp) },
+                placeholder = { Text("Escribe un mensaje...", color = PolishGrayText, style = MaterialTheme.typography.bodyMedium) },
                 maxLines = 3,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = PolishBorder,
                     unfocusedBorderColor = PolishBorder,
                     focusedContainerColor = PolishBg,
                     unfocusedContainerColor = PolishBg,
-                    focusedTextColor = Color(0xFF1E293B),
-                    unfocusedTextColor = Color(0xFF1E293B)
+                    focusedTextColor = PolishDark,
+                    unfocusedTextColor = PolishDark
                 ),
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier
@@ -916,93 +976,99 @@ fun ChatAndPaymentsScreen(
     // aquí solo se cierra el trabajo y se habilita la calificación.
     if (showPaymentSheet) {
         val finalPaymentValue = job?.finalPrice ?: job?.budgetMin ?: 20000.0
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { if (!isPayingState) showPaymentSheet = false },
-            confirmButton = {
-                if (!isPayingState) {
-                    Button(
-                        onClick = {
-                            isPayingState = true
-                            job?.id?.let { id ->
-                                viewModel.payAndCompleteJob(id, "Fuera de la app") {
-                                    isPayingState = false
-                                    showPaymentSheet = false
-                                    showReviewDialog = true
-                                }
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                        modifier = Modifier.testTag("submit_gateway_payment")
-                    ) {
-                        Text("Confirmar y finalizar", fontWeight = FontWeight.Bold)
-                    }
-                }
-            },
-            dismissButton = {
-                if (!isPayingState) {
-                    TextButton(onClick = { showPaymentSheet = false }) {
-                        Text("Volver", color = Color.Gray)
-                    }
-                }
-            },
-            containerColor = CardSurface,
-            title = {
+            containerColor = CardSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+            ) {
                 Text(
                     text = "Finalizar servicio",
                     fontWeight = FontWeight.Bold,
                     color = OffWhite,
-                    fontSize = 18.sp
+                    style = MaterialTheme.typography.headlineSmall
                 )
-            },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (!isPayingState) {
+                Spacer(modifier = Modifier.height(12.dp))
+                if (!isPayingState) {
+                    Text(
+                        text = "El pago se acuerda directamente con el profesional (efectivo, Nequi o transferencia). " +
+                            "Bues App no procesa ni retiene ese dinero.",
+                        color = LightGray,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+
+                    HorizontalDivider(color = Color.Gray.copy(alpha = 0.1f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Monto convenido:", style = MaterialTheme.typography.bodyMedium, color = LightGray)
                         Text(
-                            text = "El pago se acuerda directamente con el profesional (efectivo, Nequi o transferencia). " +
-                                "Galibu no procesa ni retiene ese dinero.",
-                            color = LightGray,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(bottom = 8.dp)
+                            "$${NumberFormat.getNumberInstance(Locale.US).format(finalPaymentValue)} COP",
+                            color = PolishGreen,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Black
                         )
-
-                        HorizontalDivider(color = Color.Gray.copy(alpha = 0.1f))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("Monto convenido:", fontSize = 13.sp, color = LightGray)
-                            Text(
-                                "$${NumberFormat.getNumberInstance(Locale.US).format(finalPaymentValue)} COP",
-                                color = PolishGreen,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            CircularProgressIndicator(color = PolishGreen, modifier = Modifier.size(48.dp))
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                "Finalizando servicio...",
-                                color = OffWhite,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        if (!isPayingState) {
+                            TextButton(onClick = { showPaymentSheet = false }) {
+                                Text("Volver", color = Color.Gray)
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    isPayingState = true
+                                    job?.id?.let { id ->
+                                        viewModel.payAndCompleteJob(
+                                            jobId = id,
+                                            paymentMethod = "Fuera de la app",
+                                            onResult = {
+                                                isPayingState = false
+                                                showPaymentSheet = false
+                                                showReviewDialog = true
+                                            },
+                                            onFailure = { isPayingState = false }
+                                        )
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
+                                modifier = Modifier.testTag("submit_gateway_payment")
+                            ) {
+                                Text("Confirmar y finalizar", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(color = PolishGreen, modifier = Modifier.size(48.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            "Finalizando servicio...",
+                            color = OffWhite,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
+                Spacer(modifier = Modifier.height(8.dp))
             }
-        )
+        }
     }
 
     // Calificación del servicio: hoja homologada en todas las pantallas.
@@ -1028,196 +1094,189 @@ fun ChatAndPaymentsScreen(
     // Professional Dialog to Confirm Finalizing & Requesting Payment
     if (showProFinalizeConfirm) {
         val finalPaymentValue = job?.finalPrice ?: job?.budgetMin ?: 20000.0
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { if (!isSavingState) showProFinalizeConfirm = false },
-            confirmButton = {
-                if (!isSavingState) {
-                    Button(
-                        onClick = {
-                            isSavingState = true
-                            job?.id?.let { id ->
-                                viewModel.payAndCompleteJob(id, "Transferencia / Nequi") {
-                                    isSavingState = false
-                                    showProFinalizeConfirm = false
-                                    showReviewDialog = true
-                                }
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
-                        modifier = Modifier.testTag("submit_pro_finalize")
-                    ) {
-                        Text("Confirmar y Terminar", fontWeight = FontWeight.Bold)
-                    }
-                }
-            },
-            dismissButton = {
-                if (!isSavingState) {
-                    TextButton(onClick = { showProFinalizeConfirm = false }) {
-                        Text("Cancelar", color = Color.Gray)
-                    }
-                }
-            },
-            containerColor = CardSurface,
-            title = {
+            containerColor = CardSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+            ) {
                 Text(
-                    text = "Finalizar Servicio 🛠️",
+                    text = "Finalizar Servicio",
                     fontWeight = FontWeight.Bold,
                     color = OffWhite,
-                    fontSize = 18.sp
+                    style = MaterialTheme.typography.headlineSmall
                 )
-            },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (!isSavingState) {
-                        Text(
-                            text = "¿Estás seguro de que has completado el servicio de ${job?.title ?: "labor técnica"}?",
-                            color = OffWhite,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Al finalizar, el trabajo quedará como completado y podrás calificar al cliente. " +
-                                "Recuerda que el pago de $${NumberFormat.getNumberInstance(Locale.US).format(finalPaymentValue)} COP " +
-                                "se acuerda directamente con el cliente (efectivo, Nequi o transferencia).",
-                            color = LightGray,
-                            fontSize = 12.sp
-                        )
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                Spacer(modifier = Modifier.height(12.dp))
+                if (!isSavingState) {
+                    Text(
+                        text = "¿Estás seguro de que has completado el servicio de ${job?.title ?: "labor técnica"}?",
+                        color = OffWhite,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Al finalizar, el trabajo quedará como completado y podrás calificar al cliente. " +
+                            "Recuerda que el pago de $${NumberFormat.getNumberInstance(Locale.US).format(finalPaymentValue)} COP " +
+                            "se acuerda directamente con el cliente (efectivo, Nequi o transferencia).",
+                        color = LightGray,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = { showProFinalizeConfirm = false }) {
+                            Text("Cancelar", color = Color.Gray)
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = {
+                                isSavingState = true
+                                job?.id?.let { id ->
+                                    viewModel.payAndCompleteJob(
+                                        jobId = id,
+                                        paymentMethod = "Transferencia / Nequi",
+                                        onResult = {
+                                            isSavingState = false
+                                            showProFinalizeConfirm = false
+                                            showReviewDialog = true
+                                        },
+                                        onFailure = { isSavingState = false }
+                                    )
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen),
+                            modifier = Modifier.testTag("submit_pro_finalize")
                         ) {
-                            CircularProgressIndicator(color = PolishGreen, modifier = Modifier.size(48.dp))
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                "Registrando entrega de servicio...",
-                                color = OffWhite,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
+                            Text("Confirmar y Terminar", fontWeight = FontWeight.Bold)
                         }
                     }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(color = PolishGreen, modifier = Modifier.size(48.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            "Registrando entrega de servicio...",
+                            color = OffWhite,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
+                Spacer(modifier = Modifier.height(8.dp))
             }
-        )
+        }
     }
 
     if (showHireDialog) {
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { showHireDialog = false },
-            title = { Text("Contratar profesional") },
-            text = {
-                Column {
-                    Text("Presupuesto propuesto (opcional). Déjalo vacío si prefieres que el profesional cotice.")
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = hirePriceInput,
-                        onValueChange = { hirePriceInput = it.filter { c -> c.isDigit() } },
-                        placeholder = { Text("Ej: 80000") },
-                        prefix = { Text("$ ") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true
-                    )
+            containerColor = CardSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Contratar profesional",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = OffWhite
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("Presupuesto propuesto (opcional). Déjalo vacío si prefieres que el profesional cotice.")
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = hirePriceInput,
+                    onValueChange = { hirePriceInput = it.filter { c -> c.isDigit() } },
+                    placeholder = { Text("Ej: 80000") },
+                    prefix = { Text("$ ") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = { showHireDialog = false }) { Text("Cancelar") }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = {
+                        val price = hirePriceInput.toDoubleOrNull() ?: 0.0
+                        val j = job
+                        if (j != null) {
+                            onHireProfessional(j.id, price)
+                        }
+                        showHireDialog = false
+                        hirePriceInput = ""
+                    }) { Text("Contratar profesional") }
                 }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val price = hirePriceInput.toDoubleOrNull() ?: 0.0
-                    val j = job
-                    if (j != null) {
-                        onHireProfessional(j.id, price)
-                    }
-                    showHireDialog = false
-                    hirePriceInput = ""
-                }) { Text("Contratar profesional") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showHireDialog = false }) { Text("Cancelar") }
+                Spacer(modifier = Modifier.height(8.dp))
             }
-        )
+        }
     }
 
     if (showHireConfirm) {
         val proName = job?.professionalName?.takeIf { it.isNotBlank() } ?: "este profesional"
-        AlertDialog(
-            onDismissRequest = { showHireConfirm = false },
-            title = { Text("Contratar profesional") },
-            text = {
-                Text(
-                    "¿Deseas contratar a $proName? Se cerrarán las demás postulaciones " +
-                        "de esta solicitud."
-                )
+        GalibuAlertDialog(
+            title = "Contratar profesional",
+            message = "¿Deseas contratar a $proName? Se cerrarán las demás postulaciones " +
+                "de esta solicitud.",
+            type = GalibuAlertType.INFO,
+            confirmText = "Contratar profesional",
+            dismissText = "Cancelar",
+            onConfirm = {
+                showHireConfirm = false
+                job?.id?.let { viewModel.clientAcceptJob(it) }
             },
-            confirmButton = {
-                Button(onClick = {
-                    showHireConfirm = false
-                    job?.id?.let { viewModel.clientAcceptJob(it) }
-                }) {
-                    Text("Contratar profesional")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showHireConfirm = false }) { Text("Cancelar") }
-            }
+            onDismissRequest = { showHireConfirm = false }
         )
     }
 
     if (showRejectConfirm) {
         val proName = job?.professionalName?.takeIf { it.isNotBlank() } ?: "este profesional"
-        AlertDialog(
-            onDismissRequest = { showRejectConfirm = false },
-            title = { Text("Rechazar profesional") },
-            text = {
-                Text(
-                    "¿Deseas rechazar la postulación de $proName? Su conversación se cerrará " +
-                        "(el historial queda visible) y tu solicitud seguirá abierta para otros " +
-                        "profesionales."
-                )
+        GalibuAlertDialog(
+            title = "Rechazar profesional",
+            message = "¿Deseas rechazar la postulación de $proName? Su conversación se cerrará " +
+                "(el historial queda visible) y tu solicitud seguirá abierta para otros " +
+                "profesionales.",
+            type = GalibuAlertType.WARNING,
+            confirmText = "Rechazar",
+            dismissText = "Cancelar",
+            confirmColor = ErrorRed,
+            onConfirm = {
+                showRejectConfirm = false
+                job?.id?.let { viewModel.rejectApplication(it) }
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showRejectConfirm = false
-                        job?.id?.let { viewModel.rejectApplication(it) }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
-                ) {
-                    Text("Rechazar", color = Color.White)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRejectConfirm = false }) { Text("Cancelar") }
-            }
+            onDismissRequest = { showRejectConfirm = false }
         )
     }
 
     if (showRejectConsultConfirm) {
-        AlertDialog(
-            onDismissRequest = { showRejectConsultConfirm = false },
-            title = { Text("Rechazar solicitud") },
-            text = {
-                Text("¿Deseas rechazar esta consulta? La conversación se cerrará y el cliente será notificado.")
+        GalibuAlertDialog(
+            title = "Rechazar solicitud",
+            message = "¿Deseas rechazar esta consulta? La conversación se cerrará y el cliente será notificado.",
+            type = GalibuAlertType.WARNING,
+            confirmText = "Rechazar",
+            dismissText = "Cancelar",
+            confirmColor = ErrorRed,
+            onConfirm = {
+                showRejectConsultConfirm = false
+                job?.id?.let { viewModel.cancelJob(it, "El profesional rechazó la consulta") }
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showRejectConsultConfirm = false
-                        job?.id?.let { viewModel.cancelJob(it, "El profesional rechazó la consulta") }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
-                ) {
-                    Text("Rechazar", color = Color.White)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRejectConsultConfirm = false }) { Text("Cancelar") }
-            }
+            onDismissRequest = { showRejectConsultConfirm = false }
         )
     }
 }

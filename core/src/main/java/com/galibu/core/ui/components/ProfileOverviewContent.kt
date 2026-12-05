@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,7 +39,11 @@ import com.galibu.core.data.model.UserProfile
 import com.galibu.core.data.model.canSwitchToClient
 import com.galibu.core.data.model.canSwitchToProfessional
 import com.galibu.core.ui.utils.capitalizeFirstLetter
+import com.galibu.core.ui.theme.*
 import com.galibu.core.ui.theme.PolishBlue
+import com.galibu.core.ui.theme.ErrorRed
+import com.galibu.core.ui.theme.WarningAmber
+import com.galibu.core.ui.theme.Radius
 import com.galibu.core.ui.theme.PolishGrayText
 import com.galibu.core.ui.theme.PolishGreen
 import com.galibu.core.ui.theme.PolishIce
@@ -108,18 +113,18 @@ fun ProfileOverviewContent(
                 text = "Perfil",
                 color = PolishDark,
                 fontWeight = FontWeight.Bold,
-                fontSize = 24.sp,
+                style = MaterialTheme.typography.headlineLarge,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 6.dp)
             )
-            HorizontalDivider(color = Color(0xFFEFF2F5), thickness = 1.dp)
+            HorizontalDivider(color = SurfaceMuted, thickness = 1.dp)
         }
 
         if (successMessage != null) {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFDCFCE7)),
-                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = SurfaceGreenTint),
+                shape = RoundedCornerShape(Radius.Md),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onDismissSuccess() }
@@ -136,8 +141,8 @@ fun ProfileOverviewContent(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = successMessage,
-                        color = Color(0xFF15803D),
-                        fontSize = 13.sp,
+                        color = PolishGreen,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -149,7 +154,7 @@ fun ProfileOverviewContent(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, Color(0xFFEFF2F5)),
+            border = BorderStroke(1.dp, SurfaceMuted),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(
@@ -190,7 +195,7 @@ fun ProfileOverviewContent(
 
                 Text(
                     text = currentUser?.name ?: "Usuario",
-                    fontSize = 22.sp,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = PolishDark,
                     textAlign = TextAlign.Center
@@ -200,7 +205,7 @@ fun ProfileOverviewContent(
 
                 Text(
                     text = currentUser?.email ?: "",
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = PolishGrayText,
                     textAlign = TextAlign.Center
                 )
@@ -234,16 +239,16 @@ fun ProfileOverviewContent(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Perfil verificado",
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = PolishGreen
                             )
                         }
                     }
                     // Estado del plan: el profesional ve si aún tiene servicios gratis
-                    // o si ya está suscrito a Galibu Pro.
+                    // o si ya está suscrito a Bues Pro.
                     val planLabel = when (currentUser?.subscriptionPlan) {
-                        "PRO" -> "Galibu Pro activo"
+                        "PRO" -> "Bues Pro activo"
                         else -> "Plan gratuito · servicios gratis"
                     }
                     if (currentUser?.subscriptionPlan != null) {
@@ -263,7 +268,7 @@ fun ProfileOverviewContent(
         ) {
             ProfileOptionCard(
                 icon = Icons.Default.Edit,
-                iconBgColor = Color(0xFFEFF6FF),
+                iconBgColor = SurfaceBlueTint,
                 iconColor = PolishBlue,
                 title = "Editar perfil",
                 onClick = onEditProfile
@@ -271,7 +276,7 @@ fun ProfileOverviewContent(
 
             ProfileOptionCard(
                 icon = Icons.Default.Lock,
-                iconBgColor = Color(0xFFEFF6FF),
+                iconBgColor = SurfaceBlueTint,
                 iconColor = PolishBlue,
                 title = "Cambiar contraseña",
                 onClick = onChangePassword
@@ -287,7 +292,7 @@ fun ProfileOverviewContent(
         ) {
             ProfileOptionCard(
                 icon = Icons.AutoMirrored.Filled.Help,
-                iconBgColor = Color(0xFFEFF6FF),
+                iconBgColor = SurfaceBlueTint,
                 iconColor = PolishBlue,
                 title = "Ayuda y soporte",
                 onClick = onSupport
@@ -296,7 +301,7 @@ fun ProfileOverviewContent(
             if (needsProfessionalActivation) {
                 ProfileOptionCard(
                     icon = Icons.Default.Work,
-                    iconBgColor = Color(0xFFDCFCE7),
+                    iconBgColor = SurfaceGreenTint,
                     iconColor = PolishGreen,
                     title = "Ofrecer mis servicios",
                     onClick = onActivateProfessional
@@ -306,7 +311,7 @@ fun ProfileOverviewContent(
             if (needsClientActivation) {
                 ProfileOptionCard(
                     icon = Icons.Default.Search,
-                    iconBgColor = Color(0xFFDCFCE7),
+                    iconBgColor = SurfaceGreenTint,
                     iconColor = PolishGreen,
                     title = "Buscar un profesional",
                     onClick = onActivateClient
@@ -316,7 +321,7 @@ fun ProfileOverviewContent(
             if (canSwitchRole) {
                 ProfileOptionCard(
                     icon = Icons.Default.SwapHoriz,
-                    iconBgColor = Color(0xFFEFF6FF),
+                    iconBgColor = SurfaceBlueTint,
                     iconColor = PolishBlue,
                     title = switchRoleLabel,
                     isProminent = true,
@@ -341,8 +346,8 @@ fun ProfileOverviewContent(
             // Cerrar sesión no es destructivo: se muestra neutro.
             ProfileOptionCard(
                 icon = Icons.AutoMirrored.Filled.Logout,
-                iconBgColor = Color(0xFFF1F5F9),
-                iconColor = Color(0xFF475569),
+                iconBgColor = SurfaceMuted,
+                iconColor = PolishGrayText,
                 title = "Cerrar sesión",
                 showChevron = false,
                 onClick = onLogout
@@ -352,16 +357,16 @@ fun ProfileOverviewContent(
             ProfileOptionCard(
                 icon = Icons.Default.Delete,
                 iconBgColor = Color(0xFFFEF2F2),
-                iconColor = Color(0xFFEF4444),
+                iconColor = ErrorRed,
                 title = "Eliminar cuenta",
-                titleColor = Color(0xFFEF4444),
+                titleColor = ErrorRed,
                 showChevron = false,
                 onClick = onDeleteAccount
             )
         }
 
-        // Pie: logo + versión
-        Spacer(modifier = Modifier.height(20.dp))
+        // Pie: logo + versión, pegado al bloque de sesión.
+        Spacer(modifier = Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
@@ -369,19 +374,19 @@ fun ProfileOverviewContent(
         ) {
             Image(
                 painter = painterResource(id = logoResId),
-                contentDescription = "Galibu",
-                modifier = Modifier.size(width = 27.dp, height = 32.dp),
+                contentDescription = "Bues App",
+                modifier = Modifier.size(30.dp),
                 contentScale = ContentScale.Fit
             )
             Spacer(modifier = Modifier.width(12.dp))
             Text(
-                text = "Galibu $versionText",
+                text = "Bues App $versionText",
                 color = PolishGrayText,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Normal
             )
         }
-        Spacer(modifier = Modifier.height(40.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         }
 
         // Diálogo de confirmación al cambiar de modo cuando la cuenta es BOTH
@@ -412,7 +417,7 @@ private fun ProfileSectionLabel(text: String) {
         text = text,
         color = PolishGrayText,
         fontWeight = FontWeight.Bold,
-        fontSize = 12.sp,
+        style = MaterialTheme.typography.bodySmall,
         letterSpacing = 1.sp,
         modifier = Modifier
             .fillMaxWidth()
@@ -424,14 +429,14 @@ private fun ProfileSectionLabel(text: String) {
 private fun ProfileInfoPill(text: String) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFFEFF6FF))
+            .clip(RoundedCornerShape(Radius.Xxl))
+            .background(SurfaceBlueTint)
             .padding(horizontal = 12.dp, vertical = 5.dp)
     ) {
         Text(
             text = text,
             color = PolishBlue,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold
         )
     }

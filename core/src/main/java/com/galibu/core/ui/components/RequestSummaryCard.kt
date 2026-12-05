@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -33,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.galibu.core.ui.theme.*
+import com.galibu.core.ui.theme.Radius
 import com.galibu.core.ui.theme.PolishBorder
 import com.galibu.core.ui.theme.PolishDark
 import com.galibu.core.ui.theme.PolishGrayText
@@ -71,12 +74,12 @@ fun RequestSummaryCard(
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(Radius.Xl),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .shadow(2.dp, RoundedCornerShape(16.dp))
-            .border(1.dp, PolishBorder, RoundedCornerShape(16.dp))
+            .shadow(2.dp, RoundedCornerShape(Radius.Xl))
+            .border(1.dp, PolishBorder, RoundedCornerShape(Radius.Xl))
             .clickable { onClick() }
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -95,19 +98,19 @@ fun RequestSummaryCard(
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = timeAgo, color = PolishGrayText, fontSize = 12.sp)
+                        Text(text = timeAgo, color = PolishGrayText, style = MaterialTheme.typography.bodySmall)
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(Radius.Xxl))
                             .background(statusBackground)
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = statusLabel,
                             color = statusContentColor,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -115,14 +118,14 @@ fun RequestSummaryCard(
                         Spacer(modifier = Modifier.height(4.dp))
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(Radius.Xxl))
                                 .background(Color(0xFFEDE9FE))
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = "Directa",
                                 color = Color(0xFF7C3AED),
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -143,7 +146,7 @@ fun RequestSummaryCard(
             Text(
                 text = title,
                 color = PolishDark,
-                fontSize = 17.sp,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -154,7 +157,7 @@ fun RequestSummaryCard(
                 Text(
                     text = description,
                     color = PolishGrayText,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -165,7 +168,7 @@ fun RequestSummaryCard(
                 Text(
                     text = priceText,
                     color = PolishGreen,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -185,7 +188,7 @@ fun RequestSummaryCard(
                         Text(
                             text = address,
                             color = PolishGrayText,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             lineHeight = 16.sp
@@ -198,7 +201,7 @@ fun RequestSummaryCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFF1F5F9))
+                        .background(SurfaceMuted)
                         .clickable { onClick() },
                     contentAlignment = Alignment.Center
                 ) {

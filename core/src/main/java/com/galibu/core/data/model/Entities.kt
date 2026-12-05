@@ -5,7 +5,10 @@ import androidx.room.PrimaryKey
 import androidx.compose.ui.graphics.Color
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
+import com.galibu.core.ui.theme.*
+import com.galibu.core.ui.theme.ErrorRed
 import com.galibu.core.ui.theme.PolishGrayText
+import com.galibu.core.ui.theme.WarningAmber
 import com.galibu.core.ui.theme.StatusAccepted
 import com.galibu.core.ui.theme.StatusCancelled
 import com.galibu.core.ui.theme.StatusCompleted
@@ -160,6 +163,29 @@ data class JobRequest(
 ) : Serializable
 
 /**
+ * Limita el tamaño de las fotos que se guardan en Room.
+ *
+ * `job_requests` guarda las fotos como data URIs base64 separadas por `|`.
+ * Si una fila supera el límite de `CursorWindow` (~2 MB), SQLite lanza
+ * "Couldn't read row N, col 0 from CursorWindow" al leer la tabla y la app
+ * se cierra. Se conservan fotos completas hasta el tope; las que no caben
+ * siguen disponibles en el backend.
+ */
+fun sanitizePhotosForRoom(photos: String?, maxChars: Int = 900_000): String? {
+    if (photos.isNullOrBlank()) return null
+    if (photos.length <= maxChars) return photos
+    val kept = StringBuilder()
+    for (raw in photos.split('|')) {
+        val value = raw.trim()
+        if (value.isEmpty()) continue
+        if (kept.length + value.length + 1 > maxChars) continue
+        if (kept.isNotEmpty()) kept.append('|')
+        kept.append(value)
+    }
+    return kept.toString().ifEmpty { null }
+}
+
+/**
  * Direct-chat threads created only to open a conversation (ids "chat_*") are not
  * real job requests and must be hidden from solicitudes lists/counters.
  */
@@ -173,8 +199,8 @@ fun getStatusColor(status: String): Color {
         "ACCEPTED", "ACEPTADO", "IN_PROGRESS", "EN_PROGRESO" -> StatusAccepted
         "COMPLETED", "COMPLETADO" -> StatusCompleted
         "CANCELLED", "CANCELADO" -> StatusCancelled
-        "PENDING_RATING", "PENDIENTE_CALIFICACION" -> Color(0xFFFF9800)
-        "PENDING", "PENDIENTE" -> Color(0xFFFF9800)
+        "PENDING_RATING", "PENDIENTE_CALIFICACION" -> WarningAmber
+        "PENDING", "PENDIENTE" -> WarningAmber
         else -> PolishGrayText
     }
 }

@@ -3,6 +3,7 @@ package com.galibu.professional.ui.screens
 import android.widget.Toast
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
@@ -12,6 +13,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +28,8 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,16 +63,23 @@ import com.galibu.core.data.model.hasMissingProfessionalFields
 import com.galibu.core.data.model.isDirectChat
 import com.galibu.core.data.model.getStatusColor
 import com.galibu.core.data.model.getStatusText
+import com.galibu.core.data.SyncScope
+import com.galibu.core.data.AppGraph
 import com.galibu.core.data.remote.RatingDto
 import com.galibu.core.ui.components.CategoryBadge
+import com.galibu.core.ui.components.ChatRequestMetaRow
+import com.galibu.core.ui.screens.ChatAndPaymentsScreen
 import com.galibu.core.ui.components.GalibuAlertDialog
 import com.galibu.core.ui.components.GalibuAlertType
 import com.galibu.core.ui.components.BoldCheckoutDialog
+import com.galibu.core.ui.components.GalibuLoadingOverlay
 import com.galibu.core.ui.components.GalibuRatingSheet
 import com.galibu.core.ui.components.PrimaryContactButton
+import com.galibu.core.ui.components.PhotoCarousel
 import com.galibu.core.ui.components.RequestSummaryCard
 // import removed
 
+import com.galibu.core.ui.theme.ErrorRed
 import com.galibu.core.ui.theme.PolishBlue
 import com.galibu.core.ui.theme.PolishIce
 import com.galibu.core.ui.screens.NotificationsAndHistoryScreen
@@ -82,6 +93,7 @@ import com.galibu.core.ui.theme.PolishBorder
 import com.galibu.core.ui.theme.PolishDark
 import com.galibu.core.ui.theme.PolishGrayText
 import com.galibu.core.ui.theme.PolishGreen
+import com.galibu.core.ui.theme.Radius
 
 // Clean premium Light Palette matching the high-fidelity screenshots 
 private val proBg = PolishBg      // Ultra-clean light gray/blue page background
@@ -184,6 +196,37 @@ fun ProfessionalDashboardScreen(
     val allJobs by viewModel.allJobs.collectAsState()
     val notifications by viewModel.notifications.collectAsState(initial = emptyList())
     val allMessages by viewModel.allChatMessages.collectAsState()
+    val unreadCounts by viewModel.unreadCounts.collectAsState()
+
+    // Historial de calificaciones: se carga al abrir el dashboard (no al
+    // entrar a la pestaña) para que al tocarla ya esté listo.
+    var historyRatings by remember { mutableStateOf<List<RatingDto>>(emptyList()) }
+    var historyLoading by remember { mutableStateOf(true) }
+    LaunchedEffect(currentUser?.id) {
+        val uid = currentUser?.id ?: return@LaunchedEffect
+        historyLoading = true
+        try {
+            historyRatings = viewModel.repository.getUserRatings(uid)
+        } catch (e: Exception) {
+            historyRatings = emptyList()
+        }
+        historyLoading = false
+    }
+    // Badges de no leídos: se refrescan al entrar, con cada push y al volver
+    // de segundo plano (p. ej. tocando una notificación).
+    LaunchedEffect(Unit) { viewModel.refreshUnreadCounts() }
+    LaunchedEffect(Unit) {
+        com.galibu.core.data.AppGraph.pushSignal.collect {
+            viewModel.refreshUnreadCounts()
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshUnreadCounts()
+        // Con la app en segundo plano el sistema dibuja la push y no llama a
+        // onMessageReceived, así que al volver se refrescan las solicitudes
+        // (sin esperar al throttle) para que la lista ya esté al día.
+        viewModel.forceRefreshJobs()
+    }
     val boldCheckout by viewModel.boldCheckout.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
@@ -216,14 +259,14 @@ fun ProfessionalDashboardScreen(
                 job.status.uppercase() !in listOf("COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO")
         }.map { it.id }.toSet()
     }
+    // El colector de sincronización vive mientras dura la pantalla: si cambia
+    // la lista de chats activos, se usa siempre la versión más reciente.
+    val activeChatJobIdsState = rememberUpdatedState(activeChatJobIds)
 
-    // Contador del menú: solo mensajes sin leer de conversaciones activas.
-    // Antes sumaba mensajes de servicios completados/cancelados y quedaba en rojo
-    // aunque no hubiera conversaciones en pantalla.
-    val unreadChatCount = remember(allMessages, activeChatJobIds, currentUser) {
-        allMessages.count {
-            it.jobId in activeChatJobIds && !it.read && it.senderId != currentUser?.id
-        }
+    // Contador del menú: mensajes sin leer de conversaciones activas, tomados
+    // del backend (autoritativo) para no depender de que el hilo esté en Room.
+    val unreadChatCount = remember(activeChatJobIds, unreadCounts) {
+        activeChatJobIds.sumOf { unreadCounts[it] ?: 0 }
     }
 
     val scope = rememberCoroutineScope()
@@ -268,22 +311,28 @@ fun ProfessionalDashboardScreen(
     LaunchedEffect(currentUser?.id) {
         if (currentUser != null) {
             viewModel.checkPendingJobRefresh()
-            viewModel.refreshMyJobs()
         }
     }
 
-    // Re-chequeo periódico de mis solicitudes: respaldo del push FCM cada 60 s.
-    // Se ejecuta en ambas pestañas que muestran jobs ("Inicio" y "Profesionales").
-    LaunchedEffect(currentUser?.id, selectedTab) {
-        if (currentUser?.id.isNullOrEmpty()) return@LaunchedEffect
-        if (selectedTab !in listOf("Inicio", "Profesionales")) return@LaunchedEffect
-        while (true) {
-            delay(60_000)
-            try {
-                viewModel.refreshMyJobs()
-            } catch (e: Exception) {}
+    // Al cambiar de pestaña se refresca la pantalla que se acaba de abrir. Así
+    // no queda vieja si el cambio ocurrió mientras el usuario estaba en otra
+    // pestaña (el sondeo no refresca pantallas que no se están viendo).
+    LaunchedEffect(selectedTab, currentUser?.id) {
+        if (currentUser == null) return@LaunchedEffect
+        when (selectedTab) {
+            "Inicio" -> viewModel.refreshMyJobs(force = true)
+            "Mensajes" -> {
+                viewModel.refreshMyJobs(force = true)
+                viewModel.refreshUnreadCounts()
+            }
+            "Mi Plan" -> viewModel.loadSubscription()
+            "Perfil" -> viewModel.refreshMe()
         }
     }
+
+    // El refresco de solicitudes ya no depende de un temporizador de 60 s:
+    // AppGraph avisa cuando el backend cambia y aquí se actualiza solo la
+    // pestaña visible (ver el colector de syncEvents más abajo).
 
     // Completado forzoso tras Google: ir a Perfil, abrir edición y bloquear
     // el resto hasta guardar todos los campos obligatorios.
@@ -504,56 +553,118 @@ fun ProfessionalDashboardScreen(
 
     // Al abrir el detalle se consulta el estado fresco del backend (una sola
     // petición) para no finalizar sobre datos viejos cuando el cliente ya cerró.
+    // Mientras el detalle siga abierto, cada cambio real del backend vuelve a
+    // traer el snapshot: el usuario ve el nuevo estado sin salir de la pantalla.
     LaunchedEffect(selectedJobForProfileDetails?.id) {
         val id = selectedJobForProfileDetails?.id ?: return@LaunchedEffect
-        val snap = try {
-            viewModel.repository.getJobSnapshot(id)
-        } catch (e: Exception) {
-            null
-        } ?: return@LaunchedEffect
-        selectedJobForProfileDetails = selectedJobForProfileDetails?.copy(
-            status = snap.status,
-            clientRatingOfPro = snap.clientRatingOfPro,
-            proRatingOfClient = snap.proRatingOfClient
-        )
+
+        suspend fun refreshSnapshot() {
+            val snap = try {
+                viewModel.repository.getJobSnapshot(id)
+            } catch (e: Exception) {
+                null
+            } ?: return
+            selectedJobForProfileDetails = selectedJobForProfileDetails?.copy(
+                status = snap.status,
+                clientRatingOfPro = snap.clientRatingOfPro,
+                proRatingOfClient = snap.proRatingOfClient
+            )
+        }
+
+        refreshSnapshot()
+        AppGraph.syncEvents.collect { scope ->
+            if (scope == SyncScope.JOBS) refreshSnapshot()
+        }
+    }
+
+    // Refresco dirigido por cambios reales del backend. Solo se actualiza la
+    // pestaña que el usuario está viendo; el detalle abierto se refresca en el
+    // efecto de arriba.
+    LaunchedEffect(currentUser?.id) {
+        if (currentUser == null) return@LaunchedEffect
+        AppGraph.syncEvents.collect { scope ->
+            when (scope) {
+                SyncScope.JOBS -> {
+                    if (selectedJobForProfileDetails == null &&
+                        (selectedTab == "Inicio" || selectedTab == "Mensajes")
+                    ) {
+                        viewModel.refreshMyJobs(force = true)
+                    }
+                    // Historial: una nueva calificación debe aparecer sin salir.
+                    if (selectedTab == "Historial") {
+                        val uid = currentUser?.id
+                        if (uid != null) {
+                            historyRatings = try {
+                                viewModel.repository.getUserRatings(uid)
+                            } catch (e: Exception) {
+                                historyRatings
+                            }
+                        }
+                    }
+                }
+                SyncScope.CHATS -> {
+                    viewModel.refreshUnreadCounts()
+                    if (selectedTab == "Mensajes") {
+                        viewModel.refreshChatsForJobs(activeChatJobIdsState.value.toList())
+                    }
+                }
+                SyncScope.PROFILE -> {
+                    viewModel.refreshMe()
+                    if (selectedTab == "Mi Plan") viewModel.loadSubscription()
+                }
+                SyncScope.PROFESSIONALS -> Unit
+            }
+        }
     }
 
     LaunchedEffect(selectedClientIdForProfile, selectedJobForProfileDetails?.id) {
         val clientId = selectedClientIdForProfile
         if (clientId != null && clientId.isNotEmpty()) {
             isLoadingClientProfile = true
-            var user = viewModel.repository.getUserById(clientId)
-            if (user == null) {
-                // Let's create a robust fallback client profile matching the user's name on the card
-                val matchedJob = (combinedJobs + directMappedJobs).find { it.clientId == clientId }
-                val clientName = matchedJob?.clientName ?: "Juan Francisco Builes"
-                val clientAddr = matchedJob?.address ?: "Cl. 51 #62-25, Rionegro"
-                user = UserProfile(
-                    id = clientId,
-                    name = clientName,
-                    email = "${clientId}@galibu.com",
-                    phone = "3123456789",
-                    role = "CLIENT",
-                    rating = 4.9f,
-                    completedJobs = 32,
-                    municipality = "Rionegro",
-                    department = "Antioquia",
-                    address = clientAddr,
-                    profilePhotoUrl = "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop",
-                    createdAt = System.currentTimeMillis() - 86400000L * 400
-                )
-                viewModel.repository.updateUserDirectly(user)
-            } else if (user.profilePhotoUrl.isNullOrEmpty()) {
-                // Ensure profilePhotoUrl is never empty for clients
-                user = user.copy(profilePhotoUrl = "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop")
-                viewModel.repository.updateUserDirectly(user)
+            try {
+                var user = viewModel.repository.getUserById(clientId)
+                if (user == null) {
+                    // Let's create a robust fallback client profile matching the user's name on the card
+                    val matchedJob = (combinedJobs + directMappedJobs).find { it.clientId == clientId }
+                    val clientName = matchedJob?.clientName ?: "Juan Francisco Builes"
+                    val clientAddr = matchedJob?.address ?: "Cl. 51 #62-25, Rionegro"
+                    user = UserProfile(
+                        id = clientId,
+                        name = clientName,
+                        email = "${clientId}@galibu.com",
+                        phone = "3123456789",
+                        role = "CLIENT",
+                        rating = 4.9f,
+                        completedJobs = 32,
+                        municipality = "Rionegro",
+                        department = "Antioquia",
+                        address = clientAddr,
+                        profilePhotoUrl = "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop",
+                        createdAt = System.currentTimeMillis() - 86400000L * 400
+                    )
+                    viewModel.repository.updateUserDirectly(user)
+                } else if (user.profilePhotoUrl.isNullOrEmpty()) {
+                    // Ensure profilePhotoUrl is never empty for clients
+                    user = user.copy(profilePhotoUrl = "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop")
+                    viewModel.repository.updateUserDirectly(user)
+                }
+                selectedClientProfile = user
+                clientRatings = viewModel.repository.getUserRatings(clientId)
+            } finally {
+                isLoadingClientProfile = false
             }
-            selectedClientProfile = user
-            clientRatings = viewModel.repository.getUserRatings(clientId)
-            isLoadingClientProfile = false
         } else {
             selectedClientProfile = null
+            isLoadingClientProfile = false
         }
+    }
+
+    // Overlay mientras se trae el perfil del cliente (consulta al backend).
+    if (isLoadingClientProfile) {
+        GalibuLoadingOverlay(
+            isLoading = true,
+            message = "Cargando perfil del cliente..."
+        )
     }
 
     // Real historical active jobs
@@ -788,7 +899,7 @@ fun ProfessionalDashboardScreen(
                                     }
                                 }
                             }
-                            // Plan pill: muestra Galibu Pro o los servicios gratis restantes.
+                            // Plan pill: muestra Bues Pro o los servicios gratis restantes.
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(30.dp))
@@ -818,7 +929,8 @@ fun ProfessionalDashboardScreen(
                                         color = Color.White,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Black,
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -847,7 +959,8 @@ fun ProfessionalDashboardScreen(
                                 onSendRequest = sendJobRequest,
                                 onOpenChat = openJobChat,
                                 onRateClient = rateClientFromCard,
-                                clientPhotoUrl = clientPhotoMap[job.clientId]
+                                clientPhotoUrl = clientPhotoMap[job.clientId],
+                                unreadCount = unreadCounts[job.id] ?: 0
                             )
                         }
                         Spacer(modifier = Modifier.height(10.dp))
@@ -897,7 +1010,8 @@ fun ProfessionalDashboardScreen(
                                     onSendRequest = sendJobRequest,
                                     onOpenChat = openJobChat,
                                     onRateClient = rateClientFromCard,
-                                    clientPhotoUrl = clientPhotoMap[job.clientId]
+                                    clientPhotoUrl = clientPhotoMap[job.clientId],
+                                    unreadCount = unreadCounts[job.id] ?: 0
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                             }
@@ -921,7 +1035,8 @@ fun ProfessionalDashboardScreen(
                                     onSendRequest = sendJobRequest,
                                     onOpenChat = openJobChat,
                                     onRateClient = rateClientFromCard,
-                                    clientPhotoUrl = clientPhotoMap[job.clientId]
+                                    clientPhotoUrl = clientPhotoMap[job.clientId],
+                                    unreadCount = unreadCounts[job.id] ?: 0
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                             }
@@ -991,7 +1106,7 @@ fun ProfessionalDashboardScreen(
                 }
 
                 "Mi Plan" -> {
-                    // --- MI PLAN (Galibu Pro) ---
+                    // --- MI PLAN (Bues Pro) ---
                     LaunchedEffect(Unit) { viewModel.loadSubscription() }
                     val sub by viewModel.subscription.collectAsState()
                     val myCompleted = remember(allJobs, currentUser) {
@@ -1027,7 +1142,7 @@ fun ProfessionalDashboardScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "3 servicios gratis, luego Galibu Pro",
+                            text = "3 servicios gratis, luego Bues Pro",
                             color = proTextSec,
                             fontSize = 14.sp,
                             modifier = Modifier.padding(top = 1.dp)
@@ -1043,6 +1158,7 @@ fun ProfessionalDashboardScreen(
                         ) {
                             Column(
                                 modifier = Modifier
+                                    .fillMaxWidth()
                                     .background(
                                         Brush.verticalGradient(
                                             colors = if (planActive) {
@@ -1055,7 +1171,7 @@ fun ProfessionalDashboardScreen(
                                     .padding(24.dp)
                             ) {
                                 Text(
-                                    text = if (planActive) "Galibu Pro activo" else "Plan gratuito",
+                                    text = if (planActive) "Bues Pro activo" else "Plan gratuito",
                                     color = Color.White.copy(alpha = 0.85f),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium
@@ -1117,7 +1233,7 @@ fun ProfessionalDashboardScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (planActive) "Renovar o cambiar plan" else "Activar Galibu Pro",
+                                    text = if (planActive) "Renovar o cambiar plan" else "Activar Bues Pro",
                                     color = Color.White,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold
@@ -1266,7 +1382,7 @@ fun ProfessionalDashboardScreen(
                         if (planActive) {
                             if (sub?.status == "CANCELLED") {
                                 TextButton(onClick = { showPlanSheet = true }) {
-                                    Text("Reactivar Galibu Pro", color = proPrimary, fontWeight = FontWeight.Bold)
+                                    Text("Reactivar Bues Pro", color = proPrimary, fontWeight = FontWeight.Bold)
                                 }
                             } else {
                                 TextButton(onClick = { viewModel.cancelSubscription { } }) {
@@ -1277,7 +1393,7 @@ fun ProfessionalDashboardScreen(
 
                         Text(
                             text = "Los pagos entre cliente y profesional se acuerdan por fuera de la app " +
-                                "(efectivo, Nequi o transferencia). Galibu solo cobra la suscripción del profesional.",
+                                "(efectivo, Nequi o transferencia). Bues App solo cobra la suscripción del profesional.",
                             color = proTextSec,
                             fontSize = 11.sp,
                             modifier = Modifier.padding(top = 4.dp)
@@ -1390,9 +1506,7 @@ fun ProfessionalDashboardScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
 
                                         Column(modifier = Modifier.weight(1f)) {
-                                            val itemUnread = remember(allMessages, jobItem.id, currentUser) {
-                                                allMessages.count { it.jobId == jobItem.id && !it.read && it.senderId != currentUser?.id }
-                                            }
+                                            val itemUnread = unreadCounts[jobItem.id] ?: 0
                                             val itemLastMsg = remember(allMessages, jobItem.id) {
                                                 allMessages.filter { it.jobId == jobItem.id }.maxByOrNull { it.timestamp }
                                             }
@@ -1434,6 +1548,12 @@ fun ProfessionalDashboardScreen(
                                                     )
                                                 }
                                             }
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            ChatRequestMetaRow(
+                                                category = jobItem.category,
+                                                isDirect = jobItem.isDirectChat() ||
+                                                    (jobItem.source ?: "PUBLISH") == "DIRECTORY"
+                                            )
                                             Spacer(modifier = Modifier.height(3.dp))
                                             Text(
                                                 text = itemLastMsg?.text?.takeIf { it.isNotBlank() } ?: jobItem.title,
@@ -1454,11 +1574,6 @@ fun ProfessionalDashboardScreen(
 
                 "Historial" -> {
                     // --- HISTORIAL VIEW: calificaciones recibidas ---
-                    var historyRatings by remember { mutableStateOf<List<RatingDto>>(emptyList()) }
-                    LaunchedEffect(currentUser?.id) {
-                        val uid = currentUser?.id ?: return@LaunchedEffect
-                        try { historyRatings = viewModel.repository.getUserRatings(uid) } catch (e: Exception) { historyRatings = emptyList() }
-                    }
                     val totalRatings = historyRatings.size
                     val avgRating = if (historyRatings.isNotEmpty()) historyRatings.map { it.stars }.average() else 0.0
                     val last20Ratings = historyRatings.take(20)
@@ -1476,6 +1591,23 @@ fun ProfessionalDashboardScreen(
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold
                         )
+                        if (historyLoading) {
+                            Text(
+                                text = "Cargando calificaciones...",
+                                color = proTextSec,
+                                fontSize = 14.sp
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = proPrimary)
+                            }
+                            return@Column
+                        }
                         Text(
                             text = "$totalRatings calificaciones recibidas",
                             color = proTextSec,
@@ -1710,7 +1842,8 @@ fun ProfessionalDashboardScreen(
                                         color = Color.White,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -1734,7 +1867,7 @@ fun ProfessionalDashboardScreen(
 
 
 
-    // Hoja inferior para activar o renovar Galibu Pro.
+    // Hoja inferior para activar o renovar Bues Pro.
     if (showPlanSheet) {
         ModalBottomSheet(
             onDismissRequest = { showPlanSheet = false },
@@ -1777,7 +1910,7 @@ fun ProfessionalDashboardScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Galibu Pro",
+                            text = "Bues Pro",
                             fontWeight = FontWeight.Bold,
                             color = proTextMain,
                             fontSize = 20.sp
@@ -1799,7 +1932,7 @@ fun ProfessionalDashboardScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "Tus primeros 3 servicios son gratis. Después, activa Galibu Pro para seguir " +
+                    text = "Tus primeros 3 servicios son gratis. Después, activa Bues Pro para seguir " +
                         "tomando trabajos. El cliente nunca paga por usar la app.",
                     color = proTextSec,
                     fontSize = 12.sp
@@ -1872,7 +2005,7 @@ fun ProfessionalDashboardScreen(
         }
     }
 
-    // Checkout de Bold (suscripción Galibu Pro).
+    // Checkout de Bold (suscripción Bues Pro).
     boldCheckout?.let { checkout ->
         BoldCheckoutDialog(
             url = checkout.checkoutUrl,
@@ -1910,7 +2043,7 @@ fun ProfessionalDashboardScreen(
 
     if (showDeleteDialog) {
         GalibuAlertDialog(
-            title = "¿Eliminar tu Cuenta de Galibu?",
+            title = "¿Eliminar tu Cuenta de Bues App?",
             message = "Esta acción es irreversible y eliminará todo tu historial de servicios y tus datos de contacto. ¿Realmente deseas continuar?",
             type = GalibuAlertType.ERROR,
             confirmText = "Eliminar",
@@ -1927,58 +2060,113 @@ fun ProfessionalDashboardScreen(
     // Diálogo de código de verificación para iniciar el servicio.
     if (showStartServiceCodeDialog && selectedJobForProfileDetails != null) {
         val jobDetail = selectedJobForProfileDetails!!
-        AlertDialog(
-            onDismissRequest = { showStartServiceCodeDialog = false },
-            title = { Text("Iniciar servicio") },
-            text = {
-                Column {
-                    Text(
-                        text = "Ingresa el código de verificación de 6 dígitos que el cliente te compartió.",
-                        fontSize = 13.sp,
-                        color = proTextSec
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = startServiceVerificationCode,
-                        onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) startServiceVerificationCode = it },
-                        placeholder = { Text("000000", color = proTextSec) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+        val codeError by viewModel.startServiceError.collectAsState()
+        ModalBottomSheet(
+            onDismissRequest = {
+                showStartServiceCodeDialog = false
+                startServiceVerificationCode = ""
+                viewModel.clearStartServiceError()
             },
-            confirmButton = {
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Color.White
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .navigationBarsPadding()
+                    .imePadding()
+            ) {
+                Text(
+                    text = "Iniciar servicio",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = proTextMain
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Ingresa el código de verificación de 6 dígitos que el cliente te compartió.",
+                    fontSize = 13.sp,
+                    color = proTextSec
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = startServiceVerificationCode,
+                    onValueChange = { value ->
+                        if (value.length <= 6 && value.all { c -> c.isDigit() }) {
+                            startServiceVerificationCode = value
+                            if (codeError != null) viewModel.clearStartServiceError()
+                        }
+                    },
+                    placeholder = { Text("000000", color = proTextSec) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    isError = codeError != null,
+                    supportingText = {
+                        if (codeError != null) {
+                            Text(text = codeError!!, color = ErrorRed, fontSize = 12.sp)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(16.dp))
                 Button(
                     onClick = {
                         if (startServiceVerificationCode.length == 6) {
                             viewModel.startService(jobDetail.id, startServiceVerificationCode) {
                                 showStartServiceCodeDialog = false
                                 startServiceVerificationCode = ""
+                                viewModel.clearStartServiceError()
                             }
                         }
                     },
                     enabled = startServiceVerificationCode.length == 6,
-                    colors = ButtonDefaults.buttonColors(containerColor = proPrimary)
+                    colors = ButtonDefaults.buttonColors(containerColor = proPrimary),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Iniciar", color = Color.White)
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showStartServiceCodeDialog = false
-                    startServiceVerificationCode = ""
-                }) { Text("Cancelar", color = proTextSec) }
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(
+                    onClick = {
+                        showStartServiceCodeDialog = false
+                        startServiceVerificationCode = ""
+                        viewModel.clearStartServiceError()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Cancelar", color = proTextSec) }
+                Spacer(modifier = Modifier.height(16.dp))
             }
-        )
+        }
     }
 
     SnackbarHost(hostState = snackbarHostState)
 
     if (selectedClientProfile != null) {
         val client = selectedClientProfile!!
+        // Chat dentro del detalle: barra minimizada + hoja expandible (no pantalla aparte).
+        val detailChatJob = selectedJobForProfileDetails
+        var detailChatExpanded by remember(detailChatJob?.id) { mutableStateOf(false) }
+        LaunchedEffect(detailChatJob?.id) {
+            val chatId = detailChatJob?.id ?: return@LaunchedEffect
+            if ((unreadCounts[chatId] ?: 0) > 0) {
+                viewModel.selectJob(chatId)
+                detailChatExpanded = true
+            }
+        }
+        BackHandler(enabled = detailChatExpanded) { detailChatExpanded = false }
+        fun openDetailChat() {
+            val chatJob = detailChatJob ?: return
+            val realJob = allJobs.find { it.id == chatJob.id }
+            val assigned = realJob?.professionalId == currentUser?.id
+            val isChild = !(realJob?.parentJobId ?: chatJob.parentJobId).isNullOrBlank()
+            val isDirect = realJob?.isDirectChat() ?: chatJob.id.startsWith("chat_")
+            if (!assigned && !isChild && !isDirect) {
+                viewModel.prepareContactDraft(chatJob.id)
+            }
+            viewModel.selectJob(chatJob.id)
+            detailChatExpanded = true
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -2236,24 +2424,11 @@ fun ProfessionalDashboardScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            jobPhotos.forEach { photo ->
-                                AsyncImage(
-                                    model = com.galibu.core.ui.utils.ImageUtils.getCoilModel(photo),
-                                    contentDescription = "Foto de la solicitud",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .size(120.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { expandedPhoto = photo }
-                                )
-                            }
-                        }
+                        PhotoCarousel(
+                            photos = jobPhotos,
+                            contentDescription = "Foto de la solicitud",
+                            onPhotoClick = { expandedPhoto = it }
+                        )
                         Spacer(modifier = Modifier.height(12.dp))
                     }
 
@@ -2356,20 +2531,6 @@ fun ProfessionalDashboardScreen(
                                         color = proTextSec,
                                         fontSize = 12.sp
                                     )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Button(
-                                        onClick = {
-                                            onOpenChatFromDetail(detail.id, detail.id)
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = proPrimary),
-                                        shape = RoundedCornerShape(14.dp),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Ir al chat", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                    }
                                 }
                             }
                         } else if ((detailStatus == "ACCEPTED" || detailStatus == "NEGOTIATING") && assignedToMe) {
@@ -2397,19 +2558,6 @@ fun ProfessionalDashboardScreen(
                                         fontSize = 12.sp
                                     )
                                     Spacer(modifier = Modifier.height(12.dp))
-                                    OutlinedButton(
-                                        onClick = {
-                                            onOpenChatFromDetail(detail.id, detail.id)
-                                        },
-                                        shape = RoundedCornerShape(14.dp),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(Icons.Default.Chat, contentDescription = null, tint = proPrimary, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Ir al chat", color = proPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    Spacer(modifier = Modifier.height(8.dp))
                                     if (!(detailStatus == "NEGOTIATING" && !isApplication)) {
                                         Button(
                                             onClick = {
@@ -2463,19 +2611,6 @@ fun ProfessionalDashboardScreen(
                                         fontSize = 12.sp
                                     )
                                     Spacer(modifier = Modifier.height(12.dp))
-                                    OutlinedButton(
-                                        onClick = {
-                                            onOpenChatFromDetail(detail.id, detail.id)
-                                        },
-                                        shape = RoundedCornerShape(14.dp),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(Icons.Default.Chat, contentDescription = null, tint = proPrimary, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Ir al chat", color = proPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    Spacer(modifier = Modifier.height(8.dp))
                                     Button(
                                         onClick = {
                                             showProRatingSheet = true
@@ -2521,7 +2656,7 @@ fun ProfessionalDashboardScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Gracias por usar Galibu.",
+                                        text = "Gracias por usar Bues App.",
                                         color = proTextSec,
                                         fontSize = 12.sp
                                     )
@@ -2601,39 +2736,6 @@ fun ProfessionalDashboardScreen(
                                         )
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Button(
-                                    onClick = {
-                                         if (assignedToMe) {
-                                             onOpenChatFromDetail(detail.id, detail.id)
-                                         } else {
-                                             // Solo abre la conversación: la postulación se
-                                             // envía cuando el profesional escribe el mensaje.
-                                             viewModel.prepareContactDraft(detail.id)
-                                             // Mantener el detalle abierto detrás del chat para
-                                             // volver sin recargar (sin flash del Inicio).
-                                             onOpenChatFromDetail(detail.id, detail.id)
-                                        }
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = proPrimary),
-                                    shape = RoundedCornerShape(14.dp),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Chat,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = if (assignedToMe) "Ir al chat" else "Contactar cliente",
-                                        color = Color.White,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
                             }
                         }
                         }
@@ -2641,7 +2743,164 @@ fun ProfessionalDashboardScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(if (detailChatJob != null) 96.dp else 24.dp))
+                }
+            }
+
+            // Barra minimizada del chat: siempre visible en el detalle.
+            val miniJob = detailChatJob
+            if (miniJob != null && !detailChatExpanded) {
+                val miniUnread = unreadCounts[miniJob.id] ?: 0
+                val lastMsg = remember(allMessages, miniJob.id) {
+                    allMessages.filter { it.jobId == miniJob.id }.maxByOrNull { it.timestamp }
+                }
+                val preview = when {
+                    lastMsg == null -> "Toca para abrir la conversación"
+                    lastMsg.type == "image" -> "Foto"
+                    else -> lastMsg.text
+                }
+                val peerName = client.name.takeIf { it.isNotBlank() } ?: "el cliente"
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    shape = RoundedCornerShape(Radius.Xl),
+                    color = proPrimary,
+                    shadowElevation = 14.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { openDetailChat() }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = peerName.trim().take(2).uppercase(),
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "Chat con $peerName",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                text = preview,
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontWeight = if (miniUnread > 0) FontWeight.SemiBold else FontWeight.Normal,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (miniUnread > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(ErrorRed)
+                                    .border(2.dp, Color.White, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (miniUnread > 9) "9+" else "$miniUnread",
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(Color.White),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Abrir chat", tint = proPrimary, modifier = Modifier.size(22.dp))
+                        }
+                    }
+                }
+            }
+
+            // Hoja de chat maximizada dentro del detalle (no es pantalla aparte).
+            val sheetJob = detailChatJob
+            AnimatedVisibility(
+                visible = detailChatExpanded && sheetJob != null,
+                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+            ) {
+                if (sheetJob != null) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.32f))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { detailChatExpanded = false }
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .fillMaxHeight(0.9f),
+                            shape = RoundedCornerShape(topStart = Radius.Xxl, topEnd = Radius.Xxl),
+                            color = Color.White,
+                            shadowElevation = 16.dp
+                        ) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp, bottom = 2.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(42.dp)
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(PolishBorder)
+                                    )
+                                }
+                                ChatAndPaymentsScreen(
+                                    viewModel = viewModel,
+                                    onBack = { detailChatExpanded = false },
+                                    isDirectConsult = allJobs.find { it.id == sheetJob.id }?.isDirectChat() ?: sheetJob.id.startsWith("chat_"),
+                                    embedded = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -2833,7 +3092,8 @@ fun JobRequestItem(
     onSendRequest: (String) -> Unit = {},
     onOpenChat: (String) -> Unit = {},
     onRateClient: (String) -> Unit = {},
-    clientPhotoUrl: String? = null
+    clientPhotoUrl: String? = null,
+    unreadCount: Int = 0
 ) {
     val finalPriceVal = if (job.isDirectHire) {
         job.counterOfferAmount ?: job.budgetMin
@@ -2871,16 +3131,37 @@ fun JobRequestItem(
             onClick = { onClientClick(job.clientId) },
             photoContent = {
                 val photoModel = com.galibu.core.ui.utils.ImageUtils.getCoilModel(clientPhotoUrl)
-                if (photoModel != null) {
-                    AsyncImage(
-                        model = photoModel,
-                        contentDescription = "Cliente",
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .border(2.dp, PolishBlue, CircleShape),
-                        contentScale = ContentScale.Crop
-                    )
+                Box {
+                    if (photoModel != null) {
+                        AsyncImage(
+                            model = photoModel,
+                            contentDescription = "Cliente",
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .border(2.dp, PolishBlue, CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                    if (unreadCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 4.dp, y = (-4).dp)
+                                .size(20.dp)
+                                .clip(CircleShape)
+                                .background(ErrorRed)
+                                .border(2.dp, Color.White, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (unreadCount > 9) "9+" else "$unreadCount",
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             },
             infoContent = {

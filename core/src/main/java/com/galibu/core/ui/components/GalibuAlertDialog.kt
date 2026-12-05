@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -46,10 +47,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.galibu.core.ui.theme.*
 import com.galibu.core.ui.theme.PolishBlue
+import com.galibu.core.ui.theme.PolishGreen
+import com.galibu.core.ui.theme.ErrorRed
+import com.galibu.core.ui.theme.WarningAmber
+import com.galibu.core.ui.theme.Radius
 import com.galibu.core.ui.theme.PolishNavy
 
-/** Tipo visual de una alerta de Galibu. */
+/** Tipo visual de una alerta de Bues App. */
 enum class GalibuAlertType {
     SUCCESS,
     ERROR,
@@ -63,14 +69,14 @@ private data class AlertVisual(
 )
 
 private fun visualFor(type: GalibuAlertType): AlertVisual = when (type) {
-    GalibuAlertType.SUCCESS -> AlertVisual(Color(0xFF10B981), Icons.Default.Check)
-    GalibuAlertType.ERROR -> AlertVisual(Color(0xFFEF4444), Icons.Default.Close)
-    GalibuAlertType.WARNING -> AlertVisual(Color(0xFFF59E0B), Icons.Default.Warning)
-    GalibuAlertType.INFO -> AlertVisual(Color(0xFF2563EB), Icons.Default.Info)
+    GalibuAlertType.SUCCESS -> AlertVisual(PolishGreen, Icons.Default.Check)
+    GalibuAlertType.ERROR -> AlertVisual(ErrorRed, Icons.Default.Close)
+    GalibuAlertType.WARNING -> AlertVisual(WarningAmber, Icons.Default.Warning)
+    GalibuAlertType.INFO -> AlertVisual(PolishBlue, Icons.Default.Info)
 }
 
 /**
- * Alerta única de Galibu para cliente y profesional.
+ * Alerta única de Bues App para cliente y profesional.
  *
  * Mantiene el mismo lenguaje visual para success, error, warning e info.
  * Si se envía [dismissText] se muestran dos acciones; si no, solo [confirmText].
@@ -95,34 +101,34 @@ fun GalibuAlertDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0x990F172A))
+                .background(Color(0x730F172A))
                 .clickable { onDismissRequest() }
-                .padding(horizontal = 24.dp, vertical = 24.dp),
+                .padding(horizontal = 32.dp, vertical = 24.dp),
             contentAlignment = Alignment.Center
         ) {
             Card(
                 modifier = Modifier
-                    .widthIn(max = 360.dp)
+                    .widthIn(max = 320.dp)
                     .fillMaxWidth()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) { },
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(Radius.Xxl),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
             ) {
                 Column(
                     modifier = Modifier
-                        .padding(20.dp)
+                        .padding(18.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AlertBurst(color = visual.accent)
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(38.dp)
                                 .background(visual.accent, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
@@ -130,30 +136,30 @@ fun GalibuAlertDialog(
                                 imageVector = visual.icon,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.size(25.dp)
+                                modifier = Modifier.size(21.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = title,
                             color = PolishNavy,
-                            fontSize = 20.sp,
-                            lineHeight = 25.sp,
+                            style = MaterialTheme.typography.titleMedium,
+                            lineHeight = 21.sp,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.weight(1f)
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
                         text = message,
-                        color = Color(0xFF475569),
-                        fontSize = 14.sp,
-                        lineHeight = 21.sp
+                        color = PolishGrayText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        lineHeight = 19.sp
                     )
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -161,26 +167,29 @@ fun GalibuAlertDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (dismissText != null) {
-                            TextButton(onClick = onDismissRequest) {
+                            TextButton(
+                                onClick = onDismissRequest,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                            ) {
                                 Text(
                                     text = dismissText,
-                                    color = Color(0xFF64748B),
-                                    fontSize = 14.sp,
+                                    color = PolishGrayText,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                         }
                         Button(
                             onClick = onConfirm,
                             colors = ButtonDefaults.buttonColors(containerColor = confirmColor),
                             shape = RoundedCornerShape(50),
-                            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp)
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 text = confirmText,
                                 color = Color.White,
-                                fontSize = 14.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -193,7 +202,7 @@ fun GalibuAlertDialog(
 
 @Composable
 private fun AlertBurst(color: Color) {
-    Canvas(modifier = Modifier.size(22.dp)) {
+    Canvas(modifier = Modifier.size(18.dp)) {
         val stroke = 2.2.dp.toPx()
         val centerY = size.height / 2f
         drawLine(

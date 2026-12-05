@@ -1,4 +1,5 @@
 package com.galibu.core.ui.theme
+import com.galibu.core.ui.theme.*
 
 import androidx.compose.ui.graphics.Color
 
@@ -12,6 +13,18 @@ val PolishBg = Color(0xFFF8FAFC)        // Ultra-clean page background
 val PolishCard = Color(0xFFFFFFFF)      // Crisp white cards
 val PolishBorder = Color(0xFFE2E8F0)    // Light gray borders
 val PolishGreen = Color(0xFF16A34A)     // Active/verified emerald green
+
+// Semantic status colors (homologación): usar estos tokens en lugar de
+// literales Color(0xFF...) para errores, advertencias y estados.
+val ErrorRed = Color(0xFFDC2626)        // Error / destructivo
+val WarningAmber = Color(0xFFF59E0B)    // Advertencia
+
+// Superficies y grises homologados (evitar literales Color(0xFF...)).
+val SurfaceMuted = Color(0xFFF1F5F9)    // slate-100: fondos suaves
+val SurfaceBlueTint = Color(0xFFEFF6FF) // blue-50: fondos con tinte azul
+val SurfaceAmberTint = Color(0xFFFFFBEB)// amber-50: fondos con tinte ámbar
+val SurfaceGreenTint = Color(0xFFDCFCE7)// green-100: fondos con tinte verde
+val SurfaceRedTint = Color(0xFFFEE2E2)  // red-100: fondos con tinte rojo
 
 val PrimaryGreen = PolishBlue
 val SecondaryLime = PolishGreen
@@ -40,4 +53,4 @@ val StatusSuccess = PolishGreen
 val StatusWarning = Color(0xFFF59E0B)
 val StatusError = Color(0xFFDC2626)
 val StatusInfo = PolishBlue
-val StatusSuccessSoft = Color(0xFFDCFCE7)
+val StatusSuccessSoft = SurfaceGreenTint

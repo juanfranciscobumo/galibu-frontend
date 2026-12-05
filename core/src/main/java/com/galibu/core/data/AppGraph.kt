@@ -9,18 +9,25 @@ import com.galibu.core.data.model.FirebaseCategory
 import com.galibu.core.data.model.FirebaseDepartment
 import com.galibu.core.data.remote.ApiClient
 import com.galibu.core.data.remote.SharedPrefsTokenStorage
+import com.galibu.core.data.remote.SyncStateDto
 import com.galibu.core.data.remote.TokenStore
 import com.galibu.core.data.repository.GalibuRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Grafo de dependencias del proceso.
@@ -66,6 +73,27 @@ object AppGraph {
      */
     private val _pushSignal = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     val pushSignal: SharedFlow<Unit> = _pushSignal.asSharedFlow()
+
+    /**
+     * Cambios detectados en el backend. Cada pantalla escucha solo el dominio
+     * que está mostrando, así que el refresco ocurre al instante y no se
+     * descargan listas que el usuario no está viendo.
+     */
+    private val _syncEvents = MutableSharedFlow<SyncScope>(extraBufferCapacity = 16)
+    val syncEvents: SharedFlow<SyncScope> = _syncEvents.asSharedFlow()
+
+    /** Canal para despertar el sondeo cuando llega una push. */
+    private val syncWakeup = Channel<Unit>(Channel.CONFLATED)
+    private var realtimeSyncJob: Job? = null
+
+    @Volatile
+    private var lastSyncState: SyncStateDto? = null
+
+    @Volatile
+    private var lastSyncUserId: String? = null
+
+    private const val SYNC_POLL_MS = 3_000L
+    private const val SYNC_ERROR_RETRY_MS = 10_000L
 
     /**
      * Lo asigna la Activity (que sí conoce la clase de destino y el helper de
@@ -136,18 +164,96 @@ object AppGraph {
 
     /**
      * Llamado desde [com.galibu.core.data.firebase.GalibuMessagingService] al
-     * recibir un push: avisa a la UI y refresca las solicitudes saltándose el
-     * throttle, para que el cambio se vea al instante.
+     * recibir un push: avisa a la UI y pide una sincronización inmediata.
+     * El sondeo en primer plano solo refresca la pantalla visible; si el
+     * sondeo no está activo (app en segundo plano) se conserva el refresco
+     * directo como respaldo.
      */
     fun onPushReceived(application: Application) {
         _pushSignal.tryEmit(Unit)
-        processScope.launch {
-            try {
-                repository(application).forceRefreshJobs()
-            } catch (e: Exception) {
-                Log.e("AppGraph", "Refresco tras push falló: ${e.localizedMessage}")
+        if (realtimeSyncJob?.isActive == true) {
+            requestImmediateSync()
+        } else {
+            processScope.launch {
+                try {
+                    repository(application).forceRefreshJobs()
+                } catch (e: Exception) {
+                    Log.e("AppGraph", "Refresco tras push falló: ${e.localizedMessage}")
+                }
             }
         }
+    }
+
+    /**
+     * Arranca el sondeo ligero de cambios mientras la app está en primer plano.
+     * Es idempotente y lo controla la Activity en onStart/onStop.
+     */
+    fun startRealtimeSync(application: Application) {
+        if (realtimeSyncJob?.isActive == true) return
+        synchronized(this) {
+            if (realtimeSyncJob?.isActive == true) return
+            lastSyncState = null
+            lastSyncUserId = null
+            realtimeSyncJob = processScope.launch {
+                while (isActive) {
+                    val repo = repository(application)
+                    val user = repo.currentUser.value
+                    if (user == null) {
+                        lastSyncState = null
+                        lastSyncUserId = null
+                        delay(1_000)
+                        continue
+                    }
+                    // Al cambiar de cuenta se reinicia la línea base para no
+                    // comparar versiones de usuarios distintos.
+                    if (user.id != lastSyncUserId) {
+                        lastSyncUserId = user.id
+                        lastSyncState = null
+                    }
+
+                    val state = try {
+                        repo.fetchSyncState()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.d("AppGraph", "Sync falló: ${e.localizedMessage}")
+                        null
+                    }
+
+                    if (state == null) {
+                        delay(SYNC_ERROR_RETRY_MS)
+                        continue
+                    }
+
+                    val previous = lastSyncState
+                    lastSyncState = state
+                    if (previous != null) {
+                        if (state.jobs != previous.jobs) _syncEvents.tryEmit(SyncScope.JOBS)
+                        if (state.chats != previous.chats) _syncEvents.tryEmit(SyncScope.CHATS)
+                        if (state.professionals != previous.professionals) {
+                            _syncEvents.tryEmit(SyncScope.PROFESSIONALS)
+                        }
+                        if (state.profile != previous.profile) _syncEvents.tryEmit(SyncScope.PROFILE)
+                    }
+
+                    // Duerme hasta el siguiente ciclo, salvo que llegue una push.
+                    withTimeoutOrNull(SYNC_POLL_MS) { syncWakeup.receive() }
+                }
+            }
+        }
+    }
+
+    /** Detiene el sondeo al pasar la app a segundo plano. */
+    fun stopRealtimeSync() {
+        realtimeSyncJob?.cancel()
+        realtimeSyncJob = null
+        lastSyncState = null
+        lastSyncUserId = null
+    }
+
+    /** Fuerza una comprobación inmediata (push FCM, volver del background, etc.). */
+    fun requestImmediateSync() {
+        syncWakeup.trySend(Unit)
     }
 
     private suspend fun loadGeoConfig(repo: GalibuRepository) {

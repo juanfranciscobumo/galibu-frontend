@@ -107,7 +107,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
     private val _globalAlert = MutableStateFlow<GlobalAlert?>(null)
     val globalAlert = _globalAlert.asStateFlow()
 
-    private val _snackbarMessage = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val _snackbarMessage = MutableSharedFlow<String>(extraBufferCapacity = 64)
     val snackbarMessages: SharedFlow<String> = _snackbarMessage.asSharedFlow()
 
     fun showSnackbar(message: String) {
@@ -115,7 +115,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
-     * Muestra una alerta con el diseño único de Galibu.
+     * Muestra una alerta con el diseño único de Bues App.
      *
      * Una alerta nunca debe convivir con el overlay de carga: si había un proceso
      * bloqueante visible, se oculta antes de mostrar el mensaje.
@@ -240,7 +240,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
             } catch (e: Exception) {
                 hideLoading()
                 Log.e("SharedViewModel", "Error adding category: ${e.localizedMessage}")
-                showError("No se pudo agregar la categoría: ${e.localizedMessage}")
+                showSnackbar("No se pudo agregar la categoría. Inténtalo de nuevo.")
                 onResult(false)
             }
         }
@@ -299,6 +299,26 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
     /** Todos los mensajes locales: listas de conversaciones y conteo de no leídos. */
     val allChatMessages: StateFlow<List<ChatMessage>> = repository.getAllChatMessages()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /**
+     * No leídos por solicitud, calculados en el backend en una sola consulta.
+     * Es la fuente de los badges: no depende de que el cuerpo del chat esté en Room.
+     */
+    private val _unreadCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val unreadCounts: StateFlow<Map<String, Int>> = _unreadCounts.asStateFlow()
+
+    fun refreshUnreadCounts() {
+        viewModelScope.launch {
+            repository.fetchUnreadChatCounts()?.let { counts ->
+                _unreadCounts.value = counts
+            }
+        }
+    }
+
+    /** Al abrir un chat se marca leído también en el mapa para que el badge baje al instante. */
+    fun clearUnread(jobId: String) {
+        _unreadCounts.update { current -> current - jobId }
+    }
 
     /**
      * Escucha en tiempo real los chats de varios jobs (listas de conversaciones).
@@ -526,9 +546,9 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         onResult: (String?) -> Unit
     ) {
         viewModelScope.launch {
-            showLoading("Creando nueva cuenta de usuario...")
-            kotlinx.coroutines.delay(1200)
             try {
+                showLoading("Creando nueva cuenta de usuario...")
+                kotlinx.coroutines.delay(1200)
                 repository.registerUser(
                     getApplication<Application>(),
                     name, email, phone, password, role, category,
@@ -585,7 +605,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                     uploadPortfolioPhotos(currentUserId, photos)
                 }
                 
-                repository.updateProfile(
+                val synced = repository.updateProfile(
                     name = name,
                     phone = finalPhone,
                     workCategory = workCategory,
@@ -597,6 +617,11 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                     workPhotos = finalWorkPhotos?.joinToString("|"),
                     workDescription = workDescription
                 )
+                if (synced) {
+                    showSnackbar("Perfil actualizado")
+                } else {
+                    showWarning("Perfil guardado localmente; no se pudo sincronizar con el servidor.")
+                }
             } catch (e: Exception) {
                 Log.e("SharedViewModel", "Falla actualización de perfil: ${e.localizedMessage}")
                 val user = currentUser.value
@@ -792,7 +817,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    // --- Subscription (Galibu Pro) ---
+    // --- Subscription (Bues Pro) ---
 
     private val _subscription = MutableStateFlow<com.galibu.core.data.remote.SubscriptionDto?>(null)
     val subscription: StateFlow<com.galibu.core.data.remote.SubscriptionDto?> = _subscription.asStateFlow()
@@ -808,7 +833,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    /** Crea el link de pago de Bold para activar o renovar Galibu Pro. */
+    /** Crea el link de pago de Bold para activar o renovar Bues Pro. */
     fun startSubscriptionCheckout(
         plan: String,
         onCheckout: (com.galibu.core.data.remote.BoldCheckoutResponse) -> Unit
@@ -824,7 +849,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 onCheckout(checkout)
             } catch (e: Exception) {
                 Log.e("SharedViewModel", "Falla creando checkout de suscripción: ${e.localizedMessage}")
-                showError("No se pudo iniciar el pago de Galibu Pro. Verifica tu conexión.")
+                showError("No se pudo iniciar el pago de Bues Pro. Verifica tu conexión.")
             } finally {
                 hideLoading()
             }
@@ -837,7 +862,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
             try {
                 showLoading("Cancelando renovación...")
                 _subscription.value = repository.cancelSubscription()
-                showSuccess("Renovación cancelada. Conservas Galibu Pro hasta el vencimiento.")
+                showSnackbar("Renovación cancelada. Conservas Bues Pro hasta el vencimiento.")
                 onResult(true)
             } catch (e: Exception) {
                 Log.e("SharedViewModel", "Falla cancelando suscripción: ${e.localizedMessage}")
@@ -854,6 +879,15 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
             try {
                 showLoading("Cerrando tu sesión de forma segura...")
                 kotlinx.coroutines.delay(1000)
+                // Desregistra el token FCM del backend antes de cerrar la sesión.
+                try {
+                    val token = firebaseService.getStoredFcmToken(getApplication<Application>())
+                    if (!token.isNullOrBlank()) {
+                        repository.removeDeviceToken(token, "ANDROID")
+                    }
+                } catch (e: Exception) {
+                    Log.e("SharedViewModel", "removeDeviceToken falló: ${e.localizedMessage}")
+                }
                 repository.logout()
                 _selectedJobId.value = null
                 _pendingApplyJobId.value = null
@@ -912,12 +946,34 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /** Baja los jobs del backend (dispara detección de eventos aceptar/iniciar/finalizar). */
-    fun refreshMyJobs() {
+    fun refreshMyJobs(force: Boolean = false) {
         viewModelScope.launch {
             try {
-                repository.refreshJobs()
+                if (force) repository.forceRefreshJobs() else repository.refreshJobs()
             } catch (e: Exception) {
                 Log.e("SharedViewModel", "Falla refrescar jobs: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    /** Actualiza el directorio de profesionales (solo cuando se está viendo). */
+    fun refreshProfessionals() {
+        viewModelScope.launch {
+            try {
+                repository.refreshProfessionals()
+            } catch (e: Exception) {
+                Log.e("SharedViewModel", "Falla refrescar profesionales: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    /** Relee el perfil/plan del usuario (p. ej. si cambió desde otro dispositivo). */
+    fun refreshMe() {
+        viewModelScope.launch {
+            try {
+                repository.refreshMe()
+            } catch (e: Exception) {
+                Log.e("SharedViewModel", "Falla refrescar perfil: ${e.localizedMessage}")
             }
         }
     }
@@ -1000,6 +1056,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         }
         viewModelScope.launch {
             repository.markAsRead(jobId)
+            clearUnread(jobId)
         }
     }
 
@@ -1037,11 +1094,17 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
             viewModelScope.launch {
                 try {
                     showLoading("Enviando mensaje...")
-                    val applicationId = ensureApplicationForDraft() ?: return@launch
+                    val applicationId = ensureApplicationForDraft()
+                    if (applicationId == null) {
+                        // La postulación ya no se pudo crear: antes se salía sin
+                        // avisar y el mensaje simplemente desaparecía.
+                        showSnackbar("No se pudo enviar el mensaje: la solicitud ya no está disponible.")
+                        return@launch
+                    }
                     repository.sendChatMessage(applicationId, text)
                 } catch (e: Exception) {
                     Log.e("SharedViewModel", "Falla enviando la solicitud: ${e.localizedMessage}")
-                    showError("No se pudo enviar el mensaje. Puede que la solicitud ya esté cerrada.")
+                    showSnackbar("No se pudo enviar el mensaje. Puede que la solicitud ya esté cerrada.")
                 } finally {
                     hideLoading()
                 }
@@ -1069,7 +1132,12 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             try {
                 val targetId = if (jobId == _pendingApplyJobId.value) {
-                    ensureApplicationForDraft() ?: return@launch
+                    val applicationId = ensureApplicationForDraft()
+                    if (applicationId == null) {
+                        showSnackbar("No se pudo enviar el mensaje: la solicitud ya no está disponible.")
+                        return@launch
+                    }
+                    applicationId
                 } else {
                     jobId
                 }
@@ -1086,14 +1154,19 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
             try {
                 showLoading("Enviando imagen...")
                 val targetId = if (jobId == _pendingApplyJobId.value) {
-                    ensureApplicationForDraft() ?: return@launch
+                    val applicationId = ensureApplicationForDraft()
+                    if (applicationId == null) {
+                        showSnackbar("No se pudo enviar la imagen: la solicitud ya no está disponible.")
+                        return@launch
+                    }
+                    applicationId
                 } else {
                     jobId
                 }
                 repository.sendImageMessage(targetId, imageBytes)
             } catch (e: Exception) {
                 Log.e("SharedViewModel", "Falla enviar imagen: ${e.localizedMessage}")
-                showError("No se pudo enviar la imagen. Puede que la solicitud ya esté cerrada.")
+                showSnackbar("No se pudo enviar la imagen. Puede que la solicitud ya esté cerrada.")
             } finally {
                 hideLoading()
             }
@@ -1107,7 +1180,12 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
      * ocurre fuera de la app (efectivo/Nequi/transferencia), por eso no se cobra
      * nada aquí: solo se cierra el trabajo y se habilita la calificación.
      */
-    fun payAndCompleteJob(jobId: String, paymentMethod: String, onResult: () -> Unit) {
+    fun payAndCompleteJob(
+        jobId: String,
+        paymentMethod: String,
+        onResult: () -> Unit,
+        onFailure: () -> Unit = {}
+    ) {
         viewModelScope.launch {
             try {
                 showLoading("Finalizando servicio...")
@@ -1116,6 +1194,9 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
             } catch (e: Exception) {
                 Log.e("SharedViewModel", "Falla finalizando servicio: ${e.localizedMessage}")
                 showError("No se pudo finalizar el servicio. Verifica tu conexión e inténtalo de nuevo.")
+                // La hoja de confirmación muestra un spinner local: si la petición
+                // falla hay que liberarlo o el usuario queda bloqueado en ella.
+                onFailure()
             } finally {
                 hideLoading()
             }
@@ -1145,11 +1226,18 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
             try {
                 showLoading("Enviando calificación...")
                 repository.submitServiceRating(jobId, rating, review, isClientRating)
-                if (onSuccess != null) onSuccess() else showSuccess("Calificación publicada.")
+                if (onSuccess != null) onSuccess() else showSnackbar("Calificación publicada.")
                 Log.d("SharedViewModel", "submitRating OK jobId=$jobId")
+            } catch (e: retrofit2.HttpException) {
+                Log.e("SharedViewModel", "Falla calificar servicio: ${e.code()} ${e.localizedMessage}")
+                val serverMsg = repository.backendErrorMessage(e)
+                showError(serverMsg ?: "No se pudo enviar la calificación. Inténtalo de nuevo.")
+            } catch (e: java.io.IOException) {
+                Log.e("SharedViewModel", "Falla calificar servicio (red): ${e.localizedMessage}")
+                showError("Sin conexión: no se pudo enviar la calificación. Verifica tu internet.")
             } catch (e: Exception) {
                 Log.e("SharedViewModel", "Falla calificar servicio: ${e.localizedMessage}")
-                showError("No se pudo enviar la calificación. Verifica tu conexión e inténtalo nuevamente.")
+                showError("No se pudo enviar la calificación. Inténtalo de nuevo.")
             } finally {
                 // Libera el cooldown tras un breve margen para evitar reenvío inmediato.
                 viewModelScope.launch {
@@ -1173,19 +1261,64 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    private val _startServiceError = MutableStateFlow<String?>(null)
+
+    /**
+     * Error del último intento de iniciar servicio. Se muestra dentro de la hoja
+     * del código para que el usuario pueda corregirlo sin perder el contexto.
+     */
+    val startServiceError: StateFlow<String?> = _startServiceError.asStateFlow()
+
+    protected fun publishStartServiceError(message: String?) {
+        _startServiceError.value = message
+    }
+
+    fun clearStartServiceError() {
+        _startServiceError.value = null
+    }
+
     open fun startService(jobId: String, verificationCode: String, onResult: () -> Unit = {}) {
         viewModelScope.launch {
+            publishStartServiceError(null)
             try {
-                showLoading("Iniciando servicio...")
-                kotlinx.coroutines.delay(800)
+                showLoading("Validando código...")
                 repository.startService(jobId, verificationCode)
                 repository.refreshJobDetails(jobId)
                 hideLoading()
                 onResult()
+            } catch (e: retrofit2.HttpException) {
+                hideLoading()
+                Log.e("SharedViewModel", "Error al iniciar servicio: ${e.code()} ${e.localizedMessage}")
+                val serverMessage = repository.backendErrorMessage(e)
+                publishStartServiceError(
+                    when (e.code()) {
+                        // El backend usa 403 tanto para "código inválido" como para
+                        // "no eres el profesional asignado": se distingue por el texto.
+                        403 -> when {
+                            serverMessage == null ->
+                                "El código no es correcto. Pídele al cliente que lo revise e inténtalo de nuevo."
+                            serverMessage.contains("código", ignoreCase = true) ->
+                                "El código no es correcto. Pídele al cliente que lo revise e inténtalo de nuevo."
+                            else -> serverMessage
+                        }
+                        409 -> serverMessage
+                            ?: "El servicio ya no se puede iniciar en su estado actual."
+                        else -> serverMessage
+                            ?: "No se pudo iniciar el servicio. Inténtalo de nuevo."
+                    }
+                )
+            } catch (e: java.io.IOException) {
+                hideLoading()
+                Log.e("SharedViewModel", "Error al iniciar servicio (red): ${e.localizedMessage}")
+                publishStartServiceError(
+                    "Sin conexión: no se pudo validar el código. Revisa tu internet e inténtalo de nuevo."
+                )
             } catch (e: Exception) {
                 hideLoading()
                 Log.e("SharedViewModel", "Error al iniciar servicio: ${e.localizedMessage}")
-                showError("Código de verificación inválido o no se pudo iniciar el servicio.")
+                publishStartServiceError("No se pudo iniciar el servicio. Inténtalo de nuevo.")
+            } finally {
+                hideLoading()
             }
         }
     }
@@ -1195,9 +1328,16 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
             try {
                 repository.cancelJob(jobId, reason)
                 onComplete()
+            } catch (e: retrofit2.HttpException) {
+                Log.e("SharedViewModel", "Falla cancelar solicitud: ${e.code()} ${e.localizedMessage}")
+                val serverMsg = repository.backendErrorMessage(e)
+                showError(serverMsg ?: "No se pudo cancelar la solicitud. Inténtalo de nuevo.")
+            } catch (e: java.io.IOException) {
+                Log.e("SharedViewModel", "Falla cancelar solicitud (red): ${e.localizedMessage}")
+                showError("Sin conexión: no se pudo cancelar la solicitud. Verifica tu internet.")
             } catch (e: Exception) {
                 Log.e("SharedViewModel", "Falla cancelar solicitud: ${e.localizedMessage}")
-                showError("No se pudo cancelar la solicitud. Verifica tu conexión e inténtalo nuevamente.")
+                showError("No se pudo cancelar la solicitud. Inténtalo de nuevo.")
             }
         }
     }
@@ -1209,12 +1349,14 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 repository.professionalAcceptJob(jobId)
                 repository.refreshJobDetails(jobId)
                 hideLoading()
-                showSuccess("Solicitud aceptada. Puedes iniciar el servicio.")
+                showSnackbar("Solicitud aceptada. Puedes iniciar el servicio.")
                 onComplete()
             } catch (e: Exception) {
                 hideLoading()
                 Log.e("SharedViewModel", "Error al aceptar solicitud: ${e.localizedMessage}")
                 showError("No se pudo aceptar la solicitud. Inténtalo de nuevo.")
+            } finally {
+                hideLoading()
             }
         }
     }
@@ -1226,12 +1368,14 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 repository.clientAcceptJob(jobId)
                 repository.refreshJobDetails(jobId)
                 hideLoading()
-                showSuccess("Profesional aceptado. Pueden iniciar el servicio.")
+                showSnackbar("Profesional aceptado. Pueden iniciar el servicio.")
                 onComplete()
             } catch (e: Exception) {
                 hideLoading()
                 Log.e("SharedViewModel", "Error al aceptar profesional: ${e.localizedMessage}")
                 showError("No se pudo aceptar al profesional. Inténtalo de nuevo.")
+            } finally {
+                hideLoading()
             }
         }
     }
@@ -1247,12 +1391,14 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 repository.rejectApplication(jobId)
                 repository.refreshJobDetails(jobId)
                 hideLoading()
-                showSuccess("Postulación rechazada. La solicitud sigue abierta para otros profesionales.")
+                showSnackbar("Postulación rechazada. La solicitud sigue abierta para otros profesionales.")
                 onComplete()
             } catch (e: Exception) {
                 hideLoading()
                 Log.e("SharedViewModel", "Error al rechazar postulación: ${e.localizedMessage}")
                 showError("No se pudo rechazar la postulación. Inténtalo de nuevo.")
+            } finally {
+                hideLoading()
             }
         }
     }

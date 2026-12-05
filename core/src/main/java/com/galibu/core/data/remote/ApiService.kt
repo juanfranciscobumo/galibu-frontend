@@ -101,9 +101,6 @@ interface ApiService {
     suspend fun finishService(@Path("id") id: String, @Body req: RatingRequestDto): JobRequest
 
     // Wallet
-    @POST("wallet/recharge")
-    suspend fun rechargeWallet(@Body req: AmountDto): WalletTransactionDto
-
     @GET("wallet/transactions")
     suspend fun walletTransactions(): List<WalletTransactionDto>
 
@@ -147,8 +144,23 @@ interface ApiService {
     @POST("jobs/{jobId}/chats/read")
     suspend fun markChatsRead(@Path("jobId") jobId: String)
 
+    /** No leídos por conversación en una sola llamada (badges de la app). */
+    @GET("chats/unread")
+    suspend fun unreadChatCounts(): Map<String, Long>
+
+    /** Versiones de los datos del usuario para refrescar solo lo que cambió. */
+    @GET("sync/state")
+    suspend fun syncState(): SyncStateDto
+
     @DELETE("jobs/{jobId}/chats/{messageId}")
     suspend fun deleteChat(@Path("jobId") jobId: String, @Path("messageId") messageId: String)
+
+    // Soporte (chat de ayuda con el equipo de Bues App)
+    @GET("support/conversation")
+    suspend fun supportConversation(): SupportConversationDto
+
+    @POST("support/messages")
+    suspend fun sendSupportMessage(@Body req: SendSupportMessageRequest): SupportMessageDto
 
     // Geo (public)
     @GET("geo/departments")
@@ -169,6 +181,9 @@ interface ApiService {
     // Dispositivos / Push FCM
     @POST("devices/token")
     suspend fun registerDeviceToken(@Body req: DeviceTokenRequestDto)
+
+    @DELETE("devices/token")
+    suspend fun removeDeviceToken(@Body req: DeviceTokenRequestDto)
 }
 
 /** Synchronous variant used by the token authenticator (own bare client, no auth loop). */
