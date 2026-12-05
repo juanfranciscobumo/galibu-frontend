@@ -201,7 +201,13 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
     // `startServiceError`, que la hoja del código muestra en línea (antes la
     // alerta global de este ViewModel no se dibujaba en ninguna parte).
 
-    fun finishService(jobId: String, stars: Int?, comment: String?, onResult: () -> Unit = {}) {
+    override fun finishService(
+        jobId: String,
+        stars: Int?,
+        comment: String?,
+        onResult: () -> Unit,
+        onFailure: () -> Unit
+    ) {
         viewModelScope.launch {
             try {
                 showLoading("Finalizando servicio...")
@@ -215,14 +221,17 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
                 Log.e("ProfessionalViewModel", "Falla finalizar servicio: ${e.code()} ${e.localizedMessage}")
                 val serverMsg = repository.backendErrorMessage(e)
                 showError(serverMsg ?: "No se pudo finalizar el servicio. Inténtalo de nuevo.")
+                onFailure()
             } catch (e: java.io.IOException) {
                 hideLoading()
                 Log.e("ProfessionalViewModel", "Falla finalizar servicio (red): ${e.localizedMessage}")
                 showError("Sin conexión: no se pudo finalizar el servicio. Verifica tu internet.")
+                onFailure()
             } catch (e: Exception) {
                 hideLoading()
                 Log.e("ProfessionalViewModel", "Error al finalizar servicio: ${e.localizedMessage}")
                 showError("No se pudo finalizar el servicio. Inténtalo de nuevo.")
+                onFailure()
             } finally {
                 hideLoading()
             }

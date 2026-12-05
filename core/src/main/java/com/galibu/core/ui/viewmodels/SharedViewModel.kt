@@ -1203,6 +1203,34 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /**
+     * Finaliza el servicio desde el chat. Lo usa el profesional en trabajos en
+     * curso; replica el mismo comportamiento que el detalle: cierra el trabajo
+     * y, si se envía calificación, la registra en la misma llamada.
+     */
+    open fun finishService(
+        jobId: String,
+        stars: Int? = null,
+        comment: String? = null,
+        onResult: () -> Unit = {},
+        onFailure: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            try {
+                showLoading("Finalizando servicio...")
+                repository.finishService(jobId, stars, comment)
+                repository.refreshJobDetails(jobId)
+                onResult()
+            } catch (e: Exception) {
+                Log.e("SharedViewModel", "Falla finalizando servicio: ${e.localizedMessage}")
+                showError("No se pudo finalizar el servicio. Verifica tu conexión e inténtalo de nuevo.")
+                onFailure()
+            } finally {
+                hideLoading()
+            }
+        }
+    }
+
     /** jobId -> timestamp del último envío de calificación (para deduplicar doble clic). */
     private val ratingLastSent = mutableMapOf<String, Long>()
     private val RATING_COOLDOWN_MS = 6_000L

@@ -178,6 +178,10 @@ fun ChatAndPaymentsScreen(
     var showReviewDialog by remember { mutableStateOf(false) }
     var showProFinalizeConfirm by remember { mutableStateOf(false) }
     var isSavingState by remember { mutableStateOf(false) }
+    // Código de verificación para que el profesional inicie el servicio desde
+    // el chat, igual que en el detalle de la solicitud.
+    var showStartServiceCodeDialog by remember { mutableStateOf(false) }
+    var startServiceVerificationCode by remember { mutableStateOf("") }
 
     val quickMessages = listOf(
         "Estoy en camino 🚗",
@@ -891,6 +895,96 @@ fun ChatAndPaymentsScreen(
             }
         }
 
+        // Acciones de estado del servicio: las mismas que el detalle de la
+        // solicitud, para que el chat sea autosuficiente en ambos roles.
+        val iAmClient = activeRole.equals("CLIENT", ignoreCase = true)
+        val assignedToMe = job?.professionalId == currentUser?.id
+
+        // Profesional: iniciar el servicio cuando el cliente ya lo aceptó.
+        if (!iAmClient && assignedToMe && chatJobStatus == "ACCEPTED") {
+            Button(
+                onClick = {
+                    startServiceVerificationCode = ""
+                    viewModel.clearStartServiceError()
+                    showStartServiceCodeDialog = true
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = PolishGreen),
+                shape = RoundedCornerShape(Radius.Md),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Iniciar servicio", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        // Profesional: finalizar el servicio cuando está en curso.
+        if (!iAmClient && assignedToMe && chatJobStatus == "IN_PROGRESS") {
+            Button(
+                onClick = { showProFinalizeConfirm = true },
+                colors = ButtonDefaults.buttonColors(containerColor = ErrorRed),
+                shape = RoundedCornerShape(Radius.Md),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Finalizar servicio", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        // Cliente: cancelar la solicitud, igual que en el detalle. No aplica a
+        // postulaciones (esas se rechazan) ni a trabajos en curso o cerrados.
+        val clientCanCancel = iAmClient && job?.parentJobId.isNullOrBlank() &&
+            chatJobStatus !in listOf(
+                "COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO",
+                "CLOSED", "CERRADO", "IN_PROGRESS", "EN_PROGRESO"
+            )
+        if (clientCanCancel) {
+            OutlinedButton(
+                onClick = {
+                    job?.id?.let { id ->
+                        viewModel.cancelJob(id, "Cancelada por el cliente") { onBack() }
+                    }
+                },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
+                border = BorderStroke(1.dp, ErrorRed),
+                shape = RoundedCornerShape(Radius.Md),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Icon(Icons.Default.Close, contentDescription = null, tint = ErrorRed, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Cancelar solicitud", color = ErrorRed, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        // Calificación pendiente sin chat cerrado (PENDING_RATING).
+        val pendingRating = chatJobStatus in listOf("PENDING_RATING", "PENDIENTE_CALIFICACION") &&
+            if (iAmClient) job?.clientRatingOfPro == null else job?.proRatingOfClient == null
+        if (pendingRating) {
+            Button(
+                onClick = { showReviewDialog = true },
+                colors = ButtonDefaults.buttonColors(containerColor = WarningAmber),
+                shape = RoundedCornerShape(Radius.Md),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Icon(Icons.Default.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (iAmClient) "Calificar al profesional" else "Calificar al cliente",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
         // Chat input bar matching Image 2 exactly
         Row(
             modifier = Modifier
@@ -1138,9 +1232,10 @@ fun ChatAndPaymentsScreen(
                             onClick = {
                                 isSavingState = true
                                 job?.id?.let { id ->
-                                    viewModel.payAndCompleteJob(
+                                    viewModel.finishService(
                                         jobId = id,
-                                        paymentMethod = "Transferencia / Nequi",
+                                        stars = null,
+                                        comment = null,
                                         onResult = {
                                             isSavingState = false
                                             showProFinalizeConfirm = false
@@ -1173,6 +1268,87 @@ fun ChatAndPaymentsScreen(
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+        }
+    }
+
+    // Código de verificación para iniciar el servicio desde el chat.
+    if (showStartServiceCodeDialog) {
+        val codeError by viewModel.startServiceError.collectAsState()
+        ModalBottomSheet(
+            onDismissRequest = {
+                showStartServiceCodeDialog = false
+                startServiceVerificationCode = ""
+                viewModel.clearStartServiceError()
+            },
+            containerColor = CardSurface,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .navigationBarsPadding()
+                    .imePadding()
+            ) {
+                Text(
+                    text = "Iniciar servicio",
+                    fontWeight = FontWeight.Bold,
+                    color = OffWhite,
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Ingresa el código de verificación de 6 dígitos que el cliente te compartió.",
+                    color = LightGray,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = startServiceVerificationCode,
+                    onValueChange = { value ->
+                        if (value.length <= 6 && value.all { c -> c.isDigit() }) {
+                            startServiceVerificationCode = value
+                            if (codeError != null) viewModel.clearStartServiceError()
+                        }
+                    },
+                    placeholder = { Text("000000", color = LightGray) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    isError = codeError != null,
+                    supportingText = {
+                        if (codeError != null) {
+                            Text(text = codeError!!, color = ErrorRed, fontSize = 12.sp)
+                        }
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = OffWhite,
+                        unfocusedTextColor = OffWhite,
+                        focusedBorderColor = PolishBlue,
+                        unfocusedBorderColor = Color.Gray
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = {
+                        if (startServiceVerificationCode.length == 6) {
+                            job?.id?.let { id ->
+                                viewModel.startService(id, startServiceVerificationCode) {
+                                    showStartServiceCodeDialog = false
+                                    startServiceVerificationCode = ""
+                                    viewModel.clearStartServiceError()
+                                }
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PolishGreen),
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = startServiceVerificationCode.length == 6
+                ) {
+                    Text("Iniciar servicio", fontWeight = FontWeight.Bold)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }

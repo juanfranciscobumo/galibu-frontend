@@ -32,3 +32,6 @@ captures/
 .cxx/
 *.apk
 *.aab.kotlin/
+
+# Kotlin compiler
+.kotlin/
