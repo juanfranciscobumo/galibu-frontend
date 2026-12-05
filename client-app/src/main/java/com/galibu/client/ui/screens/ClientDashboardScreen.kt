@@ -7812,7 +7812,11 @@ fun ClientJobDetailScreen(
             }
             // La consulta directa ya tiene la barra inferior "Chat con …" y la
             // hoja embebida; no se duplica con un botón "Ir al chat".
-        } else {
+        } else if (job.parentJobId == null) {
+        // Solo las solicitudes publicadas (sin padre) muestran la lista de
+        // profesionales postulados. Las solicitudes ya contratadas/en curso
+        // tienen su chat en la barra inferior, así que aquí no se muestra la
+        // lista ni el botón "Ir al chat".
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
@@ -7831,43 +7835,13 @@ fun ClientJobDetailScreen(
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (applications.isEmpty() && job.parentJobId == null) {
+        if (applications.isEmpty()) {
             Text(
                 text = "Aun no hay profesionales postulados.",
                 fontSize = 14.sp,
                 color = PolishGrayText,
                 modifier = Modifier.padding(vertical = 12.dp)
             )
-        } else if (job.parentJobId != null) {
-            val childUnread = unreadCounts[job.id] ?: 0
-            Button(
-                onClick = { openDetailChat(job.id) },
-                colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Ir al chat", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                if (childUnread > 0) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(ErrorRed)
-                            .border(1.5.dp, Color.White, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (childUnread > 9) "9+" else "$childUnread",
-                            color = Color.White,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
         } else {
             applications.forEach { application ->
                 Card(
