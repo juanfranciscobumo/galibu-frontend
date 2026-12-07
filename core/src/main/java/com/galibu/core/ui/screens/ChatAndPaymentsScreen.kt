@@ -946,7 +946,9 @@ fun ChatAndPaymentsScreen(
 
         // Cliente: cancelar la solicitud, igual que en el detalle. No aplica a
         // postulaciones (esas se rechazan) ni a trabajos en curso o cerrados.
+        // En una consulta directa en borrador aún no hay solicitud que cancelar.
         val clientCanCancel = iAmClient && job?.parentJobId.isNullOrBlank() &&
+            !viewModel.isDirectDraftJob(jobId) &&
             chatJobStatus !in listOf(
                 "COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO",
                 "CLOSED", "CERRADO", "IN_PROGRESS", "EN_PROGRESO"
