@@ -82,7 +82,18 @@ class GalibuMessagingService : FirebaseMessagingService() {
         val app = applicationContext as? Application ?: return
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val userId = AppGraph.repository(app).currentUser.value?.id.orEmpty()
+                val repository = AppGraph.repository(app)
+                var userId = repository.currentUser.value?.id.orEmpty()
+                if (userId.isBlank()) {
+                    // App en killed/background en proceso nuevo: restaurar la
+                    // sesión guardada para saber a qué usuario pertenece el push.
+                    try {
+                        repository.restoreSession()
+                    } catch (e: Exception) {
+                        Log.w("GalibuMessaging", "No se pudo restaurar sesión para persistir push: ${e.localizedMessage}")
+                    }
+                    userId = repository.currentUser.value?.id.orEmpty()
+                }
                 if (userId.isBlank()) return@launch
                 val database = com.galibu.core.data.local.AppDatabase.getDatabase(app)
                 val dao = database.appNotificationDao()
