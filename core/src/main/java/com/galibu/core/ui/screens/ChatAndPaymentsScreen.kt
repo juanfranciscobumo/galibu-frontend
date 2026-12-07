@@ -425,25 +425,6 @@ fun ChatAndPaymentsScreen(
                         )
                     }
                 }
-
-                // Online Dot Badge (for active chat)
-                if (job?.status?.uppercase() == "ACCEPTED") {
-                    Box(
-                        modifier = Modifier
-                            .size(13.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .padding(1.5.dp)
-                            .align(Alignment.BottomEnd)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(CircleShape)
-                                .background(PolishGreen) // Bright green online circle
-                        )
-                    }
-                }
             }
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -495,48 +476,17 @@ fun ChatAndPaymentsScreen(
                     )
                 }
             }
-        }
 
-        // Estado del usuario del otro participante, separado del estado de la
-        // solicitud. Conectado = app abierta con heartbeat reciente.
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
-                .testTag("user_presence"),
-            color = Color.White,
-            shape = RoundedCornerShape(Radius.Lg),
-            border = BorderStroke(1.dp, PolishBorder)
-        ) {
-            Row(
+            Spacer(modifier = Modifier.width(10.dp))
+
+            // Punto de presencia del otro usuario, sin texto.
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Estado del usuario",
-                    color = PolishGrayText,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(if (peerOnline) PolishGreen else PolishGrayText.copy(alpha = 0.45f))
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (peerOnline) "Conectado" else "Desconectado",
-                        color = if (peerOnline) PolishGreen else PolishGrayText,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(if (peerOnline) PolishGreen else Color.Gray)
+                    .testTag("user_presence_dot")
+            )
         }
 
         // Live Chat Messages Column
