@@ -74,11 +74,29 @@ fun ChatAndPaymentsScreen(
     isDirectConsult: Boolean = false,
     /** Dentro de una hoja inferior: sin inset de barra de estado y con botón para minimizar. */
     embedded: Boolean = false,
+    /**
+     * Atrás especial usado cuando ya se envió un mensaje en este chat. Si no
+     * se indica, atrás siempre usa [onBack]. Hoy lo usa el chat de
+     * "Contactar profesional": si el cliente escribió, vuelve al Inicio.
+     */
+    onBackIfMessageSent: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     // El botón atrás del sistema hace lo mismo que la flecha de la cabecera:
-    // volver a la pantalla anterior en vez de cerrar la app.
-    androidx.activity.compose.BackHandler { onBack() }
+    // volver a la pantalla anterior en vez de cerrar la app. Si ya se envió
+    // un mensaje y hay un destino especial configurado, se usa ese.
+    var messageSentInChat by remember { mutableStateOf(false) }
+
+    fun handleBack() {
+        val special = onBackIfMessageSent
+        if (messageSentInChat && special != null) {
+            special()
+        } else {
+            onBack()
+        }
+    }
+
+    androidx.activity.compose.BackHandler { handleBack() }
     val context = LocalContext.current
     var showImageSourceDialog by remember { mutableStateOf(false) }
     var showHireDialog by remember { mutableStateOf(false) }
@@ -95,6 +113,7 @@ fun ChatAndPaymentsScreen(
                 val bytes: ByteArray? = inputStream?.readBytes()
                 inputStream?.close()
                 if (bytes != null) {
+                    messageSentInChat = true
                     viewModel.sendImageMessage(bytes)
                 }
             } catch (e: Exception) {
@@ -111,6 +130,7 @@ fun ChatAndPaymentsScreen(
                     base64.substringAfter("base64,"),
                     android.util.Base64.DEFAULT
                 )
+                messageSentInChat = true
                 viewModel.sendImageMessage(bytes)
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -334,7 +354,7 @@ fun ChatAndPaymentsScreen(
         ) {
             // Circular grey Back Button (Image 2)
             IconButton(
-                onClick = onBack,
+                onClick = { handleBack() },
                 modifier = Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(Radius.Md))
@@ -734,7 +754,10 @@ fun ChatAndPaymentsScreen(
                             .clip(RoundedCornerShape(Radius.Xxl))
                             .background(Color.White)
                             .border(1.dp, PolishBorder, RoundedCornerShape(Radius.Xxl))
-                            .clickable { viewModel.sendChatMessage(item) }
+                            .clickable {
+                                messageSentInChat = true
+                                viewModel.sendChatMessage(item)
+                            }
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(item, color = PolishBlue, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
@@ -957,7 +980,7 @@ fun ChatAndPaymentsScreen(
             OutlinedButton(
                 onClick = {
                     job?.id?.let { id ->
-                        viewModel.cancelJob(id, "Cancelada por el cliente") { onBack() }
+                        viewModel.cancelJob(id, "Cancelada por el cliente") { handleBack() }
                     }
                 },
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
@@ -1084,6 +1107,7 @@ fun ChatAndPaymentsScreen(
                         val input = messageText.trim()
                         if (input.isNotEmpty()) {
                             messageText = ""
+                            messageSentInChat = true
                             viewModel.sendMessage(input)
                         }
                     },

@@ -360,6 +360,15 @@ class MainActivity : ComponentActivity() {
                                                 viewModel = viewModel,
                                                 isDirectConsult = chatIsDirectConsult,
                                                 onBack = { currentRoute = "CLIENT_DASHBOARD" },
+                                                // "Contactar profesional" desde el detalle: si el cliente
+                                                // envió un mensaje, atrás regresa al Inicio, no al detalle.
+                                                onBackIfMessageSent = if (chatIsDirectConsult && pendingProfessionalId != null) {
+                                                    {
+                                                        pendingProfessionalId = null
+                                                        chatIsDirectConsult = false
+                                                        currentRoute = "CLIENT_DASHBOARD"
+                                                    }
+                                                } else null,
                                                 onHireProfessional = { jobId, price ->
                                                     val j = viewModel.selectedJob.value
                                                     if (j != null) {
