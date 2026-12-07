@@ -663,11 +663,13 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                     workPhotos = finalWorkPhotos?.joinToString("|"),
                     workDescription = workDescription
                 )
-                if (synced) {
-                    showSnackbar("Perfil actualizado")
-                } else {
+                if (!synced) {
                     showWarning("Perfil guardado localmente; no se pudo sincronizar con el servidor.")
                 }
+                // No emitir aquí otro "Perfil actualizado": las pantallas de
+                // perfil ya muestran su propia confirmación (p. ej.
+                // "Información actualizada exitosamente"). Antes salían dos
+                // Snackbars + una confirmación por hosts duplicados.
             } catch (e: Exception) {
                 Log.e("SharedViewModel", "Falla actualización de perfil: ${e.localizedMessage}")
                 val user = currentUser.value

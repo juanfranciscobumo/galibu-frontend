@@ -231,12 +231,8 @@ fun ProfessionalDashboardScreen(
         viewModel.forceRefreshJobs()
     }
     val boldCheckout by viewModel.boldCheckout.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) {
-        viewModel.snackbarMessages.collect { msg ->
-            snackbarHostState.showSnackbar(msg)
-        }
-    }
+    // Los snackbars se muestran en el host raíz (MainActivity); no duplicar
+    // otro SnackbarHost aquí, que pintaría cada mensaje dos veces.
 
     // Escucha inicial de mis chats activos al entrar al dashboard.
     // Los mensajes nuevos llegan por push FCM; al abrir un chat específico
@@ -2178,7 +2174,6 @@ fun ProfessionalDashboardScreen(
         }
     }
 
-    SnackbarHost(hostState = snackbarHostState)
 
     if (selectedClientProfile != null) {
         val client = selectedClientProfile!!

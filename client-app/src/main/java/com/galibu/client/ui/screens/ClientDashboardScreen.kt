@@ -1033,7 +1033,7 @@ fun ClientDashboardScreen(
                     address = address
                 )
                 showEditProfile = false
-                viewModel.showSuccess("Perfil actualizado")
+                viewModel.showSnackbar("Información actualizada exitosamente")
             }
         )
     }
