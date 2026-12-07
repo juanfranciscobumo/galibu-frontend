@@ -60,6 +60,7 @@ class GalibuMessagingService : FirebaseMessagingService() {
         val body = remoteMessage.notification?.body ?: remoteMessage.data["body"] ?: ""
         if (title.isNotBlank() || body.isNotBlank()) {
             showLocalNotification(title, body, jobId)
+            persistInAppNotification(title, body, jobId)
         }
 
         // Respaldo: al reabrir la pantalla de solicitudes también se refresca.
@@ -70,6 +71,42 @@ class GalibuMessagingService : FirebaseMessagingService() {
         // Refresco inmediato (ignora el throttle de 60 s).
         (applicationContext as? Application)?.let { app ->
             AppGraph.onPushReceived(app)
+        }
+    }
+
+    /**
+     * Registra la push en el centro de notificaciones local. Antes solo se
+     * dibujaba la push del sistema; el menú de notificaciones no recibía nada.
+     */
+    private fun persistInAppNotification(title: String, body: String, jobId: String?) {
+        val app = applicationContext as? Application ?: return
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val userId = AppGraph.repository(app).currentUser.value?.id.orEmpty()
+                if (userId.isBlank()) return@launch
+                val database = com.galibu.core.data.local.AppDatabase.getDatabase(app)
+                val dao = database.appNotificationDao()
+                val now = System.currentTimeMillis()
+                val alreadySaved = dao.hasRecentSameNotification(
+                    userId = userId,
+                    title = title,
+                    body = body,
+                    sinceMs = now - 120_000
+                )
+                if (alreadySaved) return@launch
+                dao.insertNotification(
+                    com.galibu.core.data.model.AppNotification(
+                        userId = userId,
+                        title = title,
+                        body = body,
+                        timestamp = now,
+                        isRead = false,
+                        jobId = jobId
+                    )
+                )
+            } catch (e: Exception) {
+                Log.e("GalibuMessaging", "No se pudo guardar notificación in-app: ${e.localizedMessage}")
+            }
         }
     }
 

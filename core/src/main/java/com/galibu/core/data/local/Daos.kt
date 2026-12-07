@@ -116,6 +116,13 @@ interface AppNotificationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertNotification(notification: AppNotification)
 
+    /** Evita duplicar la misma push recibida dos veces en poco tiempo. */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM app_notifications " +
+            "WHERE userId = :userId AND title = :title AND body = :body AND timestamp > :sinceMs)"
+    )
+    suspend fun hasRecentSameNotification(userId: String, title: String, body: String, sinceMs: Long): Boolean
+
     @Query("UPDATE app_notifications SET isRead = 1 WHERE id = :id")
     suspend fun markAsRead(id: Int)
 
