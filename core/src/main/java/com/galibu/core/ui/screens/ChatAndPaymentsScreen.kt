@@ -443,13 +443,15 @@ fun ChatAndPaymentsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    val (statusText, statusColor) = if (job == null) {
-                        Pair(
+                    val (statusText, statusColor) = when {
+                        job == null -> Pair(
                             if (jobHeaderTimedOut) "Chat no disponible" else "Cargando...",
                             PolishGrayText
                         )
-                    } else {
-                        when (job?.status?.uppercase()) {
+                        // Consulta directa en borrador: todavía no existe una
+                        // solicitud real, por lo que no hay estado que mostrar.
+                        viewModel.isDirectDraftJob(jobId) -> Pair("Sin solicitud", PolishGrayText)
+                        else -> when (job.status.uppercase()) {
                             "ACCEPTED", "ACEPTADO" -> Pair("Servicio activo", PolishGreen)
                             "IN_PROGRESS", "EN_PROGRESO" -> Pair("En progreso", PolishGreen)
                             "PENDING_RATING", "PENDIENTE_CALIFICACION" -> Pair("Por calificar", WarningAmber)
@@ -457,7 +459,7 @@ fun ChatAndPaymentsScreen(
                             "OPEN", "ABIERTA", "NEGOTIATING", "NEGOCIANDO", "PENDING", "COUNTERED_BY_CLIENT", "COUNTERED_BY_PROFESSIONAL", "ASSIGNED" -> Pair("En negociación", Color(0xFF3B82F6))
                             "CANCELLED", "CANCELADO" -> Pair("Cancelado", ErrorRed)
                             "CLOSED", "CERRADO" -> Pair("Cerrado", PolishGrayText)
-                            else -> Pair(job?.status ?: "Desconocido", PolishGrayText)
+                            else -> Pair(job.status.ifBlank { "Desconocido" }, PolishGrayText)
                         }
                     }
                     Box(

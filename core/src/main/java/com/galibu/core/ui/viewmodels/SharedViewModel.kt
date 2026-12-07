@@ -38,7 +38,8 @@ data class DirectChatDraft(
         category = proSpecialty,
         title = if (proSpecialty.isBlank()) "Consulta directa" else "Consulta sobre $proSpecialty",
         description = "Chat de consulta directa con el profesional $proName.",
-        status = "NEGOTIATING",
+        // En un borrador no hay solicitud real: no se inventa un estado.
+        status = "",
         clientId = clientId,
         clientName = clientName,
         professionalId = proId,

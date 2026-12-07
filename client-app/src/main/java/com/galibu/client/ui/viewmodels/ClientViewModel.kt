@@ -99,6 +99,8 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
                     // que el cliente envía el primer mensaje.
                     val existing = repository.findLocalDirectChat(proId)
                     if (existing != null) {
+                        // Trae el estado real más reciente antes de abrir el chat.
+                        repository.refreshJobDetails(existing.id)
                         onStarted(existing.id)
                         return@launch
                     }
