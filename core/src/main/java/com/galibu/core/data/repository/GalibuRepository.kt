@@ -1917,6 +1917,7 @@ class GalibuRepository(
             .flatMapLatest { userId ->
                 if (userId.isEmpty()) flowOf(emptyList())
                 else notificationDao.getNotificationsForUserFlow(userId)
+                    .map { list -> list.filter { it.isWithinLastTwoWeeks() } }
             }
     }
 
