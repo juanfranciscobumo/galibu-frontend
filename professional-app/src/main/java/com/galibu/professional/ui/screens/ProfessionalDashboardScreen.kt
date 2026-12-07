@@ -78,6 +78,7 @@ import com.galibu.core.ui.components.GalibuRatingSheet
 import com.galibu.core.ui.components.PrimaryContactButton
 import com.galibu.core.ui.components.PhotoCarousel
 import com.galibu.core.ui.components.RequestSummaryCard
+import com.galibu.core.ui.components.UserPresenceBadge
 // import removed
 
 import com.galibu.core.ui.theme.ErrorRed
@@ -976,7 +977,14 @@ fun ProfessionalDashboardScreen(
                                 onOpenChat = openJobChat,
                                 onRateClient = rateClientFromCard,
                                 clientPhotoUrl = clientPhotoMap[job.clientId],
-                                unreadCount = unreadCounts[job.id] ?: 0
+                                unreadCount = unreadCounts[job.id] ?: 0,
+                                presenceContent = {
+                                    UserPresenceBadge(
+                                        userId = job.clientId,
+                                        viewModel = viewModel,
+                                        testTag = "home_user_presence_${job.id}"
+                                    )
+                                }
                             )
                         }
                         Spacer(modifier = Modifier.height(10.dp))
@@ -1027,7 +1035,14 @@ fun ProfessionalDashboardScreen(
                                     onOpenChat = openJobChat,
                                     onRateClient = rateClientFromCard,
                                     clientPhotoUrl = clientPhotoMap[job.clientId],
-                                    unreadCount = unreadCounts[job.id] ?: 0
+                                    unreadCount = unreadCounts[job.id] ?: 0,
+                                    presenceContent = {
+                                        UserPresenceBadge(
+                                            userId = job.clientId,
+                                            viewModel = viewModel,
+                                            testTag = "home_user_presence_${job.id}"
+                                        )
+                                    }
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                             }
@@ -1052,7 +1067,14 @@ fun ProfessionalDashboardScreen(
                                     onOpenChat = openJobChat,
                                     onRateClient = rateClientFromCard,
                                     clientPhotoUrl = clientPhotoMap[job.clientId],
-                                    unreadCount = unreadCounts[job.id] ?: 0
+                                    unreadCount = unreadCounts[job.id] ?: 0,
+                                    presenceContent = {
+                                        UserPresenceBadge(
+                                            userId = job.clientId,
+                                            viewModel = viewModel,
+                                            testTag = "home_user_presence_${job.id}"
+                                        )
+                                    }
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                             }
@@ -2228,6 +2250,12 @@ fun ProfessionalDashboardScreen(
                             color = proTextSec,
                             fontSize = 13.sp
                         )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        UserPresenceBadge(
+                            userId = selectedJobForProfileDetails?.clientId,
+                            viewModel = viewModel,
+                            testTag = "service_request_user_presence"
+                        )
                     }
                 }
 
@@ -3090,7 +3118,8 @@ fun JobRequestItem(
     onOpenChat: (String) -> Unit = {},
     onRateClient: (String) -> Unit = {},
     clientPhotoUrl: String? = null,
-    unreadCount: Int = 0
+    unreadCount: Int = 0,
+    presenceContent: (@Composable () -> Unit)? = null
 ) {
     val finalPriceVal = if (job.isDirectHire) {
         job.counterOfferAmount ?: job.budgetMin
@@ -3176,6 +3205,10 @@ fun JobRequestItem(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+                if (presenceContent != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    presenceContent()
                 }
             }
         )

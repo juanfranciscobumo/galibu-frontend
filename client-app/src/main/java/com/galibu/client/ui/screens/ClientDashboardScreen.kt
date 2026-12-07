@@ -235,6 +235,7 @@ import com.galibu.core.ui.components.ProfilePhotoSourceBottomSheet
 import com.galibu.core.ui.components.PasswordField
 import com.galibu.core.ui.components.ProfileOverviewContent
 import com.galibu.core.ui.components.RequestSummaryCard
+import com.galibu.core.ui.components.UserPresenceBadge
 import com.galibu.core.ui.components.ServiceCategoryTag
 import com.galibu.core.ui.components.rememberCameraCaptureLauncher
 import com.galibu.core.ui.screens.ChatAndPaymentsScreen
@@ -772,6 +773,7 @@ fun ClientDashboardScreen(
             when (selectedTab) {
                 0 -> InicioTab(
                     currentUser = currentUser,
+                    viewModel = viewModel,
                     categories = categories,
                     selectedCategory = selectedCategory,
                     onCategorySelected = { selectedCategory = it },
@@ -1621,6 +1623,7 @@ private fun JobRequest.isVisibleOnClientHome(): Boolean {
 @Composable
 fun InicioTab(
     currentUser: UserProfile?,
+    viewModel: SharedViewModel,
     categories: List<String>,
     selectedCategory: String?,
     onCategorySelected: (String?) -> Unit,
@@ -1843,7 +1846,14 @@ fun InicioTab(
                     onRateClick = { onRateClick(job.id) },
                     applicationsCount = applications.size,
                     unreadCount = cardUnread,
-                    onShowApplications = { onViewJobDetail(job) }
+                    onShowApplications = { onViewJobDetail(job) },
+                    presenceContent = {
+                        UserPresenceBadge(
+                            userId = job.professionalId,
+                            viewModel = viewModel,
+                            testTag = "home_user_presence_${job.id}"
+                        )
+                    }
                 )
             }
         }
@@ -1914,7 +1924,8 @@ fun HomeJobRequestCard(
     unreadCount: Int = 0,
     onShowApplications: () -> Unit = {},
     professionalPhotoUrl: String? = null,
-    clientPhotoUrl: String? = null
+    clientPhotoUrl: String? = null,
+    presenceContent: (@Composable () -> Unit)? = null
 ) {
     val jobPhotos = job.photos
         ?.split("|")
@@ -1978,6 +1989,7 @@ fun HomeJobRequestCard(
             } ?: "Precio a convenir",
             address = job.address.ifEmpty { "${job.municipality ?: ""}, ${job.department ?: ""}" },
             onClick = onClick,
+            infoContent = presenceContent,
             photoContent = {
                 val photoModel = if (job.isDirectChat()) proPhotoModel else clientPhotoModel
                 Box {
@@ -7580,6 +7592,12 @@ fun ClientJobDetailScreen(
 
     var chatTargetId by remember(job.id) { mutableStateOf(job.id) }
     var detailChatExpanded by remember(job.id) { mutableStateOf(false) }
+    val currentUser by viewModel.currentUser.collectAsState()
+    val presenceUserId = when {
+        job.clientId == currentUser?.id -> job.professionalId
+        job.professionalId == currentUser?.id -> job.clientId
+        else -> job.professionalId ?: job.clientId
+    }
 
     fun openDetailChat(targetId: String) {
         viewModel.selectJob(targetId)
@@ -7640,6 +7658,12 @@ fun ClientJobDetailScreen(
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = PolishDark
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                UserPresenceBadge(
+                    userId = presenceUserId,
+                    viewModel = viewModel,
+                    testTag = "detail_user_presence"
                 )
                 if (job.description.isNotBlank()) {
                     Spacer(modifier = Modifier.height(6.dp))
