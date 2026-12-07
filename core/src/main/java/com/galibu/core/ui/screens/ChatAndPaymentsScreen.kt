@@ -46,6 +46,7 @@ import com.galibu.core.ui.components.rememberCameraCaptureLauncher
 import com.galibu.core.ui.theme.*
 import com.galibu.core.ui.viewmodels.SharedViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -308,10 +309,26 @@ fun ChatAndPaymentsScreen(
     }
 
     var otherUserProfile by remember { mutableStateOf<UserProfile?>(null) }
+    val peerUserId = if (activeRole == "CLIENT") job?.professionalId else job?.clientId
     LaunchedEffect(job, activeRole) {
-        val otherUserId = if (activeRole == "CLIENT") job?.professionalId else job?.clientId
+        val otherUserId = peerUserId
         if (otherUserId != null) {
             otherUserProfile = viewModel.repository.getUserById(otherUserId)
+        }
+    }
+
+    // Presencia del otro usuario: Conectado = tiene la app abierta / heartbeat
+    // reciente; Desconectado = no hay sesión activa. Se refresca en vivo.
+    var peerOnline by remember(peerUserId) { mutableStateOf(false) }
+    LaunchedEffect(peerUserId) {
+        val otherUserId = peerUserId
+        if (otherUserId.isNullOrBlank()) {
+            peerOnline = false
+            return@LaunchedEffect
+        }
+        while (isActive) {
+            peerOnline = viewModel.repository.isUserOnline(otherUserId)
+            delay(5_000)
         }
     }
 
@@ -475,6 +492,48 @@ fun ChatAndPaymentsScreen(
                         color = PolishGrayText,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+
+        // Estado del usuario del otro participante, separado del estado de la
+        // solicitud. Conectado = app abierta con heartbeat reciente.
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .testTag("user_presence"),
+            color = Color.White,
+            shape = RoundedCornerShape(Radius.Lg),
+            border = BorderStroke(1.dp, PolishBorder)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Estado del usuario",
+                    color = PolishGrayText,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(if (peerOnline) PolishGreen else PolishGrayText.copy(alpha = 0.45f))
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (peerOnline) "Conectado" else "Desconectado",
+                        color = if (peerOnline) PolishGreen else PolishGrayText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }

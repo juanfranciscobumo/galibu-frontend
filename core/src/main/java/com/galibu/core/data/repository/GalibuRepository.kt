@@ -915,6 +915,25 @@ class GalibuRepository(
         }
     }
 
+    /** ¿El usuario tiene una sesión conectada en algún dispositivo? */
+    suspend fun isUserOnline(userId: String): Boolean = withContext(Dispatchers.IO) {
+        if (userId.isBlank()) return@withContext false
+        try {
+            apiService.userPresence(userId).online
+        } catch (e: Exception) {
+            Log.d("GalibuRepository", "Presencia no disponible para $userId: ${e.localizedMessage}")
+            false
+        }
+    }
+
+    suspend fun presenceHeartbeat(sessionId: String) = withContext(Dispatchers.IO) {
+        apiService.presenceHeartbeat(sessionId)
+    }
+
+    suspend fun presenceDisconnect(sessionId: String) = withContext(Dispatchers.IO) {
+        apiService.presenceDisconnect(sessionId)
+    }
+
     suspend fun registerDeviceToken(fcmToken: String, platform: String = "ANDROID") = withContext(Dispatchers.IO) {
         try {
             apiService.registerDeviceToken(DeviceTokenRequestDto(fcmToken, platform))

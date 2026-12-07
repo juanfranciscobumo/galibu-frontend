@@ -1,5 +1,11 @@
 package com.galibu.core.data.remote
 
+/** Estado de presencia del otro participante en un chat. */
+data class PresenceDto(
+    val userId: String = "",
+    val online: Boolean = false
+)
+
 /**
  * Versiones de los datos del usuario, calculadas por el backend.
  *

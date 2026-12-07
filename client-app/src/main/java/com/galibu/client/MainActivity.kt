@@ -82,10 +82,13 @@ class MainActivity : ComponentActivity() {
         // Sondeo ligero de cambios solo con la app en primer plano. Las
         // pantallas visibles se refrescan al instante cuando cambia su dominio.
         com.galibu.core.data.AppGraph.startRealtimeSync(application)
+        // Presencia: conectado mientras la app está dentro/en primer plano.
+        com.galibu.core.data.AppGraph.startPresence(application)
     }
 
     override fun onStop() {
         com.galibu.core.data.AppGraph.stopRealtimeSync()
+        com.galibu.core.data.AppGraph.stopPresence(application)
         AppTelemetry.flush()
         super.onStop()
     }

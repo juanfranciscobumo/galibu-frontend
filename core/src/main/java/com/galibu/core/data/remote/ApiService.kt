@@ -14,6 +14,16 @@ import retrofit2.http.Query
 
 interface ApiService {
 
+    // Presence
+    @POST("presence/heartbeat")
+    suspend fun presenceHeartbeat(@Query("sessionId") sessionId: String)
+
+    @POST("presence/disconnect")
+    suspend fun presenceDisconnect(@Query("sessionId") sessionId: String)
+
+    @GET("presence/users/{userId}")
+    suspend fun userPresence(@Path("userId") userId: String): PresenceDto
+
     // Auth (public; no token needed)
     @POST("auth/register")
     suspend fun register(@Body req: RegisterRequestDto): AuthResponseDto

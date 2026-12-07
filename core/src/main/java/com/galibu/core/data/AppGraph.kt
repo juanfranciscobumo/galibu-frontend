@@ -256,6 +256,49 @@ object AppGraph {
         syncWakeup.trySend(Unit)
     }
 
+    // --- Presencia ---
+    private var presenceJob: Job? = null
+    private val presenceSessionId: String = java.util.UUID.randomUUID().toString()
+    private const val PRESENCE_HEARTBEAT_MS = 15_000L
+
+    /**
+     * Marca al usuario como Conectado mientras la app está en primer plano.
+     * Se envía heartbeat periódico; una pantalla de chat solo lee el estado
+     * del otro usuario.
+     */
+    fun startPresence(application: Application) {
+        presenceJob?.cancel()
+        val repo = repository(application)
+        presenceJob = processScope.launch {
+            while (isActive) {
+                val loggedIn = repo.currentUser.value?.id?.isNotBlank() == true
+                if (loggedIn) {
+                    try {
+                        repo.presenceHeartbeat(presenceSessionId)
+                    } catch (e: Exception) {
+                        Log.d("AppGraph", "Heartbeat presence falló: ${e.localizedMessage}")
+                    }
+                }
+                delay(PRESENCE_HEARTBEAT_MS)
+            }
+        }
+    }
+
+    /** Marca esta sesión como Desconectada al pasar la app a segundo plano. */
+    fun stopPresence(application: Application) {
+        presenceJob?.cancel()
+        presenceJob = null
+        if (tokenStore(application).hasTokens()) {
+            processScope.launch {
+                try {
+                    repository(application).presenceDisconnect(presenceSessionId)
+                } catch (e: Exception) {
+                    Log.d("AppGraph", "Disconnect presence falló: ${e.localizedMessage}")
+                }
+            }
+        }
+    }
+
     private suspend fun loadGeoConfig(repo: GalibuRepository) {
         try {
             _departments.value = repo.getDepartments()
