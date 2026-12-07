@@ -77,15 +77,28 @@ fun ActivateProfessionalScreen(
     var newCategoryInput by remember { mutableStateOf("") }
 
     val galleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null && photos.size < MAX_PORTFOLIO_PHOTOS) {
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        val availableSlots = (MAX_PORTFOLIO_PHOTOS - photos.size).coerceAtLeast(0)
+        if (availableSlots == 0) {
+            viewModel.showSnackbar("Puedes agregar hasta $MAX_PORTFOLIO_PHOTOS fotos.")
+            return@rememberLauncherForActivityResult
+        }
+        uris.take(availableSlots).forEach { uri ->
             val base64 = try {
                 ImageUtils.uriToBase64(context, uri, 640)
             } catch (e: Exception) {
                 null
             }
-            photos.add(base64 ?: uri.toString())
+            if (base64 != null) {
+                photos.add(base64)
+            } else {
+                viewModel.showSnackbar("No pudimos procesar una imagen. Intenta con otra foto.")
+            }
+        }
+        if (uris.size > availableSlots) {
+            viewModel.showSnackbar("Máximo $MAX_PORTFOLIO_PHOTOS fotos; ${uris.size - availableSlots} no se agregaron.")
         }
     }
     val launchCamera = rememberCameraCaptureLauncher(
@@ -446,8 +459,8 @@ fun ActivateProfessionalScreen(
                 showPhotoSource = false
                 launchCamera()
             },
-            title = "Agregar foto del trabajo",
-            message = "Elige cómo deseas agregar la foto:"
+            title = "Agregar fotos de trabajo",
+            message = "Elige una o varias fotos, o toma una nueva:"
         )
     }
 }

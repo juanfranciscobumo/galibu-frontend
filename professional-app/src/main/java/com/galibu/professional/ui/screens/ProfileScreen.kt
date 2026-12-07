@@ -313,19 +313,33 @@ fun ProfileScreen(
     }
 
     val portfolioPhotoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
-            if (portfolioPhotos.size >= MAX_PORTFOLIO_PHOTOS) {
-                viewModel.showSnackbar("Puedes agregar hasta $MAX_PORTFOLIO_PHOTOS fotos al portafolio.")
+        // Varias fotos a la vez; Android permite multi-selección si el
+        // picker del dispositivo lo soporta. Si no, se puede agregar de a uno.
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+
+        val availableSlots = (MAX_PORTFOLIO_PHOTOS - portfolioPhotos.size).coerceAtLeast(0)
+        if (availableSlots == 0) {
+            viewModel.showSnackbar("Puedes agregar hasta $MAX_PORTFOLIO_PHOTOS fotos al portafolio.")
+            return@rememberLauncherForActivityResult
+        }
+
+        val selectedUris = uris.take(availableSlots)
+        selectedUris.forEach { uri ->
+            val base64 = ImageUtils.uriToBase64(context, uri, maxDim = 640)
+            if (base64 != null) {
+                portfolioPhotos.add(base64)
             } else {
-                val base64 = ImageUtils.uriToBase64(context, uri, maxDim = 640)
-                if (base64 != null) {
-                    portfolioPhotos.add(base64)
-                } else {
-                    viewModel.showSnackbar("No pudimos procesar esa imagen. Intenta con otra foto.")
-                }
+                viewModel.showSnackbar("No pudimos procesar una imagen. Intenta con otra foto.")
             }
+        }
+
+        if (uris.size > availableSlots) {
+            viewModel.showSnackbar(
+                "El máximo es $MAX_PORTFOLIO_PHOTOS fotos; " +
+                    "${uris.size - availableSlots} no se agregarán porque supera el límite."
+            )
         }
     }
 
@@ -345,8 +359,8 @@ fun ProfileScreen(
 
     if (showPortfolioPhotoSourceDialog) {
         PhotoSourceBottomSheet(
-            title = "Agregar foto al portafolio",
-            message = "Elige de dónde deseas obtener la foto:",
+            title = "Agregar fotos al portafolio",
+            message = "Elige una o varias fotos, o toma una nueva:",
             onDismiss = { showPortfolioPhotoSourceDialog = false },
             onGallerySelected = {
                 showPortfolioPhotoSourceDialog = false
@@ -975,7 +989,7 @@ fun ProfileScreen(
                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                             Icon(
                                                 imageVector = Icons.Default.Add,
-                                                contentDescription = "Agregar foto",
+                                                contentDescription = "Agregar fotos",
                                                 tint = PolishGrayText,
                                                 modifier = Modifier.size(24.dp)
                                             )
