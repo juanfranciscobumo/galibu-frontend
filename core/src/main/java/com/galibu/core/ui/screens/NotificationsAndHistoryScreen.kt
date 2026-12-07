@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.galibu.core.data.model.AppNotification
+import com.galibu.core.data.model.isWithinLastTwoWeeks
 import com.galibu.core.ui.theme.Radius
 import com.galibu.core.ui.theme.PolishGreen
 import com.galibu.core.ui.theme.*
@@ -47,10 +48,13 @@ fun NotificationsAndHistoryScreen(
 ) {
     val notifications by viewModel.notifications.collectAsState()
 
-    val latestNotifications = remember(notifications) {
-        notifications.sortedByDescending { it.timestamp }.take(10)
+    val recentNotifications = remember(notifications) {
+        notifications.filter { it.isWithinLastTwoWeeks() }
     }
-    val unreadCount = remember(notifications) { notifications.count { !it.isRead } }
+    val latestNotifications = remember(recentNotifications) {
+        recentNotifications.sortedByDescending { it.timestamp }.take(10)
+    }
+    val unreadCount = remember(recentNotifications) { recentNotifications.count { !it.isRead } }
 
     val dateFormatter = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
 

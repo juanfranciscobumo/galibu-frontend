@@ -219,6 +219,7 @@ import com.galibu.core.data.model.UserProfile
 import com.galibu.core.data.model.hasMissingRequiredFields
 import com.galibu.core.data.model.canSwitchToProfessional
 import com.galibu.core.data.model.isDirectChat
+import com.galibu.core.data.model.isWithinLastTwoWeeks
 import com.galibu.core.data.SyncScope
 import com.galibu.core.data.AppGraph
 import com.galibu.core.ui.components.CategoryBadge
@@ -791,7 +792,7 @@ fun ClientDashboardScreen(
                         showRatingDialog = true
                     },
                     onNotificationsClick = { onNavigateToNotifications() },
-                    unreadNotifications = notifications.count { !it.isRead },
+                    unreadNotifications = notifications.count { !it.isRead && it.isWithinLastTwoWeeks() },
                     onPostJob = { showJobPostForm = true },
                     professionalPhotoMap = remember(professionals) { professionals.associate { it.id to it.profilePhotoUrl } }
                 )
@@ -4812,6 +4813,7 @@ fun NotificationsPanel(
     onNotificationClick: (AppNotification) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val recentNotifications = notifications.filter { it.isWithinLastTwoWeeks() }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -4859,7 +4861,7 @@ fun NotificationsPanel(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (notifications.isEmpty()) {
+            if (recentNotifications.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -4889,7 +4891,7 @@ fun NotificationsPanel(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(horizontal = 24.dp)
                 ) {
-                    items(notifications) { notification ->
+                    items(recentNotifications) { notification ->
                         NotificationItem(
                             notification = notification,
                             onClick = { onNotificationClick(notification) }

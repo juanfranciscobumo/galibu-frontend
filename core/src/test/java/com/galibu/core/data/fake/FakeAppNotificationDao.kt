@@ -19,6 +19,11 @@ class FakeAppNotificationDao : AppNotificationDao {
         notifications.value = notifications.value.filter { it.id != id } + notification.copy(id = id)
     }
 
+    override suspend fun hasRecentSameNotification(userId: String, title: String, body: String, sinceMs: Long): Boolean =
+        notifications.value.any {
+            it.userId == userId && it.title == title && it.body == body && it.timestamp > sinceMs
+        }
+
     override suspend fun markAsRead(id: Int) {
         notifications.value = notifications.value.map {
             if (it.id == id) it.copy(isRead = true) else it

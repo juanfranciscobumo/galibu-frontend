@@ -58,6 +58,7 @@ import androidx.compose.ui.layout.ContentScale
 import com.galibu.core.data.model.JobRequest
 import com.galibu.core.data.model.UserProfile
 import com.galibu.core.data.model.hasMissingForMode
+import com.galibu.core.data.model.isWithinLastTwoWeeks
 import com.galibu.core.data.model.hasMissingRequiredFields
 import com.galibu.core.data.model.hasMissingProfessionalFields
 import com.galibu.core.data.model.isDirectChat
@@ -879,7 +880,7 @@ fun ProfessionalDashboardScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             // Bell notification icon (igual que el cliente)
-                            val unreadRealCount = notifications.count { !it.isRead }
+                            val unreadRealCount = notifications.count { !it.isRead && it.isWithinLastTwoWeeks() }
                             Box {
                                 Box(
                                     modifier = Modifier

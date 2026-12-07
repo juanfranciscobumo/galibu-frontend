@@ -191,6 +191,13 @@ fun sanitizePhotosForRoom(photos: String?, maxChars: Int = 900_000): String? {
  */
 fun JobRequest.isDirectChat(): Boolean = id.startsWith("chat_")
 
+/** Dos semanas de retención visual/cuenta en el centro de notificaciones. */
+const val NOTIFICATION_RETENTION_MS = 14L * 24 * 60 * 60 * 1000
+
+/** Notificación reciente (últimas dos semanas); `timestamp` se guarda en ms. */
+fun AppNotification.isWithinLastTwoWeeks(nowMillis: Long = System.currentTimeMillis()): Boolean =
+    timestamp >= nowMillis - NOTIFICATION_RETENTION_MS
+
 /** Colores y textos de estado, compartidos entre cliente y profesional. */
 fun getStatusColor(status: String): Color {
     return when (status.uppercase()) {
