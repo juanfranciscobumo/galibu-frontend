@@ -183,6 +183,7 @@ sealed class ProfessionalScreenState {
 fun ProfessionalDashboardScreen(
     viewModel: ProfessionalViewModel,
     pendingDetailJobId: String? = null,
+    returnToInicioSignal: Int = 0,
     onPendingDetailConsumed: () -> Unit = {},
     onNavigateToChat: (String) -> Unit,
     onOpenChatFromDetail: (String, String) -> Unit = { _, chatId -> onNavigateToChat(chatId) },
@@ -533,6 +534,20 @@ fun ProfessionalDashboardScreen(
     // Diálogo de código de verificación para iniciar el servicio.
     var showStartServiceCodeDialog by remember { mutableStateOf(false) }
     var startServiceVerificationCode by remember { mutableStateOf("") }
+
+    /** Cuando el profesional califica un servicio, vuelve al menú Inicio. */
+    fun returnToInicioAfterRating() {
+        selectedTab = "Inicio"
+        selectedJobForProfileDetails = null
+        selectedClientIdForProfile = null
+        showProRatingSheet = false
+        selectedJobForRating = null
+    }
+
+    // Petición externa (p. ej. calificación desde el chat) para volver a Inicio.
+    LaunchedEffect(returnToInicioSignal) {
+        if (returnToInicioSignal > 0) returnToInicioAfterRating()
+    }
 
     // Acciones directas desde la tarjeta del marketplace, sin abrir el detalle.
     // "Contactar cliente" abre la conversación sin postularse: la postulación
@@ -2036,7 +2051,7 @@ fun ProfessionalDashboardScreen(
                     proRatingOfClient = rating.toFloat(),
                     proReviewOfClient = comment
                 )
-                selectedJobForRating = null
+                returnToInicioAfterRating()
             }
         )
     }
@@ -2892,6 +2907,10 @@ fun ProfessionalDashboardScreen(
                                 ChatAndPaymentsScreen(
                                     viewModel = viewModel,
                                     onBack = { detailChatExpanded = false },
+                                    onRated = {
+                                        detailChatExpanded = false
+                                        returnToInicioAfterRating()
+                                    },
                                     isDirectConsult = allJobs.find { it.id == sheetJob.id }?.isDirectChat() ?: sheetJob.id.startsWith("chat_"),
                                     embedded = true,
                                     modifier = Modifier
@@ -2942,49 +2961,26 @@ fun ProfessionalDashboardScreen(
                 }
             },
             onSubmit = { rating, comment ->
-                // Cerrar la hoja de inmediato: la finalización sigue en segundo
-                // plano y el overlay de carga queda visible encima.
-                showProRatingSheet = false
+                // Calificado: cerrar la hoja y volver al menú Inicio.
+                val jobId = ratingJob.id
                 if (ratingJob.status == "COMPLETED") {
                     // El cliente ya cerró el servicio: solo se registra la
                     // calificación del profesional (no se vuelve a finalizar).
                     viewModel.submitRating(
-                        ratingJob.id,
+                        jobId,
                         rating.toFloat(),
                         comment,
                         isClientRating = false,
                         onSuccess = {
-                            selectedJobForProfileDetails = null
-                            selectedClientIdForProfile = null
-                            selectedTab = "Inicio"
                             viewModel.showSnackbar("¡Servicio completado! Gracias por calificar.")
                         }
                     )
                 } else {
-                    viewModel.finishService(ratingJob.id, rating, comment) {
-                        scope.launch {
-                            val snap = try {
-                                viewModel.repository.getJobSnapshot(ratingJob.id)
-                            } catch (e: Exception) {
-                                null
-                            }
-                            if (snap != null && snap.status == "COMPLETED" && snap.clientRatingOfPro != null) {
-                                // El cliente ya finalizó y calificó: volver al home.
-                                selectedJobForProfileDetails = null
-                                selectedClientIdForProfile = null
-                                selectedTab = "Inicio"
-                                viewModel.showSnackbar("¡Servicio completado! Gracias por calificar.")
-                            } else {
-                                // Reflejar el nuevo estado en pantalla sin salir de ella.
-                                selectedJobForProfileDetails = selectedJobForProfileDetails?.copy(
-                                    status = snap?.status ?: "COMPLETED",
-                                    proRatingOfClient = snap?.proRatingOfClient,
-                                    clientRatingOfPro = snap?.clientRatingOfPro
-                                )
-                            }
-                        }
+                    viewModel.finishService(jobId, rating, comment) {
+                        viewModel.showSnackbar("¡Servicio completado! Gracias por calificar.")
                     }
                 }
+                returnToInicioAfterRating()
             }
         )
     }

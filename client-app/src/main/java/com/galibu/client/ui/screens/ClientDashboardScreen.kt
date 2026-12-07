@@ -433,6 +433,7 @@ private fun getRatingDistribution(reviews: List<Pair<Float, String>>): Map<Int, 
 fun ClientDashboardScreen(
     viewModel: ClientViewModel,
     pendingDetailJobId: String? = null,
+    returnToInicioSignal: Int = 0,
     onPendingDetailConsumed: () -> Unit = {},
     onNavigateToChat: (String) -> Unit,
     onOpenChatFromDetail: (JobRequest, String) -> Unit = { _, chatId -> onNavigateToChat(chatId) },
@@ -489,6 +490,20 @@ fun ClientDashboardScreen(
     var showJobDetail by remember { mutableStateOf(pendingDetailJobId != null) }
     var showSupportScreen by rememberSaveable { mutableStateOf(false) }
     var selectedJobDetail by remember { mutableStateOf<JobRequest?>(allJobs.find { it.id == pendingDetailJobId }) }
+
+    /** Cuando el cliente califica un servicio, vuelve al menú Inicio. */
+    fun returnToInicioAfterRating() {
+        selectedTab = 0
+        showJobDetail = false
+        showProfessionalDetail = false
+        showSupportScreen = false
+        selectedJobDetail = null
+    }
+
+    // Petición externa (p. ej. calificación desde el chat) para volver a Inicio.
+    LaunchedEffect(returnToInicioSignal) {
+        if (returnToInicioSignal > 0) returnToInicioAfterRating()
+    }
 
     // Si la lista se actualiza (push o sondeo) y el detalle está abierto, el
     // detalle debe reflejar el mismo estado sin cerrarse ni quedar viejo.
@@ -921,6 +936,7 @@ fun ClientDashboardScreen(
                 ratingJobId = job.id
                 showRatingDialog = true
             },
+            onRated = { returnToInicioAfterRating() },
             onOpenChat = { chatId -> onOpenChatFromDetail(job, chatId) }
         )
     }
@@ -972,6 +988,7 @@ fun ClientDashboardScreen(
                 )
                 showRatingDialog = false
                 ratingJobId = ""
+                returnToInicioAfterRating()
             }
         )
     }
@@ -7537,6 +7554,8 @@ fun ClientJobDetailScreen(
     onBack: () -> Unit,
     onCancel: () -> Unit = {},
     onRate: () -> Unit = {},
+    /** Llamado cuando el cliente califica el servicio; vuelve al Inicio. */
+    onRated: () -> Unit = {},
     /** Abre el chat como pantalla aparte (usado por solicitudes abiertas). */
     onOpenChat: (String) -> Unit = {},
     professionalPhotoUrl: String? = null,
@@ -8109,6 +8128,10 @@ fun ClientJobDetailScreen(
                         ChatAndPaymentsScreen(
                             viewModel = viewModel,
                             onBack = { detailChatExpanded = false },
+                            onRated = {
+                                detailChatExpanded = false
+                                onRated()
+                            },
                             isDirectConsult = job.isDirectChat(),
                             embedded = true,
                             modifier = Modifier

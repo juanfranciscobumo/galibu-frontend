@@ -123,6 +123,8 @@ class MainActivity : ComponentActivity() {
                 val globalAlert by viewModel.globalAlert.collectAsState()
                 val snackbarHostState = remember { SnackbarHostState() }
                 var pendingDetailJobId by remember { mutableStateOf<String?>(null) }
+                // Señal para pedir al dashboard volver a Inicio (p. ej. tras calificar).
+                var returnToInicioSignal by remember { mutableIntStateOf(0) }
                 // Profesional cuyo detalle debe reabrirse al volver del chat.
                 var pendingProfessionalId by rememberSaveable { mutableStateOf<String?>(null) }
                 // El chat abierto desde el detalle del profesional es una consulta
@@ -282,6 +284,7 @@ class MainActivity : ComponentActivity() {
                                                     ProfessionalDashboardScreen(
                                                         viewModel = proViewModel,
                                                         pendingDetailJobId = pendingDetailJobId,
+                                                        returnToInicioSignal = returnToInicioSignal,
                                                         onPendingDetailConsumed = { pendingDetailJobId = null },
                                                         onNavigateToChat = { jobId ->
                                                             proViewModel.selectJob(jobId)
@@ -302,6 +305,10 @@ class MainActivity : ComponentActivity() {
                                                         ChatAndPaymentsScreen(
                                                             viewModel = proViewModel,
                                                             onBack = {
+                                                                currentRoute = "PROFESSIONAL_DASHBOARD"
+                                                            },
+                                                            onRated = {
+                                                                returnToInicioSignal = returnToInicioSignal + 1
                                                                 currentRoute = "PROFESSIONAL_DASHBOARD"
                                                             }
                                                         )
@@ -330,6 +337,7 @@ class MainActivity : ComponentActivity() {
                                             "CLIENT_DASHBOARD" -> ClientDashboardScreen(
                                                 viewModel = viewModel,
                                                 pendingDetailJobId = pendingDetailJobId,
+                                                returnToInicioSignal = returnToInicioSignal,
                                                 onPendingDetailConsumed = { pendingDetailJobId = null },
                                                 pendingProfessionalId = pendingProfessionalId,
                                                 onPendingProfessionalConsumed = { pendingProfessionalId = null },
@@ -369,6 +377,13 @@ class MainActivity : ComponentActivity() {
                                                         currentRoute = "CLIENT_DASHBOARD"
                                                     }
                                                 } else null,
+                                                onRated = {
+                                                    pendingProfessionalId = null
+                                                    pendingDetailJobId = null
+                                                    chatIsDirectConsult = false
+                                                    returnToInicioSignal = returnToInicioSignal + 1
+                                                    currentRoute = "CLIENT_DASHBOARD"
+                                                },
                                                 onHireProfessional = { jobId, price ->
                                                     val j = viewModel.selectedJob.value
                                                     if (j != null) {

@@ -80,6 +80,8 @@ fun ChatAndPaymentsScreen(
      * "Contactar profesional": si el cliente escribió, vuelve al Inicio.
      */
     onBackIfMessageSent: (() -> Unit)? = null,
+    /** Llamado después de que el usuario califique el servicio; la app redirige a Inicio. */
+    onRated: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     // El botón atrás del sistema hace lo mismo que la flecha de la cabecera:
@@ -1242,6 +1244,7 @@ fun ChatAndPaymentsScreen(
                     viewModel.submitRating(id, rating.toFloat(), comment, activeRole == "CLIENT")
                 }
                 showReviewDialog = false
+                onRated?.invoke()
             }
         )
     }
