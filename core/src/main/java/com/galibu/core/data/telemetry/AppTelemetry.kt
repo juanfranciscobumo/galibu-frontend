@@ -121,7 +121,9 @@ object AppTelemetry {
         val detail = if (throwable == null) {
             message
         } else {
-            "$message · ${throwable.javaClass.simpleName}: ${throwable.message}"
+            // No reenviar exception.message crudo: puede incluir emails,
+            // tokens, contenido privado o detalles SQL internos.
+            "$message · ${throwable.javaClass.simpleName}"
         }
         enqueue(level = "ERROR", tag = tag, message = detail)
         // Un error debe llegar al monitor cuanto antes, no en el próximo lote.

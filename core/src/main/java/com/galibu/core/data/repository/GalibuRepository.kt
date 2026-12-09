@@ -1077,6 +1077,13 @@ class GalibuRepository(
     }
 
     suspend fun logout() {
+        // Revocar sesiones/refresh + dispositivos en backend antes de borrar
+        // tokens locales. Si no hay red, igual se cierra la sesión local.
+        try {
+            apiService.logout()
+        } catch (e: Exception) {
+            Log.w("GalibuRepository", "No se pudo revocar sesión en backend: ${e.localizedMessage}")
+        }
         tokenStore.clear()
         firebaseService.firebaseSignOut()
         

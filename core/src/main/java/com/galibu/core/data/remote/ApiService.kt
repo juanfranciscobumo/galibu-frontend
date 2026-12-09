@@ -37,6 +37,9 @@ interface ApiService {
     @POST("auth/refresh")
     suspend fun refresh(@Body req: RefreshRequestDto): AuthResponseDto
 
+    @POST("auth/logout")
+    suspend fun logout()
+
     @POST("auth/forgot-password")
     suspend fun forgotPassword(@Body req: ForgotPasswordRequestDto)
 

@@ -22,11 +22,10 @@ object ApiClient {
         .add(KotlinJsonAdapterFactory())
         .build()
 
-    // Log de red: método + URL, headers, request y response completos (tag "OkHttp").
-    // El header Authorization se redacta para no filtrar el token en logcat.
+    // Sin body/headers en logcat. Authorization siempre redirigida como defensa extra.
     private fun networkLogging(): HttpLoggingInterceptor =
         HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
+            level = HttpLoggingInterceptor.Level.NONE
             redactHeader("Authorization")
         }
 

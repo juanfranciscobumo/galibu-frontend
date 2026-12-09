@@ -8,7 +8,7 @@ import com.galibu.core.data.model.AppNotification
 import com.galibu.core.data.model.FirebaseCategory
 import com.galibu.core.data.model.FirebaseDepartment
 import com.galibu.core.data.remote.ApiClient
-import com.galibu.core.data.remote.SharedPrefsTokenStorage
+import com.galibu.core.data.remote.KeystoreTokenStorage
 import com.galibu.core.data.remote.SyncStateDto
 import com.galibu.core.data.remote.TokenStore
 import com.galibu.core.data.repository.GalibuRepository
@@ -310,7 +310,7 @@ object AppGraph {
 
     fun tokenStore(application: Application): TokenStore =
         tokenStoreInstance ?: synchronized(this) {
-            tokenStoreInstance ?: TokenStore(SharedPrefsTokenStorage(application))
+            tokenStoreInstance ?: TokenStore(KeystoreTokenStorage(application))
                 .also { tokenStoreInstance = it }
         }
 

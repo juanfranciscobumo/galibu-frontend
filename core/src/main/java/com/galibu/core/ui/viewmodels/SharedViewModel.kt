@@ -628,21 +628,32 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 val finalPhone = phone.ifBlank { currentUser.value?.phone ?: "" }                
                 var finalPhotoUrl = profilePhotoUrl
                 val currentUserId = currentUser.value?.id ?: "unknown"
-                if (!profilePhotoUrl.isNullOrEmpty() && !profilePhotoUrl.startsWith("http") && !profilePhotoUrl.startsWith("data:image")) {
+                if (!profilePhotoUrl.isNullOrEmpty() && !profilePhotoUrl.startsWith("http")) {
                     try {
-                        val bytes = if (profilePhotoUrl.startsWith("content://") || profilePhotoUrl.startsWith("file://")) {
-                            val uri = profilePhotoUrl.toUri()
-                            getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        } else {
-                            val file = java.io.File(profilePhotoUrl)
-                            if (file.exists()) file.readBytes() else null
+                        val bytes = when {
+                            profilePhotoUrl.startsWith("data:image") -> {
+                                val comma = profilePhotoUrl.indexOf(',')
+                                if (comma == -1) null else android.util.Base64.decode(
+                                    profilePhotoUrl.substring(comma + 1),
+                                    android.util.Base64.DEFAULT
+                                )
+                            }
+                            profilePhotoUrl.startsWith("content://") || profilePhotoUrl.startsWith("file://") -> {
+                                val uri = profilePhotoUrl.toUri()
+                                getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            }
+                            else -> {
+                                val file = java.io.File(profilePhotoUrl)
+                                if (file.exists()) file.readBytes() else null
+                            }
                         }
-                        if (bytes != null) {
-                            val uploadedUrl = firebaseService.uploadProfilePhoto(currentUserId, bytes)
-                            finalPhotoUrl = uploadedUrl
-                        }
+                        if (bytes == null) error("No se pudo leer la imagen seleccionada")
+                        val uploadedUrl = firebaseService.uploadProfilePhoto(currentUserId, bytes)
+                        finalPhotoUrl = uploadedUrl
                     } catch (e: Exception) {
                         Log.e("SharedViewModel", "Error reading/uploading chosen image: ${e.localizedMessage}")
+                        showSnackbar("No se pudo subir la foto. Inténtalo de nuevo.")
+                        return@launch
                     }
                 }
 
@@ -687,15 +698,15 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
 
     /**
      * Sube las fotos nuevas del portafolio (data URI, content:// o file://) y
-     * conserva las que ya son URL. Si una subida falla, no se pierde la foto:
-     * se guarda el valor original.
+     * conserva las que ya son URL. Si una subida falla, no se envía el valor
+     * original local/base64 al backend.
      */
     private suspend fun uploadPortfolioPhotos(userId: String, photos: List<String>): List<String> {
         val uploaded = mutableListOf<String>()
         photos.forEachIndexed { index, photo ->
             val value = photo.trim()
             if (value.isBlank()) return@forEachIndexed
-            if (value.startsWith("http://") || value.startsWith("https://")) {
+            if (value.startsWith("https://")) {
                 uploaded.add(value)
                 return@forEachIndexed
             }
@@ -704,14 +715,10 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 when {
                     value.startsWith("data:image") -> {
                         val comma = value.indexOf(',')
-                        if (comma == -1) {
-                            null
-                        } else {
-                            android.util.Base64.decode(
-                                value.substring(comma + 1),
-                                android.util.Base64.DEFAULT
-                            )
-                        }
+                        if (comma == -1) null else android.util.Base64.decode(
+                            value.substring(comma + 1),
+                            android.util.Base64.DEFAULT
+                        )
                     }
                     value.startsWith("content://") || value.startsWith("file://") -> {
                         getApplication<Application>().contentResolver
@@ -729,7 +736,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
             }
 
             if (bytes == null) {
-                uploaded.add(value)
+                showSnackbar("No se pudo procesar la foto ${index + 1}.")
                 return@forEachIndexed
             }
 
@@ -741,7 +748,8 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 )
             } catch (e: Exception) {
                 Log.e("SharedViewModel", "No se pudo subir la foto ${index + 1} del portafolio: ${e.localizedMessage}")
-                value
+                showSnackbar("No se pudo subir la foto ${index + 1}.")
+                return@forEachIndexed
             }
             uploaded.add(stored)
         }

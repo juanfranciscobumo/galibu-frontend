@@ -125,44 +125,20 @@ class FirebaseService {
     suspend fun uploadWorkPhoto(userId: String, photoId: String, photoBytes: ByteArray): String {
         Log.d("FirebaseService", "Uploading work photo for user: $userId, photoId: $photoId to Firebase Storage.")
 
-        if (isFirebaseInitialized()) {
-            try {
-                val storageRef = FirebaseStorage.getInstance().reference
-                val photoRef = storageRef.child("work_photos/${userId}_${photoId}.jpg")
-                photoRef.putBytes(photoBytes).awaitTask()
-                val downloadUrl = photoRef.downloadUrl.awaitTask()
-                return downloadUrl.toString()
-            } catch (e: Exception) {
-                Log.e("FirebaseService", "Error uploading work photo to Firebase Storage: ${e.localizedMessage}. Usando fallback de simulación.")
-            }
+        if (!isFirebaseInitialized()) {
+            throw IllegalStateException("Firebase Storage no disponible. No se pudo subir la foto.")
         }
-
-        // Fallback: compress and encode the actual selected image to Base64 to ensure it perseveres in Firestore
         try {
-            val bitmap = android.graphics.BitmapFactory.decodeByteArray(photoBytes, 0, photoBytes.size)
-            if (bitmap != null) {
-                val maxDim = 300 // slightly larger for work photos
-                val width = bitmap.width
-                val height = bitmap.height
-                val (newWidth, newHeight) = if (width > height) {
-                    val ratio = height.toFloat() / width
-                    (maxDim to (maxDim * ratio).toInt())
-                } else {
-                    val ratio = width.toFloat() / height
-                    (((maxDim * ratio).toInt()) to maxDim)
-                }
-                val scaledBitmap = bitmap.scale(newWidth, newHeight)
-                val out = java.io.ByteArrayOutputStream()
-                scaledBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, out)
-                val compressedBytes = out.toByteArray()
-                val base64Str = android.util.Base64.encodeToString(compressedBytes, android.util.Base64.NO_WRAP)
-                return "data:image/jpeg;base64,$base64Str"
-            }
-        } catch (ex: Exception) {
-            Log.e("FirebaseService", "Failed to compress work photo to Base64: ${ex.localizedMessage}")
+            val storageRef = FirebaseStorage.getInstance().reference
+            val photoRef = storageRef.child("work_photos/${userId}_${photoId}.jpg")
+            photoRef.putBytes(photoBytes).awaitTask()
+            val downloadUrl = photoRef.downloadUrl.awaitTask()
+            return downloadUrl.toString()
+        } catch (e: Exception) {
+            Log.e("FirebaseService", "Error uploading work photo to Firebase Storage: ${e.localizedMessage}")
+            // No guardar base64/content:// original ni imágenes de relleno.
+            throw e
         }
-
-        return "https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=300&h=300&fit=crop"
     }
 
     /**
@@ -170,41 +146,20 @@ class FirebaseService {
      */
     suspend fun uploadChatImage(jobId: String, imageId: String, photoBytes: ByteArray): String {
         Log.d("FirebaseService", "Uploading chat image for job: $jobId to Firebase Storage.")
-        if (isFirebaseInitialized()) {
-            try {
-                val storageRef = FirebaseStorage.getInstance().reference
-                val photoRef = storageRef.child("chat_images/${jobId}_${imageId}.jpg")
-                photoRef.putBytes(photoBytes).awaitTask()
-                val downloadUrl = photoRef.downloadUrl.awaitTask()
-                return downloadUrl.toString()
-            } catch (e: Exception) {
-                Log.e("FirebaseService", "Error uploading chat image to Firebase Storage: ${e.localizedMessage}")
-            }
+        if (!isFirebaseInitialized()) {
+            throw IllegalStateException("Firebase Storage no disponible. No se pudo subir la imagen.")
         }
-
         try {
-            val bitmap = android.graphics.BitmapFactory.decodeByteArray(photoBytes, 0, photoBytes.size)
-            if (bitmap != null) {
-                val maxDim = 400
-                val width = bitmap.width
-                val height = bitmap.height
-                val (newWidth, newHeight) = if (width > height) {
-                    val ratio = height.toFloat() / width
-                    Pair(maxDim, (maxDim * ratio).toInt())
-                } else {
-                    val ratio = width.toFloat() / height
-                    Pair((maxDim * ratio).toInt(), maxDim)
-                }
-                val scaledBitmap = bitmap.scale(newWidth, newHeight)
-                val out = java.io.ByteArrayOutputStream()
-                scaledBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, out)
-                val compressedBytes = out.toByteArray()
-                val base64Str = android.util.Base64.encodeToString(compressedBytes, android.util.Base64.NO_WRAP)
-                return "data:image/jpeg;base64,$base64Str"
-            }
-        } catch (ex: Exception) {}
-
-        return "https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=300&h=300&fit=crop"
+            val storageRef = FirebaseStorage.getInstance().reference
+            val photoRef = storageRef.child("chat_images/${jobId}_${imageId}.jpg")
+            photoRef.putBytes(photoBytes).awaitTask()
+            val downloadUrl = photoRef.downloadUrl.awaitTask()
+            return downloadUrl.toString()
+        } catch (e: Exception) {
+            Log.e("FirebaseService", "Error uploading chat image to Firebase Storage: ${e.localizedMessage}")
+            // Fail-closed: nunca enviar base64 ni URLs externas al backend.
+            throw e
+        }
     }
 
     /**
@@ -214,45 +169,19 @@ class FirebaseService {
     suspend fun uploadProfilePhoto(userId: String, photoBytes: ByteArray): String {
         Log.d("FirebaseService", "Uploading profile photo for user: $userId to Firebase Storage.")
 
-        if (isFirebaseInitialized()) {
-            try {
-                val storageRef = FirebaseStorage.getInstance().reference
-                val photoRef = storageRef.child("profiles/${userId}_avatar.jpg")
-                photoRef.putBytes(photoBytes).awaitTask()
-                val downloadUrl = photoRef.downloadUrl.awaitTask()
-                return downloadUrl.toString()
-            } catch (e: Exception) {
-                Log.e("FirebaseService", "Error uploading profile photo to Firebase Storage: ${e.localizedMessage}. Usando fallback de simulación.")
-            }
+        if (!isFirebaseInitialized()) {
+            throw IllegalStateException("Firebase Storage no disponible. No se pudo subir la foto.")
         }
-
-        // Fallback: compress and encode the actual selected image to Base64 to ensure it perseveres in Firestore
         try {
-            val bitmap = android.graphics.BitmapFactory.decodeByteArray(photoBytes, 0, photoBytes.size)
-            if (bitmap != null) {
-                val maxDim = 150
-                val width = bitmap.width
-                val height = bitmap.height
-                val (newWidth, newHeight) = if (width > height) {
-                    val ratio = height.toFloat() / width
-                    (maxDim to (maxDim * ratio).toInt())
-                } else {
-                    val ratio = width.toFloat() / height
-                    (((maxDim * ratio).toInt()) to maxDim)
-                }
-                val scaledBitmap = bitmap.scale(newWidth, newHeight)
-                val out = java.io.ByteArrayOutputStream()
-                scaledBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, out)
-                val compressedBytes = out.toByteArray()
-                val base64Str = android.util.Base64.encodeToString(compressedBytes, android.util.Base64.NO_WRAP)
-                return "data:image/jpeg;base64,$base64Str"
-            }
-        } catch (ex: Exception) {
-            Log.e("FirebaseService", "Failed to compress profile photo to Base64: ${ex.localizedMessage}")
+            val storageRef = FirebaseStorage.getInstance().reference
+            val photoRef = storageRef.child("profiles/${userId}_avatar.jpg")
+            photoRef.putBytes(photoBytes).awaitTask()
+            val downloadUrl = photoRef.downloadUrl.awaitTask()
+            return downloadUrl.toString()
+        } catch (e: Exception) {
+            Log.e("FirebaseService", "Error uploading profile photo to Firebase Storage: ${e.localizedMessage}")
+            throw e
         }
-
-        // Simulation/Fallback return path inside real environment to prevent crash (preset high-quality avatar)
-        return "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop"
     }
 
     /**
