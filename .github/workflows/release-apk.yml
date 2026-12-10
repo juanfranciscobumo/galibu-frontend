@@ -1,0 +1,108 @@
+name: Bues App Release APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          sdk-components: |
+            platform-tools
+            platforms;android-37
+            build-tools;36.0.0
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Create Firebase client configuration
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo 'Missing secret GOOGLE_SERVICES_JSON' >&2
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > client-app/google-services.json
+
+      - name: Configure backend API URL
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo 'Missing repository variable API_URL' >&2
+            exit 1
+          fi
+          printf 'apiUrl=%s\n' "$API_URL" > local.properties
+
+      - name: Run unit tests + build debug APK
+        run: |
+          ./gradlew \
+            :core:testDebugUnitTest \
+            :client-app:compileDebugKotlin \
+            :professional-app:compileDebugKotlin \
+            :client-app:assembleDebug
+
+      - name: Verify APK + prepare release assets + checksum + version
+        id: version
+        run: |
+          SRC=client-app/build/outputs/apk/debug/client-app-debug.apk
+          test -s "$SRC"
+          mkdir -p output
+          cp "$SRC" output/BuesApp-debug.apk
+          md5sum output/BuesApp-debug.apk | awk '{print $1}' > output/BuesApp-debug.apk.md5
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$SRC" > output/badging.txt
+          head -n 2 output/badging.txt
+          grep -m1 "application-label:'Bues App'" output/badging.txt
+          COUNT=$(git rev-list --count HEAD)
+          echo "version=1.0.${COUNT}" >> "$GITHUB_OUTPUT"
+          {
+            echo "# Bues App APK"
+            echo
+            echo "Version: \`1.0.${COUNT}\`"
+            echo
+            echo "MD5: \`$(cat output/BuesApp-debug.apk.md5)\`"
+            echo
+            echo "API URL configured; no secrets included."
+          } > output/release-notes.md
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BuesApp-debug
+          path: output/BuesApp-debug.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release + APK + MD5
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: BuesApp-v${{ steps.version.outputs.version }}
+          name: Bues App v${{ steps.version.outputs.version }}
+          body_path: output/release-notes.md
+          files: |
+            output/BuesApp-debug.apk
+            output/BuesApp-debug.apk.md5
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
