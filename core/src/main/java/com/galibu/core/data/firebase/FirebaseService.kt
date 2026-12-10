@@ -3,7 +3,6 @@ package com.galibu.core.data.firebase
 import android.util.Log
 import androidx.core.graphics.scale
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.storage.FirebaseStorage
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -25,7 +24,7 @@ suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { cont ->
  * Servicios de Firebase que siguen en uso:
  *  - Storage: fotos de perfil, trabajos e imágenes del chat.
  *  - Auth: recuperación de contraseña ("¿Olvidaste tu contraseña?") y cierre de sesión.
- *  - Firestore: indicador "está escribiendo..." del chat.
+ *  - FCM: notificaciones push.
  *
  * El resto de la aplicación (perfiles, solicitudes, ofertas, chat y notificaciones)
  * usa el backend propio.
@@ -184,55 +183,4 @@ class FirebaseService {
         }
     }
 
-    /**
-     * Set live user typing status for a job chat in Firestore path: `/typing/{jobId}`
-     */
-    suspend fun setTypingStatusInCloud(jobId: String, userId: String, typing: Boolean) {
-        if (!isFirebaseInitialized()) return
-        try {
-            val db = FirebaseFirestore.getInstance()
-            val data = hashMapOf<String, Any>(
-                userId to typing
-            )
-            db.collection("typing")
-                .document(jobId)
-                .set(data, com.google.firebase.firestore.SetOptions.merge())
-                .awaitTask()
-        } catch (e: Exception) {
-            Log.e("FirebaseService", "Error setting typing status in cloud: ${e.localizedMessage}")
-        }
-    }
-
-    /**
-     * Subscribe in real-time to user typing indicators for a job chat in Firestore path: `/typing/{jobId}`
-     */
-    fun listenToTypingStatus(jobId: String, onTypingChanged: (Map<String, Boolean>) -> Unit): com.google.firebase.firestore.ListenerRegistration? {
-        if (!isFirebaseInitialized()) return null
-        return try {
-            val db = FirebaseFirestore.getInstance()
-            db.collection("typing")
-                .document(jobId)
-                .addSnapshotListener { snapshot, error ->
-                    if (error != null) {
-                        Log.e("FirebaseService", "Listen to typing status failed", error)
-                        return@addSnapshotListener
-                    }
-                    val typingMap = mutableMapOf<String, Boolean>()
-                    if (snapshot != null && snapshot.exists()) {
-                        val data = snapshot.data
-                        if (data != null) {
-                            for ((key, value) in data) {
-                                if (value is Boolean) {
-                                    typingMap[key] = value
-                                }
-                            }
-                        }
-                    }
-                    onTypingChanged(typingMap)
-                }
-        } catch (e: Exception) {
-            Log.e("FirebaseService", "Error listening to typing status: ${e.localizedMessage}")
-            null
-        }
-    }
 }

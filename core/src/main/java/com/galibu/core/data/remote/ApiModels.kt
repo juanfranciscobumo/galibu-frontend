@@ -47,6 +47,9 @@ data class RefreshRequestDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class TypingRequestDto(val typing: Boolean = false)
+
+@JsonClass(generateAdapter = true)
 data class DeviceTokenRequestDto(
     val fcmToken: String,
     val platform: String = "ANDROID"

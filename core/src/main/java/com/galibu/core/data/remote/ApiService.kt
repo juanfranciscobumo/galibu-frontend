@@ -161,6 +161,12 @@ interface ApiService {
     @GET("chats/unread")
     suspend fun unreadChatCounts(): Map<String, Long>
 
+    @POST("jobs/{jobId}/typing")
+    suspend fun setTyping(@Path("jobId") jobId: String, @Body req: TypingRequestDto)
+
+    @GET("jobs/{jobId}/typing")
+    suspend fun typing(@Path("jobId") jobId: String): Map<String, Boolean>
+
     /** Versiones de los datos del usuario para refrescar solo lo que cambió. */
     @GET("sync/state")
     suspend fun syncState(): SyncStateDto

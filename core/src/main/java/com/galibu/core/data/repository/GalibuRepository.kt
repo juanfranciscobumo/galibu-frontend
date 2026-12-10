@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import com.galibu.core.data.firebase.awaitTask
@@ -1720,16 +1721,27 @@ class GalibuRepository(
 
     suspend fun setTypingStatus(jobId: String, typing: Boolean) = withContext(Dispatchers.IO) {
         val currentUserId = _currentUser.value?.id ?: return@withContext
-        firebaseService.setTypingStatusInCloud(jobId, currentUserId, typing)
+        if (currentUserId.isBlank()) return@withContext
+        try {
+            apiService.setTyping(jobId, com.galibu.core.data.remote.TypingRequestDto(typing))
+        } catch (e: Exception) {
+            Log.d("GalibuRepository", "No se pudo actualizar escritura: ${e.localizedMessage}")
+        }
     }
 
     fun listenTypingStatus(jobId: String): Flow<Map<String, Boolean>> = callbackFlow {
-        val listener = firebaseService.listenToTypingStatus(jobId) { typingMap ->
-            trySend(typingMap)
+        val pollingJob = launch(Dispatchers.IO) {
+            while (isActive) {
+                try {
+                    trySend(apiService.typing(jobId))
+                } catch (e: Exception) {
+                    // Conservar el último estado si hay un corte temporal.
+                    Log.d("GalibuRepository", "No se pudo leer escritura: ${e.localizedMessage}")
+                }
+                delay(3_000)
+            }
         }
-        awaitClose {
-            listener?.remove()
-        }
+        awaitClose { pollingJob.cancel() }
     }
 
     // --- Payments and Completion ---
