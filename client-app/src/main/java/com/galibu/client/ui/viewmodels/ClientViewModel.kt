@@ -29,7 +29,7 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
             try {
                 showLoading("Publicando solicitud de servicio en Bues App...")
                 kotlinx.coroutines.delay(1200)
-                repository.createJobRequest(category, title, description, budget, address, department, municipality, suggestedPrice, photos = photos)
+                repository.createJobRequest(category, title, description, budget, address, department, municipality, suggestedPrice, photos = photos, context = getApplication<Application>())
             } catch (e: Exception) {
                 val user = currentUser.value
                 val warning = AppNotification(
@@ -64,7 +64,7 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
             try {
                 showLoading("Publicando solicitud...")
                 kotlinx.coroutines.delay(1000)
-                repository.createJobRequest(category, title, description, budget, address, department, municipality, suggestedPrice, professionalId, professionalName, source, photos = photos)
+                repository.createJobRequest(category, title, description, budget, address, department, municipality, suggestedPrice, professionalId, professionalName, source, photos = photos, context = getApplication<Application>())
                 hideLoading()
                 onSuccess()
             } catch (e: Exception) {

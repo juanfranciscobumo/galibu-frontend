@@ -2,12 +2,15 @@ package com.galibu.core.data.firebase
 
 import android.util.Log
 import androidx.core.graphics.scale
+import com.galibu.core.data.remote.ApiService
+import com.google.android.gms.tasks.Task
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.storage.FirebaseStorage
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import com.google.android.gms.tasks.Task
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 
 // A simple, pure await extension for Firebase Tasks to avoid extra library dependencies
 suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { cont ->
@@ -29,7 +32,7 @@ suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { cont ->
  * El resto de la aplicación (perfiles, solicitudes, ofertas, chat y notificaciones)
  * usa el backend propio.
  */
-class FirebaseService {
+class FirebaseService(private val apiService: ApiService? = null) {
 
     // Lazy reference to FirebaseAuth instance to prevent early-crash if SDK is not initialized
     val auth: FirebaseAuth? by lazy {
@@ -112,75 +115,72 @@ class FirebaseService {
         try {
             currentAuth.sendPasswordResetEmail(email).awaitTask()
         } catch (e: Exception) {
-            Log.e("FirebaseService", "Error enviando correo de recuperación en Firebase Auth: ${e.localizedMessage}")
+            Log.e("FirebaseService", "Error enviando correo de recuperación en Firebase Auth: ${e.javaClass.simpleName}")
             throw e
         }
     }
 
     /**
-     * Upload user's work/portfolio photo.
-     * Simulated as uploading files to Firebase Storage: `gs://ofreceya-jobs/work_photos/{userId}_{photoId}.jpg`
+     * Sube una imagen por el backend autenticado. Firebase Storage no recibe
+     * escrituras directas del cliente; las reglas remotas permanecen deny-all.
      */
-    suspend fun uploadWorkPhoto(userId: String, photoId: String, photoBytes: ByteArray): String {
-        Log.d("FirebaseService", "Uploading work photo for user: $userId, photoId: $photoId to Firebase Storage.")
-
-        if (!isFirebaseInitialized()) {
-            throw IllegalStateException("Firebase Storage no disponible. No se pudo subir la foto.")
-        }
+    private suspend fun uploadImageViaBackend(
+        kind: String,
+        photoId: String? = null,
+        imageId: String? = null,
+        jobId: String? = null,
+        photoBytes: ByteArray
+    ): String {
+        if (photoBytes.isEmpty()) throw IllegalStateException("La imagen está vacía.")
+        val backend = apiService ?: throw IllegalStateException("Firebase Storage no disponible. No se pudo subir la imagen.")
         try {
-            val storageRef = FirebaseStorage.getInstance().reference
-            val photoRef = storageRef.child("work_photos/${userId}_${photoId}.jpg")
-            photoRef.putBytes(photoBytes).awaitTask()
-            val downloadUrl = photoRef.downloadUrl.awaitTask()
-            return downloadUrl.toString()
+            // Content-Type real lo detecta el backend; no reenviar una URL local
+            // ni contenido original. Nunca guardar base64/content:// ni relleno.
+            val filePart = MultipartBody.Part.createFormData(
+                name = "file",
+                filename = "image",
+                body = photoBytes.toRequestBody("application/octet-stream".toMediaTypeOrNull())
+            )
+            val response = backend.uploadStorageImage(
+                kind = kind,
+                photoId = photoId,
+                imageId = imageId,
+                jobId = jobId,
+                file = filePart
+            )
+            val url = response.url.trim()
+            if (!url.startsWith("https://")) {
+                throw IllegalStateException("Firebase Storage no devolvió una URL válida.")
+            }
+            return url
         } catch (e: Exception) {
-            Log.e("FirebaseService", "Error uploading work photo to Firebase Storage: ${e.localizedMessage}")
-            // No guardar base64/content:// original ni imágenes de relleno.
+            Log.e("FirebaseService", "Error uploading image via backend: ${e.javaClass.simpleName}")
             throw e
         }
     }
 
-    /**
-     * Upload chat image.
-     */
-    suspend fun uploadChatImage(jobId: String, imageId: String, photoBytes: ByteArray): String {
-        Log.d("FirebaseService", "Uploading chat image for job: $jobId to Firebase Storage.")
-        if (!isFirebaseInitialized()) {
-            throw IllegalStateException("Firebase Storage no disponible. No se pudo subir la imagen.")
-        }
-        try {
-            val storageRef = FirebaseStorage.getInstance().reference
-            val photoRef = storageRef.child("chat_images/${jobId}_${imageId}.jpg")
-            photoRef.putBytes(photoBytes).awaitTask()
-            val downloadUrl = photoRef.downloadUrl.awaitTask()
-            return downloadUrl.toString()
-        } catch (e: Exception) {
-            Log.e("FirebaseService", "Error uploading chat image to Firebase Storage: ${e.localizedMessage}")
-            // Fail-closed: nunca enviar base64 ni URLs externas al backend.
-            throw e
-        }
-    }
+    /** Sube una foto de portafolio. `userId` lo deriva el backend del JWT. */
+    suspend fun uploadWorkPhoto(userId: String, photoId: String, photoBytes: ByteArray): String =
+        uploadImageViaBackend(
+            kind = "work",
+            photoId = photoId,
+            photoBytes = photoBytes
+        )
 
-    /**
-     * Upload user's avatar profile photo.
-     * Simulated as uploading files to Firebase Storage: `gs://ofreceya-jobs/profiles/{userId}_avatar.jpg`
-     */
-    suspend fun uploadProfilePhoto(userId: String, photoBytes: ByteArray): String {
-        Log.d("FirebaseService", "Uploading profile photo for user: $userId to Firebase Storage.")
+    /** Sube una imagen de chat; `jobId` exige participación server-side. */
+    suspend fun uploadChatImage(jobId: String, imageId: String, photoBytes: ByteArray): String =
+        uploadImageViaBackend(
+            kind = "chat",
+            imageId = imageId,
+            jobId = jobId,
+            photoBytes = photoBytes
+        )
 
-        if (!isFirebaseInitialized()) {
-            throw IllegalStateException("Firebase Storage no disponible. No se pudo subir la foto.")
-        }
-        try {
-            val storageRef = FirebaseStorage.getInstance().reference
-            val photoRef = storageRef.child("profiles/${userId}_avatar.jpg")
-            photoRef.putBytes(photoBytes).awaitTask()
-            val downloadUrl = photoRef.downloadUrl.awaitTask()
-            return downloadUrl.toString()
-        } catch (e: Exception) {
-            Log.e("FirebaseService", "Error uploading profile photo to Firebase Storage: ${e.localizedMessage}")
-            throw e
-        }
-    }
+    /** Sube el avatar. `userId` lo deriva el backend del JWT. */
+    suspend fun uploadProfilePhoto(userId: String, photoBytes: ByteArray): String =
+        uploadImageViaBackend(
+            kind = "profile",
+            photoBytes = photoBytes
+        )
 
 }

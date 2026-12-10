@@ -55,9 +55,9 @@ fun directDraftJobId(proId: String): String = "draft_direct_$proId"
 open class SharedViewModel(application: Application) : AndroidViewModel(application) {
 
     protected val database = AppDatabase.getDatabase(application)
-    val firebaseService = FirebaseService()
     val tokenStore = com.galibu.core.data.AppGraph.tokenStore(application)
     val apiService: ApiService = ApiClient.authedService(tokenStore)
+    val firebaseService = FirebaseService(apiService)
 
     /**
      * Repositorio único del proceso (ver [com.galibu.core.data.AppGraph]).
@@ -627,7 +627,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 val finalPhone = phone.ifBlank { currentUser.value?.phone ?: "" }                
                 var finalPhotoUrl = profilePhotoUrl
                 val currentUserId = currentUser.value?.id ?: "unknown"
-                if (!profilePhotoUrl.isNullOrEmpty() && !profilePhotoUrl.startsWith("http")) {
+                if (!profilePhotoUrl.isNullOrEmpty() && !isFirebaseStorageUrl(profilePhotoUrl)) {
                     try {
                         val bytes = when {
                             profilePhotoUrl.startsWith("data:image") -> {
@@ -641,6 +641,12 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                                 val uri = profilePhotoUrl.toUri()
                                 getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes() }
                             }
+                            profilePhotoUrl.startsWith("http://") || profilePhotoUrl.startsWith("https://") -> {
+                                val connection = java.net.URL(profilePhotoUrl).openConnection() as java.net.HttpURLConnection
+                                connection.connectTimeout = 5000
+                                connection.readTimeout = 5000
+                                try { connection.inputStream.use { it.readBytes() } } finally { connection.disconnect() }
+                            }
                             else -> {
                                 val file = java.io.File(profilePhotoUrl)
                                 if (file.exists()) file.readBytes() else null
@@ -650,7 +656,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                         val uploadedUrl = firebaseService.uploadProfilePhoto(currentUserId, bytes)
                         finalPhotoUrl = uploadedUrl
                     } catch (e: Exception) {
-                        Log.e("SharedViewModel", "Error reading/uploading chosen image: ${e.localizedMessage}")
+                        Log.e("SharedViewModel", "Error reading/uploading chosen image: ${e.javaClass.simpleName}")
                         showSnackbar("No se pudo subir la foto. Inténtalo de nuevo.")
                         return@launch
                     }
@@ -695,17 +701,21 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    private fun isFirebaseStorageUrl(value: String): Boolean =
+        value.startsWith("https://firebasestorage.googleapis.com/") ||
+            value.startsWith("https://storage.googleapis.com/")
+
     /**
      * Sube las fotos nuevas del portafolio (data URI, content:// o file://) y
-     * conserva las que ya son URL. Si una subida falla, no se envía el valor
-     * original local/base64 al backend.
+     * conserva sólo URLs Firebase Storage. Si una subida falla, no se envía el
+     * valor original local/base64 al backend.
      */
     private suspend fun uploadPortfolioPhotos(userId: String, photos: List<String>): List<String> {
         val uploaded = mutableListOf<String>()
         photos.forEachIndexed { index, photo ->
             val value = photo.trim()
             if (value.isBlank()) return@forEachIndexed
-            if (value.startsWith("https://")) {
+            if (isFirebaseStorageUrl(value)) {
                 uploaded.add(value)
                 return@forEachIndexed
             }
@@ -724,13 +734,19 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                             .openInputStream(value.toUri())
                             ?.use { it.readBytes() }
                     }
+                    value.startsWith("http://") || value.startsWith("https://") -> {
+                        val connection = java.net.URL(value).openConnection() as java.net.HttpURLConnection
+                        connection.connectTimeout = 5000
+                        connection.readTimeout = 5000
+                        try { connection.inputStream.use { it.readBytes() } } finally { connection.disconnect() }
+                    }
                     else -> {
                         val file = java.io.File(value)
                         if (file.exists()) file.readBytes() else null
                     }
                 }
             } catch (e: Exception) {
-                Log.e("SharedViewModel", "No se pudo leer la foto ${index + 1} del portafolio: ${e.localizedMessage}")
+                Log.e("SharedViewModel", "No se pudo leer la foto ${index + 1} del portafolio: ${e.javaClass.simpleName}")
                 null
             }
 

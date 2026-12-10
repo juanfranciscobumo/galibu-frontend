@@ -322,13 +322,14 @@ object AppGraph {
     private fun build(application: Application): GalibuRepository {
         val database = AppDatabase.getDatabase(application)
         val tokenStore = tokenStore(application)
+        val apiService = ApiClient.authedService(tokenStore)
         return GalibuRepository(
             userProfileDao = database.userProfileDao(),
             jobRequestDao = database.jobRequestDao(),
             chatMessageDao = database.chatMessageDao(),
             notificationDao = database.appNotificationDao(),
-            firebaseService = FirebaseService(),
-            apiService = ApiClient.authedService(tokenStore),
+            firebaseService = FirebaseService(apiService),
+            apiService = apiService,
             tokenStore = tokenStore
         )
     }

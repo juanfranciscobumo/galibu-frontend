@@ -652,13 +652,13 @@ fun ProfessionalDashboardScreen(
                         municipality = "Rionegro",
                         department = "Antioquia",
                         address = clientAddr,
-                        profilePhotoUrl = "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop",
+                        profilePhotoUrl = "",
                         createdAt = System.currentTimeMillis() - 86400000L * 400
                     )
                     viewModel.repository.updateUserDirectly(user)
                 } else if (user.profilePhotoUrl.isNullOrEmpty()) {
                     // Ensure profilePhotoUrl is never empty for clients
-                    user = user.copy(profilePhotoUrl = "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop")
+                    user = user.copy(profilePhotoUrl = "")
                     viewModel.repository.updateUserDirectly(user)
                 }
                 selectedClientProfile = user

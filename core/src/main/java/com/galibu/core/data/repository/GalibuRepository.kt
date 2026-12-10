@@ -597,26 +597,22 @@ class GalibuRepository(
         // capability is explicit from the Profile menu.
         var target: UserProfile? = backendUser
 
-        // Upload work photos if we have a context
+        // Sólo Firebase Storage; nunca reenviar base64/content/file/http originales.
         var workPhotosCsv: String? = null
-        if (role == "PROFESSIONAL" && customWorkPhotos.isNotEmpty() && context != null) {
+        if (role == "PROFESSIONAL" && customWorkPhotos.isNotEmpty()) {
             val uploadedWorkPhotos = mutableListOf<String>()
             customWorkPhotos.forEachIndexed { index, uriStr ->
-                if (uriStr.startsWith("content://") || uriStr.startsWith("file://")) {
-                    try {
-                        val uri = uriStr.toUri()
-                        val inputStream = context.contentResolver.openInputStream(uri)
-                        val bytes = inputStream?.readBytes()
-                        inputStream?.close()
-                                if (bytes != null) {
-                                    val url = firebaseService.uploadWorkPhoto(backendUser.id, "google_work_$index", bytes)
-                                    uploadedWorkPhotos.add(url)
-                                }
-                    } catch (e: Exception) {
-                        Log.e("GalibuRepository", "Error uploading google work photo $index: ${e.localizedMessage}")
-                    }
-                } else {
-                    uploadedWorkPhotos.add(uriStr)
+                val value = uriStr.trim()
+                if (value.isBlank()) return@forEachIndexed
+                if (isFirebaseStorageUrl(value)) {
+                    uploadedWorkPhotos.add(value)
+                    return@forEachIndexed
+                }
+                try {
+                    val url = uploadWorkPhotoFromSource(context, value, backendUser.id, "google_work_$index")
+                    if (url != null) uploadedWorkPhotos.add(url)
+                } catch (e: Exception) {
+                    Log.e("GalibuRepository", "Error uploading google work photo $index: ${e.javaClass.simpleName}")
                 }
             }
             workPhotosCsv = if (uploadedWorkPhotos.isNotEmpty()) uploadedWorkPhotos.joinToString("|") else null
@@ -625,15 +621,17 @@ class GalibuRepository(
         if (target != null) {
             // El backend ya resolvió la expansión de rol; se usa el rol real.
             val targetRole = target.role
-            val finalPhotoUrl = if ((targetRole == "CLIENT" || targetRole == "BOTH") && context != null && !avatarUrl.isNullOrEmpty()) {
-                val defaultPhoto = if (targetRole == "CLIENT") {
-                    "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop"
-                } else {
-                    "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&h=150&fit=crop"
+            val requestedAvatar = avatarUrl?.trim().orEmpty()
+            val finalPhotoUrl = when {
+                requestedAvatar.isEmpty() -> target.profilePhotoUrl
+                isFirebaseStorageUrl(requestedAvatar) -> requestedAvatar
+                targetRole == "CLIENT" || targetRole == "BOTH" -> try {
+                    uploadProfilePhotoFromSource(context, requestedAvatar, backendUser.id) ?: target.profilePhotoUrl
+                } catch (e: Exception) {
+                    Log.e("GalibuRepository", "Error uploading profile photo: ${e.javaClass.simpleName}")
+                    target.profilePhotoUrl
                 }
-                processProfilePhotoToBase64(context, avatarUrl, defaultPhoto)
-            } else {
-                avatarUrl ?: target.profilePhotoUrl
+                else -> target.profilePhotoUrl
             }
             val updatedUser = target.copy(
                 id = target.id,
@@ -755,64 +753,34 @@ class GalibuRepository(
         setCurrentUser(base)
         userProfileDao.insertUser(base)
 
-        val defaultPhoto = if (role == "CLIENT") {
-            "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop"
-        } else {
-            "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&h=150&fit=crop"
-        }
-
-        var uploadedPhotoUrl = profilePhotoUrl
-        if (uploadedPhotoUrl.isNullOrEmpty()) {
-            uploadedPhotoUrl = defaultPhoto
-        }
-
-        if (role == "CLIENT") {
-            uploadedPhotoUrl = processProfilePhotoToBase64(context, uploadedPhotoUrl, defaultPhoto)
-        } else {
-            if (!uploadedPhotoUrl.isNullOrEmpty() && uploadedPhotoUrl.startsWith("http")) {
-                val base64 = com.galibu.core.ui.utils.ImageUtils.downloadUrlToBase64(uploadedPhotoUrl)
-                if (base64 != null) {
-                    uploadedPhotoUrl = base64
-                }
-            } else if (!uploadedPhotoUrl.isNullOrEmpty() && !uploadedPhotoUrl.startsWith("data:image")) {
+        // Fotos: nunca conservar base64/content/file/http originales ni Unsplash.
+        val requestedPhoto = profilePhotoUrl?.trim().orEmpty()
+        var uploadedPhotoUrl: String? = null
+        if (requestedPhoto.isNotEmpty()) {
+            if (isFirebaseStorageUrl(requestedPhoto)) {
+                uploadedPhotoUrl = requestedPhoto
+            } else {
                 try {
-                    val bytes = if (uploadedPhotoUrl.startsWith("content://") || uploadedPhotoUrl.startsWith("file://")) {
-                        val uri = uploadedPhotoUrl.toUri()
-                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    } else {
-                        val file = java.io.File(uploadedPhotoUrl)
-                        if (file.exists()) file.readBytes() else null
-                    }
-                    if (bytes != null) {
-                        uploadedPhotoUrl = firebaseService.uploadProfilePhoto(finalId, bytes)
-                    }
+                    uploadedPhotoUrl = uploadProfilePhotoFromSource(context, requestedPhoto, finalId)
                 } catch (e: Exception) {
-                    Log.e("GalibuRepository", "Error uploading photo with final authorized UID: ${e.localizedMessage}")
+                    Log.e("GalibuRepository", "Error uploading profile photo: ${e.javaClass.simpleName}")
                 }
             }
         }
 
-        // Upload work photos
         val uploadedWorkPhotos = mutableListOf<String>()
         workPhotos.forEachIndexed { index, uriStr ->
-            if (uriStr.isNotBlank() && !uriStr.startsWith("http") && !uriStr.startsWith("data:image")) {
-                try {
-                    val bytes = if (uriStr.startsWith("content://") || uriStr.startsWith("file://")) {
-                            val uri = uriStr.toUri()
-                            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    } else {
-                        val file = java.io.File(uriStr)
-                        if (file.exists()) file.readBytes() else null
-                    }
-                    if (bytes != null) {
-                        val url = firebaseService.uploadWorkPhoto(finalId, "work_$index", bytes)
-                        uploadedWorkPhotos.add(url)
-                    }
-                } catch (e: Exception) {
-                    Log.e("GalibuRepository", "Error uploading work photo $index: ${e.localizedMessage}")
-                }
-            } else {
-                uploadedWorkPhotos.add(uriStr)
+            val value = uriStr.trim()
+            if (value.isBlank()) return@forEachIndexed
+            if (isFirebaseStorageUrl(value)) {
+                uploadedWorkPhotos.add(value)
+                return@forEachIndexed
+            }
+            try {
+                val url = uploadWorkPhotoFromSource(context, value, finalId, "work_$index")
+                if (url != null) uploadedWorkPhotos.add(url)
+            } catch (e: Exception) {
+                Log.e("GalibuRepository", "Error uploading work photo $index: ${e.javaClass.simpleName}")
             }
         }
         val workPhotosCsv = if (uploadedWorkPhotos.isNotEmpty()) uploadedWorkPhotos.joinToString("|") else null
@@ -1401,40 +1369,27 @@ class GalibuRepository(
         return null
     }
 
-    suspend fun createJobRequest(category: String, title: String, description: String, budget: Double, address: String, department: String = "Bogotá D.C.", municipality: String = "Bogotá", suggestedPrice: Double? = null, professionalId: String? = null, professionalName: String? = null, source: String = "PUBLISH", photos: List<String>? = null) = withContext(Dispatchers.IO) {
+    suspend fun createJobRequest(category: String, title: String, description: String, budget: Double, address: String, department: String = "Bogotá D.C.", municipality: String = "Bogotá", suggestedPrice: Double? = null, professionalId: String? = null, professionalName: String? = null, source: String = "PUBLISH", photos: List<String>? = null, context: Context? = null) = withContext(Dispatchers.IO) {
         RequestTrace.withTransaction {
             val user = _currentUser.value ?: return@withTransaction
 
-            // Sube las fotos adjuntas (data URIs) y conserva las que ya son URL.
+            // Fotos de solicitud: backend-issued Firebase Storage; no LONGTEXT base64.
             val finalPhotos = photos?.let { list ->
                 val uploaded = mutableListOf<String>()
                 list.forEachIndexed { index, photo ->
                     val value = photo.trim()
                     if (value.isBlank()) return@forEachIndexed
-                    if (value.startsWith("http://") || value.startsWith("https://")) {
+                    if (isFirebaseStorageUrl(value)) {
                         uploaded.add(value)
                         return@forEachIndexed
                     }
-                    val bytes = if (value.startsWith("data:image")) {
-                        try {
-                            val comma = value.indexOf(',')
-                            if (comma == -1) null
-                            else android.util.Base64.decode(value.substring(comma + 1), android.util.Base64.DEFAULT)
-                        } catch (e: Exception) {
-                            null
-                        }
-                    } else {
-                        null
-                    }
-                    if (bytes == null) {
-                        uploaded.add(value)
-                        return@forEachIndexed
-                    }
-                    // Las fotos se guardan como data URIs base64 directamente en el
-                    // backend (columna LONGTEXT), evitando la dependencia de
-                    // Firebase Storage (que puede no estar disponible) y el ruido
-                    // de errores 404. No se sube a Firebase.
-                    uploaded.add(value)
+                    val url = uploadWorkPhotoFromSource(
+                        context = context,
+                        source = value,
+                        userId = user.id,
+                        photoId = "job_${System.currentTimeMillis()}_$index"
+                    ) ?: error("No se pudo leer/procesar la foto ${index + 1}")
+                    uploaded.add(url)
                 }
                 uploaded
             }
@@ -2011,30 +1966,56 @@ class GalibuRepository(
         AppTelemetry.event("job.delete", mapOf("jobId" to jobId))
     }
 
-    private suspend fun processProfilePhotoToBase64(context: Context, photoUrl: String?, defaultPhoto: String): String {
-        val targetUrl = if (photoUrl.isNullOrEmpty()) defaultPhoto else photoUrl
-        
-        if (targetUrl.startsWith("data:image/")) {
-            return targetUrl
-        }
-        
-        if (targetUrl.startsWith("http")) {
-            val base64 = com.galibu.core.ui.utils.ImageUtils.downloadUrlToBase64(targetUrl)
-            return base64 ?: targetUrl
-        }
-        
-        if (targetUrl.startsWith("content://") || targetUrl.startsWith("file://")) {
-            return try {
-                val uri = targetUrl.toUri()
-                val base64 = com.galibu.core.ui.utils.ImageUtils.uriToBase64(context, uri)
-                base64 ?: targetUrl
-            } catch (e: Exception) {
-                targetUrl
+    private suspend fun uploadProfilePhotoFromSource(context: Context?, source: String, userId: String): String? {
+        val value = source.trim()
+        if (value.isBlank()) return null
+        if (isFirebaseStorageUrl(value)) return value
+        val bytes = readImageBytes(context, value) ?: return null
+        return firebaseService.uploadProfilePhoto(userId, bytes)
+    }
+
+    private suspend fun uploadWorkPhotoFromSource(context: Context?, source: String, userId: String, photoId: String): String? {
+        val value = source.trim()
+        if (value.isBlank()) return null
+        if (isFirebaseStorageUrl(value)) return value
+        val bytes = readImageBytes(context, value) ?: return null
+        return firebaseService.uploadWorkPhoto(userId, photoId, bytes)
+    }
+
+    private fun isFirebaseStorageUrl(value: String): Boolean =
+        value.startsWith("https://firebasestorage.googleapis.com/") ||
+            value.startsWith("https://storage.googleapis.com/")
+
+    /** Lee sólo temporalmente bytes; nunca reenvía la URL local ni base64 original. */
+    private suspend fun readImageBytes(context: Context?, source: String): ByteArray? = withContext(Dispatchers.IO) {
+        try {
+            val bytes = when {
+                source.startsWith("data:image") -> {
+                    val comma = source.indexOf(',')
+                    if (comma == -1) null else android.util.Base64.decode(source.substring(comma + 1), android.util.Base64.DEFAULT)
+                }
+                source.startsWith("content://") || source.startsWith("file://") -> {
+                    val uri = source.toUri()
+                    context?.contentResolver?.openInputStream(uri)?.use { it.readBytes() }
+                }
+                source.startsWith("http://") || source.startsWith("https://") -> {
+                    val connection = java.net.URL(source).openConnection() as java.net.HttpURLConnection
+                    connection.connectTimeout = 5000
+                    connection.readTimeout = 5000
+                    try { connection.inputStream.use { it.readBytes() } } finally { connection.disconnect() }
+                }
+                else -> {
+                    val file = java.io.File(source)
+                    if (file.exists()) file.readBytes() else null
+                }
             }
+            if (bytes == null || bytes.isEmpty()) return@withContext null
+            if (bytes.size > 10 * 1024 * 1024) error("Imagen demasiado grande")
+            bytes
+        } catch (e: Exception) {
+            Log.e("GalibuRepository", "No se pudo leer la imagen: ${e.javaClass.simpleName}")
+            null
         }
-        
-        val base64 = com.galibu.core.ui.utils.ImageUtils.filePathToBase64(targetUrl)
-        return base64 ?: targetUrl
     }
 }
 

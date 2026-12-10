@@ -3,12 +3,15 @@ package com.galibu.core.data.remote
 import com.galibu.core.data.model.ChatMessage
 import com.galibu.core.data.model.JobRequest
 import com.galibu.core.data.model.UserProfile
+import okhttp3.MultipartBody
 import retrofit2.Call
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -174,6 +177,17 @@ interface ApiService {
     @DELETE("jobs/{jobId}/chats/{messageId}")
     suspend fun deleteChat(@Path("jobId") jobId: String, @Path("messageId") messageId: String)
 
+    // Fotos: el backend valida, almacena y construye la URL de Firebase Storage.
+    @Multipart
+    @POST("storage/upload")
+    suspend fun uploadStorageImage(
+        @Query("kind") kind: String,
+        @Query("photoId") photoId: String? = null,
+        @Query("imageId") imageId: String? = null,
+        @Query("jobId") jobId: String? = null,
+        @Part file: MultipartBody.Part
+    ): StorageUploadResponse
+
     // Soporte (chat de ayuda con el equipo de Bues App)
     @GET("support/conversation")
     suspend fun supportConversation(): SupportConversationDto
@@ -204,6 +218,12 @@ interface ApiService {
     @DELETE("devices/token")
     suspend fun removeDeviceToken(@Body req: DeviceTokenRequestDto)
 }
+
+data class StorageUploadResponse(
+    val url: String = "",
+    val path: String = "",
+    val contentType: String = ""
+)
 
 /** Synchronous variant used by the token authenticator (own bare client, no auth loop). */
 interface AuthRefreshApi {

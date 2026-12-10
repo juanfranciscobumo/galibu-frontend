@@ -334,15 +334,7 @@ fun ChatAndPaymentsScreen(
     val otherUserPhotoUrl = remember(otherUserProfile, job, activeRole) {
         val otherUserId = if (activeRole == "CLIENT") job?.professionalId else job?.clientId
         val dbPhoto = otherUserProfile?.profilePhotoUrl
-        if (!dbPhoto.isNullOrEmpty()) {
-            dbPhoto
-        } else {
-            when (otherUserId) {
-                "bot_carlos" -> "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&h=150&fit=crop"
-                "bot_ana" -> "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop"
-                else -> null
-            }
-        }
+        if (!dbPhoto.isNullOrEmpty()) dbPhoto else null
     }
 
     Column(
