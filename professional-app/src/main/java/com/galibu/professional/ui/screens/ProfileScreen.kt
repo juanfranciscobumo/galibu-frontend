@@ -292,7 +292,6 @@ fun ProfileScreen(
                 )
                 showSuccessMessage = "Foto de perfil actualizada correctamente"
             } catch (e: Exception) {
-                e.printStackTrace()
                 viewModel.showSnackbar("Error al guardar la foto de la cámara. Inténtalo de nuevo.")
             }
         }

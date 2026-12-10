@@ -36,7 +36,7 @@ class FirebaseService {
         try {
             FirebaseAuth.getInstance()
         } catch (e: Exception) {
-            Log.e("FirebaseService", "Instancia Firebase no inicializada (falta google-services.json o inicializar FirebaseApp). Se usará simulador local.", e)
+            Log.e("FirebaseService", "Instancia Firebase no inicializada: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -100,7 +100,7 @@ class FirebaseService {
         try {
             auth?.signOut()
         } catch (e: Exception) {
-            Log.e("FirebaseService", "Error al cerrar sesión de Firebase Auth", e)
+            Log.e("FirebaseService", "Error al cerrar sesión de Firebase Auth: ${e.javaClass.simpleName}")
         }
     }
 

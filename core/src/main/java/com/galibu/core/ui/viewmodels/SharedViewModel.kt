@@ -9,7 +9,6 @@ import com.galibu.core.data.local.AppDatabase
 import com.galibu.core.data.firebase.FirebaseService
 import com.galibu.core.data.remote.ApiClient
 import com.galibu.core.data.remote.ApiService
-import com.galibu.core.data.remote.SharedPrefsTokenStorage
 import com.galibu.core.data.remote.TokenStore
 import com.galibu.core.data.model.*
 import com.galibu.core.data.repository.GalibuRepository

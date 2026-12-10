@@ -4095,7 +4095,7 @@ fun EditProfileScreen(
                 val base64Str = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
                 photoUri = "data:image/jpeg;base64,$base64Str"
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.e("ClientDashboardScreen", "Error de cámara: ${e.javaClass.simpleName}")
             }
         }
     }
@@ -4107,7 +4107,7 @@ fun EditProfileScreen(
             try {
                 cameraLauncher.launch(null)
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.e("ClientDashboardScreen", "Error de cámara: ${e.javaClass.simpleName}")
             }
         }
     }
@@ -4118,7 +4118,7 @@ fun EditProfileScreen(
             try {
                 cameraLauncher.launch(null)
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.e("ClientDashboardScreen", "Error de cámara: ${e.javaClass.simpleName}")
             }
         } else {
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)

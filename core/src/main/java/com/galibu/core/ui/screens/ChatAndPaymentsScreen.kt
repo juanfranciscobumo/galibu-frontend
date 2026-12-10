@@ -120,7 +120,7 @@ fun ChatAndPaymentsScreen(
                     viewModel.sendImageMessage(bytes)
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                viewModel.showSnackbar("No se pudo adjuntar la imagen. Inténtalo de nuevo.")
             }
         }
     }
@@ -136,7 +136,6 @@ fun ChatAndPaymentsScreen(
                 messageSentInChat = true
                 viewModel.sendImageMessage(bytes)
             } catch (e: Exception) {
-                e.printStackTrace()
                 viewModel.showSnackbar("No se pudo enviar la foto. Inténtalo de nuevo.")
             }
         },

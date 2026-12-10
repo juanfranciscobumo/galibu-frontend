@@ -1,32 +1,11 @@
 package com.galibu.core.data.remote
 
-import android.content.Context
 
 interface TokenStorage {
     fun save(accessToken: String, refreshToken: String)
     fun accessToken(): String?
     fun refreshToken(): String?
     fun clear()
-}
-
-class SharedPrefsTokenStorage(context: Context) : TokenStorage {
-    private val prefs = context.applicationContext
-        .getSharedPreferences("galibu_auth", Context.MODE_PRIVATE)
-
-    override fun save(accessToken: String, refreshToken: String) {
-        prefs.edit()
-            .putString("access_token", accessToken)
-            .putString("refresh_token", refreshToken)
-            .apply()
-    }
-
-    override fun accessToken(): String? = prefs.getString("access_token", null)
-
-    override fun refreshToken(): String? = prefs.getString("refresh_token", null)
-
-    override fun clear() {
-        prefs.edit().clear().apply()
-    }
 }
 
 class InMemoryTokenStorage : TokenStorage {

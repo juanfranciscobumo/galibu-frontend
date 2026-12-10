@@ -11,7 +11,7 @@ class MyApplication : Application() {
             FirebaseApp.initializeApp(this)
             Log.d("MyApplication", "Firebase inicializado desde MyApplication")
         } catch (e: Exception) {
-            Log.e("MyApplication", "Error inicializando Firebase en MyApplication", e)
+            Log.e("MyApplication", "Error inicializando Firebase en MyApplication: ${e.javaClass.simpleName}")
         }
     }
 }

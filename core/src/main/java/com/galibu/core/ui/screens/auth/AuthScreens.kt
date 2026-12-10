@@ -347,7 +347,6 @@ fun AuthScreen(
                 val base64Str = android.util.Base64.encodeToString(compressedBytes, android.util.Base64.NO_WRAP)
                 signupPhotoUri = "data:image/jpeg;base64,$base64Str"
             } catch (e: Exception) {
-                e.printStackTrace()
                 viewModel.showAlert("Aviso", "Error al guardar foto de la cámara")
             }
         }
@@ -497,7 +496,7 @@ fun AuthScreen(
                     showErrorDialog = true
                 }
             } catch (e: ApiException) {
-                Log.e("AuthScreen", "Google Sign-In ApiException: ${e.statusCode}", e)
+                Log.e("AuthScreen", "Google Sign-In ApiException status=${e.statusCode}")
                 
                 if (e.statusCode == 12501) {
                     Log.d("AuthScreen", "Google Sign-In cancelado por el usuario (12501)")
@@ -531,7 +530,7 @@ fun AuthScreen(
                 googleSignInLauncher.launch(signInIntent)
             }
         } catch (e: Exception) {
-            Log.e("AuthScreen", "Error launching Google Sign-In", e)
+            Log.e("AuthScreen", "Error launching Google Sign-In: ${e.javaClass.simpleName}")
             errorMessage = "Google Sign-In no disponible en este dispositivo."
         }
     }
