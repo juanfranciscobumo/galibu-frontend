@@ -385,14 +385,16 @@ fun AuthScreen(
         }
     }
 
-    // Fotos de trabajos: galería o cámara
+    // Fotos de trabajos: galería múltiple o cámara.
     var showWorkPhotoSourceDialog by remember { mutableStateOf(false) }
     val workPhotoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
-            val base64 = ImageUtils.uriToBase64(context, uri)
-            workPhotos.add(base64 ?: uri.toString())
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            for (uri in uris) {
+                val base64 = ImageUtils.uriToBase64(context, uri)
+                workPhotos.add(base64 ?: uri.toString())
+            }
         }
     }
 
@@ -679,7 +681,8 @@ fun AuthScreen(
             onDismiss = { showWorkPhotoSourceDialog = false },
             onGallerySelected = {
                 showWorkPhotoSourceDialog = false
-                workPhotoPickerLauncher.launch("image/*")
+                // Permite elegir varias imágenes de la galería de una sola vez.
+                workPhotoPickerLauncher.launch(arrayOf("image/*"))
             },
             onCameraSelected = {
                 showWorkPhotoSourceDialog = false
@@ -1660,7 +1663,7 @@ private fun RegistrationContent(
 
                     // Work photos option (Image 7)
                     Text(
-                        text = "Fotos de tus trabajos (opcional)",
+                        text = "Fotos de tus trabajos (opcional). Puedes elegir varias fotos.",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = textMain,
