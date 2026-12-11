@@ -131,6 +131,18 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         _isGlobalLoading.value = false
     }
 
+    /** Reset de sesión seguro: ningún overlay/role/alert/selección puede bloquear la siguiente cuenta. */
+    fun resetSessionState() {
+        _isGlobalLoading.value = false
+        _globalLoadingMessage.value = "Cargando..."
+        _globalAlert.value = null
+        appRole = null
+        _activeRole.value = null
+        _selectedJobId.value = null
+        _pendingApplyJobId.value = null
+        modePrefs.edit().remove("last_mode").apply()
+    }
+
     data class GlobalAlert(
         val title: String,
         val message: String,
@@ -960,12 +972,10 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                     Log.e("SharedViewModel", "removeDeviceToken falló: ${e.localizedMessage}")
                 }
                 repository.logout()
+                resetSessionState()
                 _selectedJobId.value = null
                 _pendingApplyJobId.value = null
-                _activeRole.value = null
-                appRole = null
                 com.galibu.core.data.AppGraph.activeBannerNotification.value = null
-                modePrefs.edit().remove("last_mode").apply()
             } catch (e: Exception) {
                 Log.e("SharedViewModel", "Falla al cerrar sesión: ${e.localizedMessage}")
                 showError("No se pudo cerrar la sesión. Verifica tu conexión e inténtalo nuevamente.")

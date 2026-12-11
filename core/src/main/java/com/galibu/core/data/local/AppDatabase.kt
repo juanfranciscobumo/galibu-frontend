@@ -15,7 +15,7 @@ import com.galibu.core.data.model.*
         ChatMessage::class,
         AppNotification::class
     ],
-    version = 25,
+    version = 26,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -212,6 +212,26 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v25 -> v26: rescata filas version25 + `photos` original/oversized.
+         * Las condiciones `LIKE` sólo devuelven ids internamente; no cargan la
+         * columna gigante en un `CursorWindow`.
+         */
+        private val MIGRATION_25_26 = object : Migration(25, 26) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE job_requests SET photos = NULL WHERE photos IS NOT NULL AND (" +
+                        "length(photos) > 900000 " +
+                        "OR photos LIKE '%data:image%' " +
+                        "OR photos LIKE '%base64%' " +
+                        "OR photos LIKE '%content://%' " +
+                        "OR photos LIKE '%file://%' " +
+                        "OR photos LIKE '%http://%'" +
+                        ")"
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -232,7 +252,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_21_22,
                     MIGRATION_22_23,
                     MIGRATION_23_24,
-                    MIGRATION_24_25
+                    MIGRATION_24_25,
+                    MIGRATION_25_26
                 )
                 .fallbackToDestructiveMigration(true)
                 .build()

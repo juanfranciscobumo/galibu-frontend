@@ -33,6 +33,8 @@ import com.galibu.core.data.remote.RequestTrace
 import com.galibu.core.data.telemetry.AppTelemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,7 +70,7 @@ class GalibuRepository(
     private val _currentUser = MutableStateFlow<UserProfile?>(null)
     val currentUser = _currentUser.asStateFlow()
 
-    private val repositoryScope = CoroutineScope(Dispatchers.IO)
+    private var repositoryScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     // Track job IDs that were recently modified locally to prevent sync race conditions
     private val locallyModifiedJobIds = mutableSetOf<String>()
@@ -1053,6 +1055,10 @@ class GalibuRepository(
         } catch (e: Exception) {
             Log.w("GalibuRepository", "No se pudo revocar sesión en backend: ${e.localizedMessage}")
         }
+        // No permitir que jobs async de A sobrescriban session B.
+        repositoryScope.cancel()
+        repositoryScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        lastRefreshJobsMs = 0L
         tokenStore.clear()
         firebaseService.firebaseSignOut()
         

@@ -173,12 +173,20 @@ data class JobRequest(
  */
 fun sanitizePhotosForRoom(photos: String?, maxChars: Int = 900_000): String? {
     if (photos.isNullOrBlank()) return null
-    if (photos.length <= maxChars) return photos
+    val limit = maxChars.coerceAtLeast(1)
     val kept = StringBuilder()
     for (raw in photos.split('|')) {
         val value = raw.trim()
         if (value.isEmpty()) continue
-        if (kept.length + value.length + 1 > maxChars) continue
+        // Nunca persistir originales locales/base64; el backend conserva original.
+        if (value.startsWith("data:image") ||
+            value.startsWith("base64", ignoreCase = true) ||
+            value.startsWith("content://") ||
+            value.startsWith("file://") ||
+            value.startsWith("http://")
+        ) continue
+        if (value.length > limit) continue
+        if (kept.length + value.length + 1 > limit) continue
         if (kept.isNotEmpty()) kept.append('|')
         kept.append(value)
     }

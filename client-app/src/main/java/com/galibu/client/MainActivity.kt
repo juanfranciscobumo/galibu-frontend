@@ -158,6 +158,26 @@ class MainActivity : ComponentActivity() {
                 var currentRoute by rememberSaveable { mutableStateOf("AUTH") }
                 var selectedTab by rememberSaveable { mutableStateOf("HOME") }
 
+                // Cambio A→logout→B / A→B: nunca conservar overlays, route, selection,
+                // chat o preferencias del usuario anterior. Los IDs son locales de sesión.
+                LaunchedEffect(currentUser?.id) {
+                    viewModel.hideLoading()
+                    proViewModel.hideLoading()
+                    viewModel.dismissAlert()
+                    proViewModel.dismissAlert()
+                    pendingOpenJobId.value = null
+                    pendingDetailJobId = null
+                    pendingProfessionalId = null
+                    chatIsDirectConsult = false
+                    returnToInicioSignal = 0
+                    selectedTab = "HOME"
+                    if (currentUser == null) {
+                        currentRoute = "AUTH"
+                        viewModel.resetSessionState()
+                        proViewModel.resetSessionState()
+                    }
+                }
+
                 // Único punto de entrada del cambio de modo. Mantiene los dos
                 // ViewModels alineados con el modo activo y enruta al dashboard.
                 // El destino se resuelve contra la capacidad real de la cuenta:
@@ -278,18 +298,21 @@ class MainActivity : ComponentActivity() {
                                 Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
                                     if (activeRole == "PROFESSIONAL") {
                                         when (currentRoute) {
-                                            "AUTH" -> AuthScreen(
-                                                viewModel = proViewModel,
-                                                logoResId = com.galibu.professional.R.drawable.img_splash_logo,
-                                                googleIconResId = com.galibu.professional.R.drawable.ic_google,
-                                                onAuthSuccess = { currentRoute = "PROFESSIONAL_DASHBOARD" }
-                                            )
+                                            "AUTH" -> androidx.compose.runtime.key(currentUser?.id ?: "signed-out") {
+                                                AuthScreen(
+                                                    viewModel = proViewModel,
+                                                    logoResId = com.galibu.professional.R.drawable.img_splash_logo,
+                                                    googleIconResId = com.galibu.professional.R.drawable.ic_google,
+                                                    onAuthSuccess = { currentRoute = "PROFESSIONAL_DASHBOARD" }
+                                                )
+                                            }
                                             "PROFESSIONAL_DASHBOARD", "CHAT" -> {
                                                 // Se mantiene el dashboard (y su detalle) compuesto
                                                 // mientras el chat se superpone, para que al volver
                                                 // no se pierda el estado ni haya flash del Inicio.
                                                 Box(modifier = Modifier.fillMaxSize()) {
-                                                    ProfessionalDashboardScreen(
+                                                    androidx.compose.runtime.key(currentUser?.id ?: "signed-out") {
+                                                        ProfessionalDashboardScreen(
                                                         viewModel = proViewModel,
                                                         pendingDetailJobId = pendingDetailJobId,
                                                         returnToInicioSignal = returnToInicioSignal,
@@ -307,8 +330,9 @@ class MainActivity : ComponentActivity() {
                                                             proViewModel.selectJob(jobId)
                                                             currentRoute = "CHAT"
                                                         },
-                                                        onSwitchRole = { switchMode("CLIENT") }
-                                                    )
+                                                            onSwitchRole = { switchMode("CLIENT") }
+                                                        )
+                                                    }
                                                     if (currentRoute == "CHAT") {
                                                         ChatAndPaymentsScreen(
                                                             viewModel = proViewModel,
@@ -336,13 +360,16 @@ class MainActivity : ComponentActivity() {
                                         }
                                     } else {
                                         when (currentRoute) {
-                                            "AUTH" -> AuthScreen(
-                                                viewModel = viewModel,
-                                                logoResId = com.galibu.client.R.drawable.img_splash_logo,
-                                                googleIconResId = com.galibu.client.R.drawable.ic_google,
-                                                onAuthSuccess = { currentRoute = "CLIENT_DASHBOARD" }
-                                            )
-                                            "CLIENT_DASHBOARD" -> ClientDashboardScreen(
+                                            "AUTH" -> androidx.compose.runtime.key(currentUser?.id ?: "signed-out") {
+                                                AuthScreen(
+                                                    viewModel = viewModel,
+                                                    logoResId = com.galibu.client.R.drawable.img_splash_logo,
+                                                    googleIconResId = com.galibu.client.R.drawable.ic_google,
+                                                    onAuthSuccess = { currentRoute = "CLIENT_DASHBOARD" }
+                                                )
+                                            }
+                                            "CLIENT_DASHBOARD" -> androidx.compose.runtime.key(currentUser?.id ?: "signed-out") {
+                                                ClientDashboardScreen(
                                                 viewModel = viewModel,
                                                 pendingDetailJobId = pendingDetailJobId,
                                                 returnToInicioSignal = returnToInicioSignal,
@@ -370,8 +397,9 @@ class MainActivity : ComponentActivity() {
                                                     selectedTab = "ALERTS"
                                                     currentRoute = "NOTIFICATIONS_HISTORY"
                                                 },
-                                                onSwitchRole = { switchMode("PROFESSIONAL") }
-                                            )
+                                                    onSwitchRole = { switchMode("PROFESSIONAL") }
+                                                )
+                                            }
                                             "CHAT" -> ChatAndPaymentsScreen(
                                                 viewModel = viewModel,
                                                 isDirectConsult = chatIsDirectConsult,

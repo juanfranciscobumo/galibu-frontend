@@ -8,6 +8,7 @@ import retrofit2.Call
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.HTTP
 import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
@@ -215,7 +216,7 @@ interface ApiService {
     @POST("devices/token")
     suspend fun registerDeviceToken(@Body req: DeviceTokenRequestDto)
 
-    @DELETE("devices/token")
+    @HTTP(method = "DELETE", path = "devices/token", hasBody = true)
     suspend fun removeDeviceToken(@Body req: DeviceTokenRequestDto)
 }
 

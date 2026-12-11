@@ -4,6 +4,22 @@ import androidx.room.*
 import com.galibu.core.data.model.*
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * `JobRequest` completo, pero nunca devolver `photos` gigante/invalido a CursorWindow.
+ * La copia completa puede volver del backend; no se necesita base64/original local.
+ */
+private const val JOB_REQUEST_SAFE_SELECT =
+    "SELECT id, category, title, description, budgetMin, address, latitude, longitude, status, clientId, clientName, professionalId, professionalName, finalPrice, createdAt, completionRating, completionReview, clientRatingOfPro, clientReviewOfPro, proRatingOfClient, proReviewOfClient, department, municipality, proHourlyRate, suggestedPrice, counterOfferAmount, counterOfferSender, source, parentJobId, " +
+    "CASE " +
+    "WHEN photos IS NULL THEN NULL " +
+    "WHEN length(photos) > 900000 THEN NULL " +
+    "WHEN photos LIKE '%data:image%' THEN NULL " +
+    "WHEN photos LIKE '%base64%' THEN NULL " +
+    "WHEN photos LIKE '%content://%' THEN NULL " +
+    "WHEN photos LIKE '%file://%' THEN NULL " +
+    "WHEN photos LIKE '%http://%' THEN NULL " +
+    "ELSE photos END AS photos, verificationCode FROM job_requests"
+
 @Dao
 interface UserProfileDao {
     @Query("SELECT * FROM user_profiles WHERE id = :id")
@@ -39,25 +55,25 @@ interface UserProfileDao {
 
 @Dao
 interface JobRequestDao {
-    @Query("SELECT * FROM job_requests ORDER BY createdAt DESC")
+    @Query("$JOB_REQUEST_SAFE_SELECT ORDER BY createdAt DESC")
     fun getAllJobsFlow(): Flow<List<JobRequest>>
 
-    @Query("SELECT * FROM job_requests WHERE category = :category ORDER BY createdAt DESC")
+    @Query("$JOB_REQUEST_SAFE_SELECT WHERE category = :category ORDER BY createdAt DESC")
     fun getJobsByCategoryFlow(category: String): Flow<List<JobRequest>>
 
-    @Query("SELECT * FROM job_requests WHERE clientId = :clientId ORDER BY createdAt DESC")
+    @Query("$JOB_REQUEST_SAFE_SELECT WHERE clientId = :clientId ORDER BY createdAt DESC")
     fun getJobsByClientFlow(clientId: String): Flow<List<JobRequest>>
 
-    @Query("SELECT * FROM job_requests WHERE professionalId = :professionalId ORDER BY createdAt DESC")
+    @Query("$JOB_REQUEST_SAFE_SELECT WHERE professionalId = :professionalId ORDER BY createdAt DESC")
     fun getJobsByProfessionalFlow(professionalId: String): Flow<List<JobRequest>>
 
-    @Query("SELECT * FROM job_requests WHERE id = :id")
+    @Query("$JOB_REQUEST_SAFE_SELECT WHERE id = :id")
     fun getJobByIdFlow(id: String): Flow<JobRequest?>
 
-    @Query("SELECT * FROM job_requests WHERE id = :id")
+    @Query("$JOB_REQUEST_SAFE_SELECT WHERE id = :id")
     suspend fun getJobByIdSync(id: String): JobRequest?
 
-    @Query("SELECT * FROM job_requests WHERE professionalId = :proId AND status NOT IN ('COMPLETED', 'CANCELLED') ORDER BY createdAt DESC LIMIT 1")
+    @Query("$JOB_REQUEST_SAFE_SELECT WHERE professionalId = :proId AND status NOT IN ('COMPLETED', 'CANCELLED') ORDER BY createdAt DESC LIMIT 1")
     suspend fun getActiveJobWithProfessionalSync(proId: String): JobRequest?
 
     /**
@@ -65,10 +81,10 @@ interface JobRequestDao {
      * el chat desde el directorio para no reutilizar una postulación (que sí
      * tiene `parentJobId` y muestra acciones de contratación).
      */
-    @Query("SELECT * FROM job_requests WHERE professionalId = :proId AND id GLOB 'chat_*' AND status NOT IN ('COMPLETED', 'CANCELLED') ORDER BY createdAt DESC LIMIT 1")
+    @Query("$JOB_REQUEST_SAFE_SELECT WHERE professionalId = :proId AND id GLOB 'chat_*' AND status NOT IN ('COMPLETED', 'CANCELLED') ORDER BY createdAt DESC LIMIT 1")
     suspend fun getDirectChatWithProfessionalSync(proId: String): JobRequest?
 
-    @Query("SELECT * FROM job_requests WHERE status = 'OPEN' ORDER BY createdAt DESC")
+    @Query("$JOB_REQUEST_SAFE_SELECT WHERE status = 'OPEN' ORDER BY createdAt DESC")
     fun getOpenJobsFlow(): Flow<List<JobRequest>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
