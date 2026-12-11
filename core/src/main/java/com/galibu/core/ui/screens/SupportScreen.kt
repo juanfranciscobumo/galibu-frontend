@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -102,6 +104,10 @@ fun SupportScreen(
         modifier = modifier
             .fillMaxSize()
             .background(PolishBg)
+            // Teclado + navegación no tapan el input. Soporte no usa scroll externo:
+            // el área de mensajes se contrae + el input queda fijo abajo.
+            .imePadding()
+            .navigationBarsPadding()
     ) {
         Row(
             modifier = Modifier
