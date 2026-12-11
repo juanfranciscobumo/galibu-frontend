@@ -3,6 +3,8 @@ name: Bues App Release APK
 on:
   workflow_dispatch:
   push:
+    branches:
+      - "main"
     tags:
       - "v*"
 
@@ -28,7 +30,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          sdk-components: |
+          packages: |
             platform-tools
             platforms;android-37
             build-tools;36.0.0
