@@ -1333,7 +1333,7 @@ fun ProfileScreen(
     if (showDeleteDialog) {
         GalibuAlertDialog(
             title = "¿Eliminar tu Cuenta de Bues App?",
-            message = "Esta acción es irreversible y eliminará todo tu historial de servicios contratados, tus datos de contacto y tu billetera de saldo. ¿Realmente deseas continuar?",
+            message = "Tu cuenta se desactivará durante 30 días. Si vuelves a iniciar sesión con tu correo y contraseña dentro de ese plazo, se reactivará y conservarás tu historial, calificaciones, saldo y plan. Si no lo haces, eliminaremos tus datos personales y fotos; el historial de servicios compartido se conservará de forma anónima para la otra persona. ¿Deseas continuar?",
             type = GalibuAlertType.ERROR,
             confirmText = "Eliminar",
             dismissText = "Cancelar",

@@ -38,6 +38,14 @@ interface ApiService {
     @POST("auth/google")
     suspend fun google(@Body req: GoogleLoginRequestDto): AuthResponseDto
 
+    /** Reactiva una cuenta desactivada dentro del periodo de gracia (LOCAL). */
+    @POST("auth/reactivate")
+    suspend fun reactivate(@Body req: LoginRequestDto): AuthResponseDto
+
+    /** Reactiva una cuenta desactivada dentro del periodo de gracia (Google). */
+    @POST("auth/reactivate-google")
+    suspend fun reactivateWithGoogle(@Body req: GoogleLoginRequestDto): AuthResponseDto
+
     @POST("auth/refresh")
     suspend fun refresh(@Body req: RefreshRequestDto): AuthResponseDto
 

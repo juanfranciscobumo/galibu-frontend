@@ -279,7 +279,7 @@ private fun manualSections(): List<ManualSection> = listOf(
         bullets = listOf(
             "No compartas tu contraseña ni tus códigos de verificación con nadie.",
             "Cambia tu contraseña desde Perfil → Cambiar contraseña.",
-            "Para eliminar tu cuenta: Perfil → Eliminar cuenta. Esta acción es irreversible.",
+            "Para eliminar tu cuenta: Perfil → Eliminar cuenta. La cuenta se desactiva 30 días y puedes reactivarla iniciando sesión; después se eliminan tus datos personales y fotos.",
             "Si alguien incumple las normas, repórtalo por el chat de ayuda."
         )
     ),

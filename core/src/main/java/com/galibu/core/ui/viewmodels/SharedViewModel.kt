@@ -507,6 +507,50 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
+     * Reactiva una cuenta desactivada dentro del periodo de gracia.
+     */
+    fun reactivate(email: String, password: String, role: String, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            try {
+                showLoading("Reactivando tu cuenta...")
+                val errorMsg = repository.reactivate(email, password, role)
+                if (errorMsg == null) {
+                    _activeRole.value = appRole ?: role
+                    registerFcmToken()
+                    refreshAll()
+                }
+                onResult(errorMsg)
+            } catch (e: Exception) {
+                Log.e("SharedViewModel", "Falla reactivación: ${e.localizedMessage}")
+                onResult(e.localizedMessage ?: "No se pudo reactivar la cuenta.")
+            } finally {
+                hideLoading()
+            }
+        }
+    }
+
+    /** Reactiva una cuenta desactivada creada con Google. */
+    fun reactivateWithGoogle(idToken: String, role: String, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            try {
+                showLoading("Reactivando tu cuenta...")
+                val errorMsg = repository.reactivateWithGoogle(idToken, role)
+                if (errorMsg == null) {
+                    _activeRole.value = appRole ?: role
+                    registerFcmToken()
+                    refreshAll()
+                }
+                onResult(errorMsg)
+            } catch (e: Exception) {
+                Log.e("SharedViewModel", "Falla reactivación con Google: ${e.localizedMessage}")
+                onResult(e.localizedMessage ?: "No se pudo reactivar la cuenta con Google.")
+            } finally {
+                hideLoading()
+            }
+        }
+    }
+
+    /**
      * Registra el token FCM (si existe) en el backend tras iniciar sesión.
      */
     private fun registerFcmToken() {

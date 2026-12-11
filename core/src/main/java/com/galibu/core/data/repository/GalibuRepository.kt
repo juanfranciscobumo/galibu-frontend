@@ -58,6 +58,13 @@ import retrofit2.HttpException
 import java.io.IOException
 import java.util.UUID
 
+/**
+ * El backend responde 403 en login cuando la cuenta está DEACTIVATED y puede
+ * reactivarse dentro del periodo de gracia. La UI usa este marcador para
+ * ofrecer la reactivación en lugar de mostrar un error genérico.
+ */
+const val ACCOUNT_DEACTIVATED_SENTINEL = "__account_deactivated__"
+
 class GalibuRepository(
     private val userProfileDao: UserProfileDao,
     private val jobRequestDao: JobRequestDao,
@@ -577,6 +584,7 @@ class GalibuRepository(
             Log.e("GalibuRepository", "Google login rechazado (${e.code()}): ${e.localizedMessage}")
             AppTelemetry.warn("auth", "Google login rechazado (${e.code()})")
             return when {
+                e.code() == 403 -> ACCOUNT_DEACTIVATED_SENTINEL
                 e.code() == 404 -> "No existe una cuenta con este correo. Regístrate primero."
                 e.code() == 409 -> "El correo ya está registrado. Inicia sesión con tu contraseña."
                 else -> backendErrorMessage(e)
@@ -666,6 +674,10 @@ class GalibuRepository(
             val auth = try {
                 apiService.login(LoginRequestDto(normalizedEmail, password))
             } catch (e: HttpException) {
+                if (e.code() == 403) {
+                    AppTelemetry.warn("auth", "Login de cuenta desactivada")
+                    return@withTransaction ACCOUNT_DEACTIVATED_SENTINEL
+                }
                 if (e.code() == 401) {
                     AppTelemetry.warn("auth", "Login rechazado: credenciales inválidas")
                     return@withTransaction "Correo o contraseña incorrectos. Por favor, verifica tus datos de ingreso."
@@ -698,6 +710,81 @@ class GalibuRepository(
             AppTelemetry.event("auth.login.success", mapOf("role" to profile.role))
             return@withTransaction null
         }
+    }
+
+    /**
+     * Reactiva una cuenta desactivada dentro del periodo de gracia. Devuelve
+     * null si la sesión quedó restablecida; un mensaje si no fue posible.
+     */
+    suspend fun reactivate(email: String, password: String, role: String): String? =
+        withContext(Dispatchers.IO) {
+            RequestTrace.withTransaction {
+                val normalizedEmail = email.trim().lowercase()
+                val auth = try {
+                    apiService.reactivate(LoginRequestDto(normalizedEmail, password))
+                } catch (e: HttpException) {
+                    Log.w("GalibuRepository", "Reactivación rechazada (${e.code()})")
+                    return@withTransaction when (e.code()) {
+                        401 -> "Correo o contraseña incorrectos. Por favor, verifica tus datos."
+                        410 -> "El plazo para reactivar la cuenta terminó. Crea una cuenta nueva."
+                        403, 409 -> "La cuenta ya no está desactivada. Inicia sesión normalmente."
+                        else -> "No se pudo reactivar la cuenta. Inténtalo nuevamente."
+                    }
+                } catch (e: IOException) {
+                    return@withTransaction "Sin conexión: no se pudo reactivar la cuenta."
+                } catch (e: Exception) {
+                    Log.e("GalibuRepository", "Reactivación falló: ${e.localizedMessage}")
+                    return@withTransaction "No se pudo reactivar la cuenta. Inténtalo nuevamente."
+                }
+                persistAuthSession(auth, role, "auth.reactivate.success")
+            }
+        }
+
+    /** Reactivación para cuentas creadas con Google. */
+    suspend fun reactivateWithGoogle(idToken: String, role: String): String? =
+        withContext(Dispatchers.IO) {
+            RequestTrace.withTransaction {
+                if (idToken.isBlank()) {
+                    return@withTransaction "No se pudo obtener credenciales de Google. Intenta nuevamente."
+                }
+                val auth = try {
+                    apiService.reactivateWithGoogle(
+                        GoogleLoginRequestDto(idToken = idToken, role = role, mode = "LOGIN")
+                    )
+                } catch (e: HttpException) {
+                    Log.w("GalibuRepository", "Reactivación Google rechazada (${e.code()})")
+                    return@withTransaction when (e.code()) {
+                        404 -> "No existe una cuenta con este correo."
+                        410 -> "El plazo para reactivar la cuenta terminó. Crea una cuenta nueva."
+                        403, 409 -> "La cuenta ya no está desactivada. Inicia sesión normalmente."
+                        else -> "No se pudo reactivar la cuenta con Google."
+                    }
+                } catch (e: IOException) {
+                    return@withTransaction "Sin conexión: no se pudo reactivar la cuenta."
+                } catch (e: Exception) {
+                    Log.e("GalibuRepository", "Reactivación Google falló: ${e.localizedMessage}")
+                    return@withTransaction "No se pudo reactivar la cuenta con Google."
+                }
+                persistAuthSession(auth, role, "auth.reactivate.google.success")
+            }
+        }
+
+    private suspend fun persistAuthSession(
+        auth: com.galibu.core.data.remote.AuthResponseDto,
+        role: String,
+        telemetryEvent: String
+    ): String? {
+        tokenStore.saveTokens(auth.accessToken, auth.refreshToken)
+        val profile = auth.user
+        if (profile == null) {
+            tokenStore.clear()
+            return "No se pudo restablecer la sesión. Inténtalo nuevamente."
+        }
+        userProfileDao.insertUser(profile)
+        setCurrentUser(profile)
+        refreshCurrentUserProfile()
+        AppTelemetry.event(telemetryEvent, mapOf("role" to role))
+        return null
     }
 
     suspend fun registerUser(context: Context, name: String, email: String, phone: String, role: String, category: String? = null, department: String? = "Bogotá D.C.", municipality: String? = "Bogotá", profilePhotoUrl: String? = null, address: String? = "", workPhotos: List<String> = emptyList(), hourlyRate: Double? = null, acceptedTerms: Boolean = false, googleIdToken: String? = null) {
@@ -955,7 +1042,6 @@ class GalibuRepository(
     }
 
     suspend fun deleteAccount(): String? = withContext(Dispatchers.IO) {
-        val user = _currentUser.value ?: return@withContext null
         try {
             apiService.deleteMe()
         } catch (e: HttpException) {
@@ -968,11 +1054,22 @@ class GalibuRepository(
         } catch (e: Exception) {
             return@withContext "No se pudo eliminar la cuenta: ${e.localizedMessage}"
         }
+        // La cuenta queda desactivada y el backend ya revocó los tokens.
+        // Purgar TODO el estado local evita que la siguiente sesión vea datos
+        // del usuario anterior (jobs, chats, notificaciones y perfiles).
+        repositoryScope.cancel()
+        repositoryScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        lastRefreshJobsMs = 0L
         tokenStore.clear()
         firebaseService.firebaseSignOut()
-
-        // Delete user's row inside local Room DB
-        userProfileDao.deleteUserById(user.id)
+        try {
+            jobRequestDao.deleteAllJobs()
+            userProfileDao.deleteAllUserProfiles()
+            chatMessageDao.deleteAllChatMessages()
+            notificationDao.deleteAllNotifications()
+        } catch (e: Exception) {
+            Log.e("GalibuRepository", "Error purgando Room tras eliminar cuenta: ${e.localizedMessage}")
+        }
         setCurrentUser(null)
         AppTelemetry.event("profile.delete")
         null

@@ -67,6 +67,7 @@ import com.galibu.core.ui.components.PhotoSourceBottomSheet
 import com.galibu.core.ui.components.ProfilePhotoSourceBottomSheet
 import com.galibu.core.ui.components.rememberCameraCaptureLauncher
 import com.galibu.core.ui.viewmodels.SharedViewModel
+import com.galibu.core.data.repository.ACCOUNT_DEACTIVATED_SENTINEL
 import com.galibu.core.ui.utils.ImageUtils
 import com.galibu.core.ui.utils.GpsFix
 import com.galibu.core.ui.utils.getCurrentGpsLocation
@@ -119,6 +120,11 @@ fun AuthScreen(
 
     var showGoogleSuccessDialog by remember { mutableStateOf(false) }
     var googleSuccessMessage by remember { mutableStateOf("") }
+
+    // Cuenta DEACTIVATED: se ofrece reactivarla dentro del periodo de gracia.
+    var showReactivateDialog by remember { mutableStateOf(false) }
+    var reactivateUseGoogle by remember { mutableStateOf(false) }
+    var isReactivating by remember { mutableStateOf(false) }
     
     var showForgotPasswordDialog by remember { mutableStateOf(false) }
     var recoveryEmail by remember { mutableStateOf("") }
@@ -436,7 +442,12 @@ fun AuthScreen(
                 ) { error ->
                     isGoogleAuthenticating = false
                     if (error != null) {
-                        errorMessage = error
+                        if (error == ACCOUNT_DEACTIVATED_SENTINEL) {
+                            reactivateUseGoogle = true
+                            showReactivateDialog = true
+                        } else {
+                            errorMessage = error
+                        }
                         return@loginWithGoogle
                     }
                     val user = viewModel.currentUser.value
@@ -637,7 +648,11 @@ fun AuthScreen(
                 scope = scope,
                 onForgotPasswordClick = { showForgotPasswordDialog = true },
                 onGoogleSignIn = { signInWithGoogle() },
-                onGoogleSignUp = { signInWithGoogle(fromRegistration = true) }
+                onGoogleSignUp = { signInWithGoogle(fromRegistration = true) },
+                onAccountDeactivated = {
+                    reactivateUseGoogle = false
+                    showReactivateDialog = true
+                }
             )
         }
     }
@@ -690,6 +705,54 @@ fun AuthScreen(
             onDismiss = {
                 showErrorDialog = false
                 dialogErrorMessage = ""
+            }
+        )
+    }
+
+    if (showReactivateDialog) {
+        GalibuAlertDialog(
+            title = "Reactivar tu cuenta",
+            message = "Tu cuenta está desactivada, pero aún puedes recuperarla. " +
+                "Al reactivarla conservas tu historial, calificaciones y saldo. " +
+                "Si no la reactivas, sus datos personales se eliminarán definitivamente " +
+                "cuando termine el periodo de gracia.",
+            type = GalibuAlertType.WARNING,
+            confirmText = if (isReactivating) "Reactivando..." else "Reactivar cuenta",
+            dismissText = "Ahora no",
+            onConfirm = {
+                if (!isReactivating) {
+                    val onResult: (String?) -> Unit = { error ->
+                        isReactivating = false
+                        showReactivateDialog = false
+                        if (error == null) {
+                            viewModel.showSuccess(
+                                "Tu cuenta fue reactivada. ¡Bienvenido de nuevo!",
+                                "Cuenta reactivada"
+                            )
+                            onAuthSuccess()
+                        } else {
+                            viewModel.showError(error, "No se pudo reactivar")
+                        }
+                    }
+                    if (reactivateUseGoogle) {
+                        val token = googleIdToken
+                        if (token.isNullOrBlank()) {
+                            viewModel.showError(
+                                "No se pudo obtener credenciales de Google. Intenta de nuevo.",
+                                "No se pudo reactivar"
+                            )
+                        } else {
+                            isReactivating = true
+                            viewModel.reactivateWithGoogle(token, selectedRole, onResult)
+                        }
+                    } else {
+                        isReactivating = true
+                        viewModel.reactivate(email, password, selectedRole, onResult)
+                    }
+                }
+            },
+            onDismissRequest = {
+                if (!isReactivating) showReactivateDialog = false
             }
         )
     }
@@ -778,7 +841,8 @@ private fun AuthContent(
     scope: kotlinx.coroutines.CoroutineScope,
     onForgotPasswordClick: () -> Unit,
     onGoogleSignIn: () -> Unit,
-    onGoogleSignUp: () -> Unit
+    onGoogleSignUp: () -> Unit,
+    onAccountDeactivated: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -816,6 +880,8 @@ private fun AuthContent(
                             onIsLoggingInChange(false)
                             if (errorMsg == null) {
                                 onAuthSuccess()
+                            } else if (errorMsg == ACCOUNT_DEACTIVATED_SENTINEL) {
+                                onAccountDeactivated()
                             } else {
                                 onErrorMessageChange(errorMsg)
                             }
