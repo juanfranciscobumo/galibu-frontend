@@ -107,7 +107,8 @@ fun AuthScreen(
     viewModel: SharedViewModel,
     logoResId: Int,
     googleIconResId: Int,
-    onAuthSuccess: () -> Unit
+    onAuthSuccess: () -> Unit,
+    onRegisterSuccess: () -> Unit = onAuthSuccess
 ) {
     val context = LocalContext.current
     // 0 = Login Screen, 1 = Step 1 (Rol), 2 = Step 2 (Foto & Datos), 3 = Step 3 (Ubicación), 4 = Step 4 (Contraseña)
@@ -646,6 +647,7 @@ fun AuthScreen(
                 gpsDetectedMuni = gpsRegMuni,
                 viewModel = viewModel,
                 onAuthSuccess = onAuthSuccess,
+                onRegisterSuccess = onRegisterSuccess,
                 context = context,
                 scope = scope,
                 onForgotPasswordClick = { showForgotPasswordDialog = true },
@@ -840,6 +842,7 @@ private fun AuthContent(
     gpsDetectedMuni: String?,
     viewModel: SharedViewModel,
     onAuthSuccess: () -> Unit,
+    onRegisterSuccess: () -> Unit,
     context: Context,
     scope: kotlinx.coroutines.CoroutineScope,
     onForgotPasswordClick: () -> Unit,
@@ -961,7 +964,7 @@ private fun AuthContent(
                 gpsDetectedDept = gpsDetectedDept,
                 gpsDetectedMuni = gpsDetectedMuni,
                 viewModel = viewModel,
-                onAuthSuccess = onAuthSuccess,
+                onRegisterSuccess = onRegisterSuccess,
                 context = context,
                 scope = scope,
                 onGoogleSignIn = onGoogleSignUp
@@ -1254,7 +1257,7 @@ private fun RegistrationContent(
     gpsDetectedDept: String?,
     gpsDetectedMuni: String?,
     viewModel: SharedViewModel,
-    onAuthSuccess: () -> Unit,
+    onRegisterSuccess: () -> Unit,
     context: Context,
     scope: kotlinx.coroutines.CoroutineScope,
     onGoogleSignIn: () -> Unit
@@ -2196,7 +2199,7 @@ private fun RegistrationContent(
                                 ) { errorMsg ->
                                     if (errorMsg == null) {
                                         // Registro exitoso: la sesión ya quedó establecida
-                                        onAuthSuccess()
+                                        onRegisterSuccess()
                                     } else {
                                         onErrorMessageChange(errorMsg)
                                     }

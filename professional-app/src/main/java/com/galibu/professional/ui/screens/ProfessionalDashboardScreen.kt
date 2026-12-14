@@ -336,16 +336,25 @@ fun ProfessionalDashboardScreen(
     // Completado forzoso tras Google: ir a Perfil, abrir edición y bloquear
     // el resto hasta guardar todos los campos obligatorios.
     val requireCompletion by viewModel.requireProfileCompletion.collectAsState()
-    LaunchedEffect(requireCompletion, currentUser) {
+    val bypassProfileCompletion by viewModel.bypassProfileCompletion.collectAsState()
+    LaunchedEffect(requireCompletion, currentUser, bypassProfileCompletion) {
         val user = currentUser
-        if (user != null && (user.hasMissingRequiredFields() || user.hasMissingProfessionalFields())) {
+        if (!bypassProfileCompletion &&
+            user != null && (user.hasMissingRequiredFields() || user.hasMissingProfessionalFields())) {
             viewModel.setRequireProfileCompletion(true)
         }
         if (requireCompletion) {
+            if (bypassProfileCompletion) {
+                selectedTab = "Inicio"
+                viewModel.setRequireProfileCompletion(false)
+                return@LaunchedEffect
+            }
             selectedTab = "Perfil"
             if (user != null && !user.hasMissingRequiredFields() && !user.hasMissingProfessionalFields()) {
                 viewModel.setRequireProfileCompletion(false)
             }
+        } else if (bypassProfileCompletion) {
+            selectedTab = "Inicio"
         }
     }
 
@@ -1787,7 +1796,7 @@ fun ProfessionalDashboardScreen(
                         viewModel = viewModel,
                         modifier = Modifier.fillMaxSize(),
                         onNavigateToNotifications = { showNotificationsDialog = true },
-                        forceEdit = requireCompletion,
+                        forceEdit = requireCompletion && !bypassProfileCompletion,
                         onSubScreenOpen = { hideBottomBar = it },
                         onSwitchRole = onSwitchRole
                     )

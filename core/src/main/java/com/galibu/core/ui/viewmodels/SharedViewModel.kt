@@ -338,6 +338,18 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         _requireProfileCompletion.value = value
     }
 
+    /**
+     * Un registro nuevo no fuerza el modal “editar perfil” al entrar. El gate
+     * sigue activo para login/Google con datos incompletos si esta bandera no
+     * fue puesta por el flujo de registro.
+     */
+    private val _bypassProfileCompletion = MutableStateFlow(false)
+    val bypassProfileCompletion = _bypassProfileCompletion.asStateFlow()
+
+    fun setBypassProfileCompletion(value: Boolean) {
+        _bypassProfileCompletion.value = value
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val isPartnerTyping: StateFlow<Boolean> = typingStatus
         .map { map ->

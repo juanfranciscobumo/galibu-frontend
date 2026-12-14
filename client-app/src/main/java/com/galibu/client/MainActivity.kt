@@ -233,7 +233,9 @@ class MainActivity : ComponentActivity() {
                         // capacidad de la cuenta); aquí solo se enruta.
                         // Gate de onboarding: con datos faltantes no se opera en
                         // el dashboard; primero se fuerza completar el perfil.
-                        if (currentUser.hasMissingForMode(activeRole)) {
+                        // Un registro nuevo pide entrar al menú inicio directamente.
+                        if (!viewModel.bypassProfileCompletion.value &&
+                            currentUser.hasMissingForMode(activeRole)) {
                             viewModel.setRequireProfileCompletion(true)
                         }
                         if (activeRole == "PROFESSIONAL") {
@@ -303,7 +305,14 @@ class MainActivity : ComponentActivity() {
                                                     viewModel = proViewModel,
                                                     logoResId = com.galibu.professional.R.drawable.img_splash_logo,
                                                     googleIconResId = com.galibu.professional.R.drawable.ic_google,
-                                                    onAuthSuccess = { currentRoute = "PROFESSIONAL_DASHBOARD" }
+                                                    onAuthSuccess = { currentRoute = "PROFESSIONAL_DASHBOARD" },
+                                                    onRegisterSuccess = {
+                                                        proViewModel.setBypassProfileCompletion(true)
+                                                        proViewModel.setRequireProfileCompletion(false)
+                                                        viewModel.setBypassProfileCompletion(true)
+                                                        viewModel.setRequireProfileCompletion(false)
+                                                        currentRoute = "PROFESSIONAL_DASHBOARD"
+                                                    }
                                                 )
                                             }
                                             "PROFESSIONAL_DASHBOARD", "CHAT" -> {
@@ -365,7 +374,12 @@ class MainActivity : ComponentActivity() {
                                                     viewModel = viewModel,
                                                     logoResId = com.galibu.client.R.drawable.img_splash_logo,
                                                     googleIconResId = com.galibu.client.R.drawable.ic_google,
-                                                    onAuthSuccess = { currentRoute = "CLIENT_DASHBOARD" }
+                                                    onAuthSuccess = { currentRoute = "CLIENT_DASHBOARD" },
+                                                    onRegisterSuccess = {
+                                                        viewModel.setBypassProfileCompletion(true)
+                                                        viewModel.setRequireProfileCompletion(false)
+                                                        currentRoute = "CLIENT_DASHBOARD"
+                                                    }
                                                 )
                                             }
                                             "CLIENT_DASHBOARD" -> androidx.compose.runtime.key(currentUser?.id ?: "signed-out") {

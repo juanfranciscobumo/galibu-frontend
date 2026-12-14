@@ -485,6 +485,7 @@ fun ClientDashboardScreen(
 
     var selectedTab by remember { mutableIntStateOf(0) }
     val requireCompletion by viewModel.requireProfileCompletion.collectAsState()
+    val bypassProfileCompletion by viewModel.bypassProfileCompletion.collectAsState()
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var showProfessionalDetail by remember { mutableStateOf(false) }
@@ -550,7 +551,13 @@ fun ClientDashboardScreen(
 
     // Completado forzoso tras Google: ir a Perfil, abrir edición y bloquear
     // el resto hasta guardar todos los campos obligatorios.
-    LaunchedEffect(requireCompletion, currentUser) {
+    LaunchedEffect(requireCompletion, currentUser, bypassProfileCompletion) {
+        if (bypassProfileCompletion) {
+            selectedTab = 0
+            showEditProfile = false
+            viewModel.setRequireProfileCompletion(false)
+            return@LaunchedEffect
+        }
         if (requireCompletion) {
             selectedTab = 4
             showEditProfile = true
