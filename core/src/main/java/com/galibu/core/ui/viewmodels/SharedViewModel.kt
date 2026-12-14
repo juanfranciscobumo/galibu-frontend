@@ -11,6 +11,7 @@ import com.galibu.core.data.remote.ApiClient
 import com.galibu.core.data.remote.ApiService
 import com.galibu.core.data.remote.TokenStore
 import com.galibu.core.data.model.*
+import com.galibu.core.data.repository.EMAIL_ALREADY_REGISTERED_SENTINEL
 import com.galibu.core.data.repository.GalibuRepository
 import com.galibu.core.ui.components.GalibuAlertType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -682,13 +683,12 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 _bypassProfileCompletion.value = false
                 Log.e("SharedViewModel", "Falla de registro: ${e.localizedMessage}")
                 val rawMsg = e.localizedMessage ?: ""
-                val friendlyMessage = if (rawMsg.contains("EMAIL_EXISTS", ignoreCase = true) ||
-                        rawMsg.contains("ya está registrado", ignoreCase = true)) {
-                    "Este correo ya está registrado. Por favor, inicia sesión."
-                } else {
-                    rawMsg.ifBlank { "Error de comunicación con el servidor" }
-                }
-                onResult(friendlyMessage)
+                val alreadyRegistered = rawMsg.contains("EMAIL_EXISTS", ignoreCase = true) ||
+                    rawMsg.contains("ya está registrado", ignoreCase = true)
+                onResult(
+                    if (alreadyRegistered) EMAIL_ALREADY_REGISTERED_SENTINEL
+                    else rawMsg.ifBlank { "Error de comunicación con el servidor" }
+                )
             } finally {
                 hideLoading()
             }

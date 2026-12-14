@@ -69,6 +69,7 @@ import com.galibu.core.ui.components.ProfilePhotoSourceBottomSheet
 import com.galibu.core.ui.components.rememberCameraCaptureLauncher
 import com.galibu.core.ui.viewmodels.SharedViewModel
 import com.galibu.core.data.repository.ACCOUNT_DEACTIVATED_SENTINEL
+import com.galibu.core.data.repository.EMAIL_ALREADY_REGISTERED_SENTINEL
 import com.galibu.core.ui.utils.ImageUtils
 import com.galibu.core.ui.utils.GpsFix
 import com.galibu.core.ui.utils.getCurrentGpsLocation
@@ -196,6 +197,7 @@ fun AuthScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var acceptedTerms by remember { mutableStateOf(false) }
     var showTermsContract by remember { mutableStateOf(false) }
+    var showEmailAlreadyRegisteredDialog by remember { mutableStateOf(false) }
     var signupPhotoUri by remember { mutableStateOf<String?>(null) }
     var showProfilePhotoSourceDialog by remember { mutableStateOf(false) }
     var googleIdToken by remember { mutableStateOf<String?>(null) }
@@ -227,10 +229,16 @@ fun AuthScreen(
     }
 
     // Los errores se muestran con la alerta global de Bues App (card unificada).
+    // Excepción: correo ya registrado en el registro -> diálogo propio cuyo
+    // "Entendido" redirige al login (paso 0).
     LaunchedEffect(errorMessage) {
         val message = errorMessage
         if (!message.isNullOrBlank()) {
-            viewModel.showError(message)
+            if (message == EMAIL_ALREADY_REGISTERED_SENTINEL) {
+                showEmailAlreadyRegisteredDialog = true
+            } else {
+                viewModel.showError(message)
+            }
             errorMessage = null
         }
     }
@@ -715,6 +723,17 @@ fun AuthScreen(
             onDismiss = {
                 showErrorDialog = false
                 dialogErrorMessage = ""
+            }
+        )
+    }
+
+    if (showEmailAlreadyRegisteredDialog) {
+        ErrorDialog(
+            title = "Aviso",
+            message = "Este correo ya está registrado. Por favor, inicia sesión.",
+            onDismiss = {
+                showEmailAlreadyRegisteredDialog = false
+                registrationStep = 0
             }
         )
     }

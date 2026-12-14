@@ -65,6 +65,12 @@ import java.util.UUID
  */
 const val ACCOUNT_DEACTIVATED_SENTINEL = "__account_deactivated__"
 
+/**
+ * El registro falló porque el correo ya existe. La UI muestra el aviso y, al
+ * confirmar, redirige al login en vez del error genérico.
+ */
+const val EMAIL_ALREADY_REGISTERED_SENTINEL = "__email_already_registered__"
+
 class GalibuRepository(
     private val userProfileDao: UserProfileDao,
     private val jobRequestDao: JobRequestDao,
