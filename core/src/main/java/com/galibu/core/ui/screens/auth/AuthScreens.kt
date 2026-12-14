@@ -1309,10 +1309,11 @@ private fun RegistrationContent(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 val stepSubtitle = when (registrationStep) {
-                    1 -> "Foto & Datos · Paso 1 de 3"
-                    2 -> "Ubicación · Paso 2 de 3"
-                    3 -> "Contraseña · Paso 3 de 3"
-                    else -> "Paso $registrationStep de 3"
+                    1 -> "Foto y datos · Paso 1 de 4"
+                    2 -> "Datos de tu perfil · Paso 2 de 4"
+                    3 -> "Ubicación · Paso 3 de 4"
+                    4 -> "Contraseña · Paso 4 de 4"
+                    else -> "Paso $registrationStep de 4"
                 }
                 Column {
                     Text(
@@ -1344,7 +1345,7 @@ private fun RegistrationContent(
                 .padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            for (i in 1..3) {
+            for (i in 1..4) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -1360,9 +1361,9 @@ private fun RegistrationContent(
         when (registrationStep) {
 
             1 -> {
-                // ================== STEP 1: PROFILE DETAILS ==================
+                // ================== STEP 1: PHOTO & BASIC DATA ==================
                 Text(
-                    text = "Datos de tu perfil",
+                    text = "Foto y datos básicos",
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain
@@ -1409,7 +1410,7 @@ private fun RegistrationContent(
 
                 Text(
                     text = if (isGoogleAutocomplete) {
-                        "Datos tomados de Google. Elige cómo usarás Bues App y continúa."
+                        "Datos tomados de Google. Revisa tu foto, nombre y correo para continuar."
                     } else {
                         "o completa tus datos manualmente"
                     },
@@ -1417,46 +1418,6 @@ private fun RegistrationContent(
                     color = textSec,
                     modifier = Modifier.padding(top = 10.dp, bottom = 20.dp)
                 )
-
-                // Intención explícita de uso. CLIENT es el default seguro;
-                // BOTH nunca se activa solo y se puede cambiar antes de enviar.
-                Text(
-                    text = "¿Cómo vas a usar Bues App?",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = textMain,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp)
-                )
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    RoleIntentCard(
-                        icon = Icons.Default.Search,
-                        title = "Buscar un profesional",
-                        subtitle = "Quiero contratar servicios",
-                        selected = selectedRole == "CLIENT",
-                        onClick = { onSelectedRoleChange("CLIENT") }
-                    )
-                    RoleIntentCard(
-                        icon = Icons.Default.Build,
-                        title = "Ofrecer mis servicios",
-                        subtitle = "Quiero recibir solicitudes de trabajo",
-                        selected = selectedRole == "PROFESSIONAL",
-                        onClick = { onSelectedRoleChange("PROFESSIONAL") }
-                    )
-                    RoleIntentCard(
-                        icon = Icons.Default.SwapHoriz,
-                        title = "Ambas cosas",
-                        subtitle = "Contratar y ofrecer servicios",
-                        selected = selectedRole == "BOTH",
-                        onClick = { onSelectedRoleChange("BOTH") }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
 
                 // Avatar Photo Selection Circle
                 Box(
@@ -1564,6 +1525,100 @@ private fun RegistrationContent(
                         .fillMaxWidth()
                         .testTag("register_email_input")
                 )
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                // Continue Button
+                Button(
+                    onClick = {
+                        if (signupPhotoUri.isNullOrBlank()) {
+                            onErrorMessageChange("La foto de perfil es obligatoria. Tómate o elige una foto para continuar.")
+                        } else if (name.isBlank() || email.isBlank()) {
+                            onErrorMessageChange("Por favor completa tu nombre y correo electrónico")
+                        } else if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
+                            onErrorMessageChange("Por favor ingresa un correo electrónico válido")
+                        } else {
+                            onErrorMessageChange(null)
+                            onRegistrationStepChange(2)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
+                    shape = RoundedCornerShape(Radius.Lg),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("register_step_2_next_btn")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text("Continuar", fontWeight = FontWeight.Bold, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            2 -> {
+                // ================== STEP 2: PROFILE DETAILS ==================
+                Text(
+                    text = "Datos de tu perfil",
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = textMain
+                )
+                Text(
+                    text = "Elige cómo usarás Bues App y completa tus datos",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = textSec,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 24.dp)
+                )
+
+                // Intención explícita de uso. CLIENT es el default seguro;
+                // BOTH nunca se activa solo y se puede cambiar antes de enviar.
+                Text(
+                    text = "¿Cómo vas a usar Bues App?",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = textMain,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    RoleIntentCard(
+                        icon = Icons.Default.Search,
+                        title = "Buscar un profesional",
+                        subtitle = "Quiero contratar servicios",
+                        selected = selectedRole == "CLIENT",
+                        onClick = { onSelectedRoleChange("CLIENT") }
+                    )
+                    RoleIntentCard(
+                        icon = Icons.Default.Build,
+                        title = "Ofrecer mis servicios",
+                        subtitle = "Quiero recibir solicitudes de trabajo",
+                        selected = selectedRole == "PROFESSIONAL",
+                        onClick = { onSelectedRoleChange("PROFESSIONAL") }
+                    )
+                    RoleIntentCard(
+                        icon = Icons.Default.SwapHoriz,
+                        title = "Ambas cosas",
+                        subtitle = "Contratar y ofrecer servicios",
+                        selected = selectedRole == "BOTH",
+                        onClick = { onSelectedRoleChange("BOTH") }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
 
                 if (selectedRole != "CLIENT") {
                     Spacer(modifier = Modifier.height(16.dp))
@@ -1749,17 +1804,11 @@ private fun RegistrationContent(
                 // Continue Button
                 Button(
                     onClick = {
-                        if (signupPhotoUri.isNullOrBlank()) {
-                            onErrorMessageChange("La foto de perfil es obligatoria. Tómate o elige una foto para continuar.")
-                        } else if (name.isBlank() || email.isBlank()) {
-                            onErrorMessageChange("Por favor completa tu nombre y correo electrónico")
-                        } else if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
-                            onErrorMessageChange("Por favor ingresa un correo electrónico válido")
-                        } else if (selectedRole != "CLIENT" && selectedSpecialties.isEmpty()) {
+                        if (selectedRole != "CLIENT" && selectedSpecialties.isEmpty()) {
                             onErrorMessageChange("Por favor selecciona al menos una especialidad")
                         } else {
                             onErrorMessageChange(null)
-                            onRegistrationStepChange(2)
+                            onRegistrationStepChange(3)
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
@@ -1767,7 +1816,7 @@ private fun RegistrationContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
-                        .testTag("register_step_2_next_btn")
+                        .testTag("register_step_3_next_btn")
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1785,8 +1834,8 @@ private fun RegistrationContent(
                 }
             }
 
-            2 -> {
-                // ================== STEP 2: LOCATION DETAILS ==================
+            3 -> {
+                // ================== STEP 3: LOCATION DETAILS ==================
                 Text(
                     text = "Ubícanos en el mapa",
                     style = MaterialTheme.typography.displaySmall,
@@ -2011,7 +2060,7 @@ private fun RegistrationContent(
                             onErrorMessageChange("Por favor selecciona un Departamento, un Municipio y escribe una dirección de residencia.")
                         } else {
                             onErrorMessageChange(null)
-                            onRegistrationStepChange(3)
+                            onRegistrationStepChange(4)
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
@@ -2019,7 +2068,7 @@ private fun RegistrationContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
-                        .testTag("register_step_3_next_btn")
+                        .testTag("register_step_4_next_btn")
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -2037,8 +2086,8 @@ private fun RegistrationContent(
                 }
             }
 
-            3 -> {
-                // ================== STEP 3: CREDENTIALS ==================
+            4 -> {
+                // ================== STEP 4: CREDENTIALS ==================
                 Text(
                     text = if (isGoogleAutocomplete) "Completa tu registro" else "Crea tus credenciales",
                     style = MaterialTheme.typography.displaySmall,
