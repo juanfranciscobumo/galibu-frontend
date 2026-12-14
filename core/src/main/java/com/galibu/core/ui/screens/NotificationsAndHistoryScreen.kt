@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.galibu.core.data.model.AppNotification
@@ -161,7 +160,8 @@ fun NotificationsAndHistoryScreen(
                                     text = item.title,
                                     fontWeight = if (item.isRead) FontWeight.Normal else FontWeight.Black,
                                     color = if (item.isRead) LightGray else OffWhite,
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                                 )
                                 Text(
                                     text = dateFormatter.format(Date(item.timestamp)),
@@ -170,12 +170,11 @@ fun NotificationsAndHistoryScreen(
                                 )
                             }
                             Spacer(modifier = Modifier.height(2.dp))
+                            // Texto completo siempre visible: sin límite de líneas.
                             Text(
                                 text = item.body,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color.Gray,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                color = Color.Gray
                             )
                         }
                     }

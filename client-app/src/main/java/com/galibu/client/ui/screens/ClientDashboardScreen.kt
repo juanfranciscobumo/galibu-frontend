@@ -4963,12 +4963,11 @@ fun NotificationItem(
                     color = PolishDark
                 )
                 Spacer(modifier = Modifier.height(4.dp))
+                // Texto completo siempre visible: sin límite de líneas.
                 Text(
                     text = notification.body,
                     fontSize = 13.sp,
-                    color = PolishGrayText,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    color = PolishGrayText
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
