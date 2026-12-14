@@ -109,16 +109,20 @@ fun ProfileOverviewContent(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
         if (showTitle) {
-            Text(
-                text = "Perfil",
-                color = PolishDark,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp)
-            )
-            HorizontalDivider(color = SurfaceMuted, thickness = 1.dp)
+            // Título y divisor en un solo bloque: así el espaciado del Column
+            // (16.dp) se aplica una sola vez antes de la siguiente sección y
+            // no se duplica el espacio bajo el título.
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Perfil",
+                    color = PolishDark,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineLarge,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                HorizontalDivider(color = SurfaceMuted, thickness = 1.dp)
+            }
         }
 
         if (successMessage != null) {
