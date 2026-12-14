@@ -1735,7 +1735,7 @@ private fun RegistrationContent(
 
                     // Work photos option (Image 7)
                     Text(
-                        text = "Fotos de tus trabajos (opcional). Puedes elegir varias fotos.",
+                        text = "Fotos de tus trabajos *. Puedes elegir varias fotos.",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = textMain,
@@ -1815,6 +1815,8 @@ private fun RegistrationContent(
                     onClick = {
                         if (selectedRole != "CLIENT" && selectedSpecialties.isEmpty()) {
                             onErrorMessageChange("Por favor selecciona al menos una especialidad")
+                        } else if (selectedRole != "CLIENT" && workPhotos.isEmpty()) {
+                            onErrorMessageChange("Agrega al menos una foto de tus trabajos para continuar.")
                         } else {
                             onErrorMessageChange(null)
                             onRegistrationStepChange(3)
