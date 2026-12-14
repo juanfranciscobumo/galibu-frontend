@@ -45,8 +45,9 @@ private val RecoveryError = ErrorRed
  * 1) correo -> el backend envía un código de 6 dígitos.
  * 2) código + nueva contraseña -> restablece la contraseña.
  *
- * El backend responde igual aunque el correo no exista o sea de Google
- * (no revela el registro). El código vence en 15 minutos.
+ * El backend avisa con error claro si la cuenta es de Google (para no fingir
+ * un envío que nunca ocurrirá); si el correo no existe o es local, responde
+ * igual que antes (no revela el registro). El código vence en 15 minutos.
  */
 @Composable
 fun ForgotPasswordRecoveryScreen(
