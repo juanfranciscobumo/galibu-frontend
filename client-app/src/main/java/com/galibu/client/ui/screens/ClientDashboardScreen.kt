@@ -629,8 +629,14 @@ fun ClientDashboardScreen(
     }
 
     val filteredProfessionals = remember(professionalModels, selectedCategory) {
+        // workCategory guarda varias categorías unidas con ", " (registro y
+        // upgrade multiselección): se compara por token, no el texto completo,
+        // o casi ningún profesional coincide con el filtro.
+        val wanted = selectedCategory?.trim()?.lowercase()
         professionalModels.filter { pro ->
-            selectedCategory == null || pro.workCategory?.lowercase() == selectedCategory?.lowercase()
+            wanted.isNullOrEmpty() || pro.workCategory
+                ?.split(",")
+                ?.any { it.trim().lowercase() == wanted } == true
         }
     }
 
@@ -806,6 +812,7 @@ fun ClientDashboardScreen(
                     professionalPhotoMap = remember(professionals) { professionals.associate { it.id to it.profilePhotoUrl } }
                 )
                 1 -> ProfesionalesTab(
+                    viewModel = viewModel,
                     professionals = filteredProfessionals,
                     selectedCategory = selectedCategory,
                     onCategorySelected = { selectedCategory = it },
@@ -2093,6 +2100,7 @@ fun QuickServiceCard(
 @Composable
 fun ProfessionalRowCard(
     professional: ProfessionalModel,
+    viewModel: SharedViewModel,
     onClick: () -> Unit
 ) {
     val initials = professional.name.trim().split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }
@@ -2230,6 +2238,13 @@ fun ProfessionalRowCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(modifier = Modifier.height(2.dp))
+                // Estado del profesional (conectado/desconectado), igual que en Inicio.
+                UserPresenceBadge(
+                    userId = professional.id,
+                    viewModel = viewModel,
+                    testTag = "professionals_user_presence_${professional.id}"
+                )
             }
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -2365,6 +2380,7 @@ fun JobRequestCard(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProfesionalesTab(
+    viewModel: SharedViewModel,
     professionals: List<ProfessionalModel>,
     selectedCategory: String?,
     onCategorySelected: (String?) -> Unit,
@@ -2451,6 +2467,7 @@ fun ProfesionalesTab(
                 items(professionals) { pro ->
                     ProfessionalRowCard(
                         professional = pro,
+                        viewModel = viewModel,
                         onClick = { onProfessionalClick(pro) }
                     )
                 }
