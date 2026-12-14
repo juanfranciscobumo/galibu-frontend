@@ -1420,6 +1420,15 @@ private fun RegistrationContent(
                 )
 
                 // Avatar Photo Selection Circle
+                Text(
+                    text = "Foto de perfil *",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = textMain,
+                    modifier = Modifier
+                        .align(Alignment.Start)
+                        .padding(bottom = 8.dp)
+                )
                 Box(
                     modifier = Modifier
                         .size(110.dp)
@@ -1466,7 +1475,7 @@ private fun RegistrationContent(
 
                 // Name Input
                 Text(
-                    text = "Nombre completo",
+                    text = "Nombre completo *",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain,
@@ -1497,7 +1506,7 @@ private fun RegistrationContent(
 
                 // Email Input (Moved to Step 2 to match the images!)
                 Text(
-                    text = "Correo electrónico",
+                    text = "Correo electrónico *",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain,
@@ -1636,7 +1645,7 @@ private fun RegistrationContent(
                     CategoryMultiSelectField(
                         selected = selectedSpecialties,
                         options = displayCategories,
-                        label = "Categoría",
+                        label = "Categoría *",
                         placeholder = "Seleccionar categorías",
                         accentColor = brandBlue,
                         borderColor = borderLight,
@@ -1851,7 +1860,7 @@ private fun RegistrationContent(
 
                 // Address label
                 Text(
-                    text = "Dirección de domicilio",
+                    text = "Dirección de domicilio *",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain,
@@ -1910,7 +1919,7 @@ private fun RegistrationContent(
 
                 // Department label
                 Text(
-                    text = "Departamento",
+                    text = "Departamento *",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain,
@@ -1983,7 +1992,7 @@ private fun RegistrationContent(
 
                 // Municipality label
                 Text(
-                    text = "Municipio",
+                    text = "Municipio *",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = textMain,
@@ -2144,7 +2153,7 @@ private fun RegistrationContent(
                 PasswordField(
                     value = password,
                     onValueChange = onPasswordChange,
-                    label = "Contraseña (mínimo 8 caracteres)",
+                    label = "Contraseña (mínimo 8 caracteres) *",
                     visible = passwordVisible,
                     onToggleVisibility = { onPasswordVisibleChange(!passwordVisible) },
                     modifier = Modifier.fillMaxWidth().testTag("register_password_input")
@@ -2156,7 +2165,7 @@ private fun RegistrationContent(
                 PasswordField(
                     value = confirmPassword,
                     onValueChange = onConfirmPasswordChange,
-                    label = "Confirmar contraseña",
+                    label = "Confirmar contraseña *",
                     visible = confirmPasswordVisible,
                     onToggleVisibility = { onConfirmPasswordVisibleChange(!confirmPasswordVisible) },
                     modifier = Modifier.fillMaxWidth().testTag("register_confirm_password_input")
