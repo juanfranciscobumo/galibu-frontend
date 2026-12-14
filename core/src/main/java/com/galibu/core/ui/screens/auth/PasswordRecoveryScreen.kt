@@ -207,6 +207,17 @@ fun ForgotPasswordRecoveryScreen(
                             color = Color.White
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Text(
+                        text = "Si tu cuenta fue creada con Google, inicia sesión con el botón de Google: esas cuentas no reciben código por correo. La recuperación por correo aplica para cuentas con contraseña.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = RecoveryTextSec,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 18.sp,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                    )
                 }
 
                 2 -> {
@@ -330,6 +341,17 @@ fun ForgotPasswordRecoveryScreen(
                     ) {
                         Text("Reenviar código", color = RecoveryBrandBlue)
                     }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "¿No te llegó el código? Revisa tu carpeta de spam. Si tu cuenta es de Google, inicia sesión con Google: esas cuentas no reciben código por correo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = RecoveryTextSec,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 18.sp,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                    )
                 }
 
                 else -> {
