@@ -230,14 +230,9 @@ class MainActivity : ComponentActivity() {
                         currentRoute = "AUTH"
                     } else if (activeRole != null && currentRoute == "AUTH") {
                         // SharedViewModel resuelve el modo inicial (último usado o
-                        // capacidad de la cuenta); aquí solo se enruta.
-                        // Gate de onboarding: con datos faltantes no se opera en
-                        // el dashboard; primero se fuerza completar el perfil.
-                        // Un registro nuevo pide entrar al menú inicio directamente.
-                        if (!viewModel.bypassProfileCompletion.value &&
-                            currentUser.hasMissingForMode(activeRole)) {
-                            viewModel.setRequireProfileCompletion(true)
-                        }
+                        // capacidad de la cuenta); aquí solo se enruta. El gate de
+                        // completado de perfil lo aplica cada dashboard con su propio
+                        // ViewModel, para no mezclar el estado cliente/profesional.
                         if (activeRole == "PROFESSIONAL") {
                             currentRoute = "PROFESSIONAL_DASHBOARD"
                         } else {

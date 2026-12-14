@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.util.Log
@@ -89,6 +90,7 @@ import com.galibu.core.ui.theme.PolishDark
 import com.galibu.core.ui.theme.PolishGrayText
 
 // ==================== COLORES CONSTANTES ====================
+private const val MAX_SIGNUP_WORK_PHOTOS = 30
 private val brandBlue = PolishBlue
 private val lightBlueActive = Color(0xFFE8F0FE)
 private val textMain = PolishDark
@@ -386,13 +388,14 @@ fun AuthScreen(
         }
     }
 
-    // Fotos de trabajos: galería múltiple o cámara.
+    // Fotos de trabajos: selector múltiple del sistema (Photo Picker) o cámara.
     var showWorkPhotoSourceDialog by remember { mutableStateOf(false) }
     val workPhotoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments()
+        contract = ActivityResultContracts.PickMultipleVisualMedia(MAX_SIGNUP_WORK_PHOTOS)
     ) { uris ->
         if (uris.isNotEmpty()) {
-            for (uri in uris) {
+            val availableSlots = (MAX_SIGNUP_WORK_PHOTOS - workPhotos.size).coerceAtLeast(0)
+            for (uri in uris.take(availableSlots)) {
                 val base64 = ImageUtils.uriToBase64(context, uri)
                 workPhotos.add(base64 ?: uri.toString())
             }
@@ -683,8 +686,10 @@ fun AuthScreen(
             onDismiss = { showWorkPhotoSourceDialog = false },
             onGallerySelected = {
                 showWorkPhotoSourceDialog = false
-                // Permite elegir varias imágenes de la galería de una sola vez.
-                workPhotoPickerLauncher.launch(arrayOf("image/*"))
+                // Photo Picker del sistema: permite elegir varias imágenes de una vez.
+                workPhotoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
             },
             onCameraSelected = {
                 showWorkPhotoSourceDialog = false

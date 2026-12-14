@@ -140,6 +140,8 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         _activeRole.value = null
         _selectedJobId.value = null
         _pendingApplyJobId.value = null
+        _requireProfileCompletion.value = false
+        _bypassProfileCompletion.value = false
         modePrefs.edit().remove("last_mode").apply()
     }
 
@@ -658,6 +660,11 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         googleIdToken: String? = null,
         onResult: (String?) -> Unit
     ) {
+        // Un registro nuevo aterriza en el menú Inicio. La bandera se activa
+        // antes de crear la sesión para que el gate de "completar perfil" no
+        // alcance a mostrarse durante la transición al dashboard.
+        _bypassProfileCompletion.value = true
+        _requireProfileCompletion.value = false
         viewModelScope.launch {
             try {
                 showLoading("Creando nueva cuenta de usuario...")
@@ -670,6 +677,9 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 )
                 onResult(null)
             } catch (e: Exception) {
+                // El registro no se completó: retirar el bypass para que un
+                // inicio de sesión posterior vuelva a evaluar el perfil.
+                _bypassProfileCompletion.value = false
                 Log.e("SharedViewModel", "Falla de registro: ${e.localizedMessage}")
                 val rawMsg = e.localizedMessage ?: ""
                 val friendlyMessage = if (rawMsg.contains("EMAIL_EXISTS", ignoreCase = true) ||
