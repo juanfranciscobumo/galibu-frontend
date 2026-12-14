@@ -1685,7 +1685,7 @@ fun ProfessionalDashboardScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    "Tus calificaciones aparecerán aquí",
+                                    "Tus calificaciones aparecerán aquí.",
                                     color = proTextSec,
                                     fontSize = 13.sp,
                                     textAlign = TextAlign.Center

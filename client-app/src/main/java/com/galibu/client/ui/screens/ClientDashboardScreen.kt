@@ -1487,7 +1487,7 @@ fun HistorialTab(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Tus calificaciones aparecerán aquí",
+                    text = "Tus calificaciones aparecerán aquí.",
                     fontSize = 13.sp,
                     color = PolishGrayText,
                     textAlign = TextAlign.Center
