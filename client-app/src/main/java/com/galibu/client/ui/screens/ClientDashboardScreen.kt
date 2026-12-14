@@ -1453,6 +1453,28 @@ fun HistorialTab(
             }
             return@Column
         }
+        if (ratings.isEmpty()) {
+            // Vacío: solo el mensaje, sin contadores ni tarjetas de resumen.
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "Aún no tienes calificaciones",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = PolishDark,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Tus calificaciones aparecerán aquí",
+                fontSize = 14.sp,
+                color = PolishGrayText,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(80.dp))
+            return@Column
+        }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = "$total calificaciones recibidas",
@@ -1500,16 +1522,6 @@ fun HistorialTab(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-        if (isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 40.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = PolishBlue)
-            }
-        } else {
         Text(
             text = "ÚLTIMAS CALIFICACIONES",
             fontSize = 12.sp,
@@ -1519,22 +1531,6 @@ fun HistorialTab(
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (last20.isEmpty()) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, PolishBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.StarBorder, contentDescription = null, tint = PolishGrayText, modifier = Modifier.size(48.dp))
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("Sin calificaciones", color = PolishDark, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("Tus calificaciones aparecerán aquí", color = PolishGrayText, fontSize = 14.sp, textAlign = TextAlign.Center)
-                }
-            }
-        } else {
             last20.forEach { rating ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -1580,8 +1576,6 @@ fun HistorialTab(
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
             }
-        }
-        }
         Spacer(modifier = Modifier.height(80.dp))
     }
 }

@@ -1651,6 +1651,25 @@ fun ProfessionalDashboardScreen(
                             }
                             return@Column
                         }
+                        if (historyRatings.isEmpty()) {
+                            // Vacío: solo el mensaje, sin contadores ni tarjetas de resumen.
+                            Text(
+                                "Aún no tienes calificaciones",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                color = proTextMain,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                "Tus calificaciones aparecerán aquí",
+                                color = proTextSec,
+                                fontSize = 14.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            return@Column
+                        }
                         Text(
                             text = "$totalRatings calificaciones recibidas",
                             color = proTextSec,
@@ -1705,44 +1724,6 @@ fun ProfessionalDashboardScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        if (last20Ratings.isEmpty()) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 80.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(72.dp)
-                                        .clip(CircleShape)
-                                        .background(proPrimary.copy(alpha = 0.05f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.History,
-                                        contentDescription = null,
-                                        tint = proPrimary,
-                                        modifier = Modifier.size(36.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text(
-                                    "Aún no tienes calificaciones",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
-                                    color = proTextMain
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    "Tus calificaciones aparecerán aquí",
-                                    color = proTextSec,
-                                    fontSize = 14.sp,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        } else {
                             last20Ratings.forEach { rating ->
                                 Card(
                                     colors = CardDefaults.cardColors(containerColor = proCardBg),
@@ -1787,7 +1768,6 @@ fun ProfessionalDashboardScreen(
                                     modifier = Modifier.padding(vertical = 8.dp)
                                 )
                             }
-                        }
                     }
                 }
 
