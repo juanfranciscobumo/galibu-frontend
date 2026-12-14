@@ -1784,7 +1784,7 @@ fun InicioTab(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Solicitar cotización")
+                    Text("Solicitar servicio")
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -1851,7 +1851,7 @@ fun InicioTab(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Solicitar cotización", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Solicitar servicio", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         } else {
@@ -3119,7 +3119,7 @@ fun ProfessionalDetailScreen(
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    text = "Solicitar cotización",
+                    text = "Solicitar servicio",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = PolishDark
@@ -3185,7 +3185,7 @@ fun ProfessionalDetailScreen(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
-                        text = "Solicitar cotización",
+                        text = "Solicitar servicio",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
@@ -3480,7 +3480,7 @@ fun JobPostForm(
                         )
                     }
                     Text(
-                        text = "Solicitar cotización",
+                        text = "Solicitar servicio",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = PolishDark
@@ -3972,7 +3972,7 @@ fun JobPostForm(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
-                            text = "Solicitar cotización",
+                            text = "Solicitar servicio",
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
