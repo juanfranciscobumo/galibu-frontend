@@ -1454,24 +1454,45 @@ fun HistorialTab(
             return@Column
         }
         if (ratings.isEmpty()) {
-            // Vacío: solo el mensaje, sin contadores ni tarjetas de resumen.
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "Aún no tienes calificaciones",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = PolishDark,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Tus calificaciones aparecerán aquí",
-                fontSize = 14.sp,
-                color = PolishGrayText,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            // Vacío: mismo estilo que Mensajes sin conversaciones, con ícono
+            // de historial y sin contadores ni tarjetas de resumen.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 40.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .background(PolishBlue.copy(alpha = 0.05f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.History,
+                        contentDescription = null,
+                        tint = PolishBlue,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = "Aún no tienes calificaciones",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = PolishDark,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Tus calificaciones aparecerán aquí",
+                    fontSize = 13.sp,
+                    color = PolishGrayText,
+                    textAlign = TextAlign.Center
+                )
+            }
             Spacer(modifier = Modifier.height(80.dp))
             return@Column
         }

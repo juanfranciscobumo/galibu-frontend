@@ -1652,22 +1652,45 @@ fun ProfessionalDashboardScreen(
                             return@Column
                         }
                         if (historyRatings.isEmpty()) {
-                            // Vacío: solo el mensaje, sin contadores ni tarjetas de resumen.
-                            Text(
-                                "Aún no tienes calificaciones",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                color = proTextMain,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text(
-                                "Tus calificaciones aparecerán aquí",
-                                color = proTextSec,
-                                fontSize = 14.sp,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            // Vacío: mismo estilo que Mensajes sin conversaciones,
+                            // con ícono de historial y sin contadores ni resumen.
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 40.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(72.dp)
+                                        .clip(CircleShape)
+                                        .background(proPrimary.copy(alpha = 0.05f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.History,
+                                        contentDescription = null,
+                                        tint = proPrimary,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Text(
+                                    "Aún no tienes calificaciones",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    color = proTextMain,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    "Tus calificaciones aparecerán aquí",
+                                    color = proTextSec,
+                                    fontSize = 13.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                             return@Column
                         }
                         Text(
