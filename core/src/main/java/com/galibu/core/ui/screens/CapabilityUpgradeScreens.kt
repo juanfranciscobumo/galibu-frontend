@@ -201,7 +201,7 @@ fun ActivateProfessionalScreen(
 
                 // --- Descripción de trabajo ---
                 Text(
-                    text = "Descripción",
+                    text = "Descripción *",
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextMain,
@@ -248,7 +248,7 @@ fun ActivateProfessionalScreen(
 
                 // --- Fotos ---
                 Text(
-                    text = "Fotos de tus trabajos (opcional, hasta $MAX_PORTFOLIO_PHOTOS)",
+                    text = "Fotos de tus trabajos * (hasta $MAX_PORTFOLIO_PHOTOS)",
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextMain,
@@ -339,6 +339,12 @@ fun ActivateProfessionalScreen(
                         when {
                             category.isBlank() -> {
                                 errorMessage = "Selecciona al menos una categoría de servicio."
+                            }
+                            workDescription.isBlank() -> {
+                                errorMessage = "Completa la descripción de tus servicios."
+                            }
+                            photos.isEmpty() -> {
+                                errorMessage = "Agrega al menos una foto de tus trabajos."
                             }
                             rateError -> {
                                 errorMessage = "Si vas a poner una tarifa por hora, debe ser de al menos $5.417 COP. Puedes dejarla vacía."

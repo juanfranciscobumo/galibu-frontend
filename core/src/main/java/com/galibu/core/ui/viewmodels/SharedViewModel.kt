@@ -859,7 +859,9 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
      * Upgrade explícito desde Perfil: activa la capacidad que falta
      * (CLIENT o PROFESSIONAL) y, si se pasa [workCategory], persiste los
      * datos profesionales del upgrade. La capacidad profesional exige
-     * categoría; sin ella se rechaza antes de tocar el backend.
+     * categoría, descripción y al menos una foto (las del parámetro o las
+     * ya guardadas en el perfil); sin alguno se rechaza antes de tocar
+     * el backend.
      */
     fun upgradeCapability(
         role: String,
@@ -874,9 +876,24 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 showLoading("Activando tu nueva capacidad...")
                 val upperRole = role.trim().uppercase()
                 val needsProfessional = upperRole == "PROFESSIONAL" || upperRole == "BOTH"
-                if (needsProfessional && workCategory.isNullOrBlank() && currentUser.value?.workCategory.isNullOrBlank()) {
-                    onResult("Completa tu categoría profesional para poder ofrecer servicios.")
-                    return@launch
+                if (needsProfessional) {
+                    val current = currentUser.value
+                    val effectiveCategory = workCategory?.takeIf { it.isNotBlank() } ?: current?.workCategory
+                    if (effectiveCategory.isNullOrBlank()) {
+                        onResult("Completa tu categoría profesional para poder ofrecer servicios.")
+                        return@launch
+                    }
+                    val effectiveDescription = workDescription?.takeIf { it.isNotBlank() } ?: current?.workDescription
+                    if (effectiveDescription.isNullOrBlank()) {
+                        onResult("Completa la descripción de tus servicios para poder ofrecerlos.")
+                        return@launch
+                    }
+                    val hasPhotos = workPhotos?.any { it.isNotBlank() } == true ||
+                        !current?.workPhotos.isNullOrBlank()
+                    if (!hasPhotos) {
+                        onResult("Agrega al menos una foto de tus trabajos para poder ofrecer servicios.")
+                        return@launch
+                    }
                 }
                 val upgraded = repository.addRole(upperRole)
                 if (upgraded == null) {
@@ -884,7 +901,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                     return@launch
                 }
                 if (needsProfessional) {
-                    val finalPortfolio = workPhotos?.let { photos ->
+                    val finalPortfolio = workPhotos?.takeIf { photos -> photos.any { it.isNotBlank() } }?.let { photos ->
                         try {
                             uploadPortfolioPhotos(currentUser.value?.id ?: "unknown", photos).joinToString("|")
                         } catch (e: Exception) {
@@ -892,7 +909,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                             null
                         }
                     }
-                    val mergedCategory = workCategory ?: upgraded.workCategory
+                    val mergedCategory = workCategory?.takeIf { it.isNotBlank() } ?: upgraded.workCategory
                     repository.updateProfile(
                         name = upgraded.name,
                         phone = upgraded.phone,
@@ -903,7 +920,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                         address = upgraded.address,
                         hourlyRate = hourlyRate ?: upgraded.hourlyRate,
                         workPhotos = finalPortfolio ?: upgraded.workPhotos,
-                        workDescription = workDescription ?: upgraded.workDescription
+                        workDescription = workDescription?.takeIf { it.isNotBlank() } ?: upgraded.workDescription
                     )
                 }
                 onResult(null)
