@@ -1,5 +1,6 @@
 package com.galibu.core
 
+import com.galibu.core.data.model.AppNotification
 import com.galibu.core.data.model.UserProfile
 import com.galibu.core.data.repository.GalibuRepository
 import io.mockk.coEvery
@@ -31,6 +32,34 @@ class GalibuRepositoryTest : BaseRepositoryTest() {
 
         assertNull(fakeJobDao.getJobByIdSync("job_1"))
         coVerify { mockApi.deleteJob("job_1") }
+    }
+
+    @Test
+    fun `marking notification as read decreases unread count in flow`() = runTest {
+        setCurrentUser(createUser(id = "client_1", email = "c@t.com", role = "CLIENT"))
+        val now = System.currentTimeMillis()
+        fakeNotificationDao.insertNotification(
+            AppNotification(userId = "client_1", title = "A", body = "a", timestamp = now, isRead = false)
+        )
+        fakeNotificationDao.insertNotification(
+            AppNotification(userId = "client_1", title = "B", body = "b", timestamp = now - 1_000, isRead = false)
+        )
+        fakeNotificationDao.insertNotification(
+            AppNotification(
+                userId = "client_1", title = "Vieja", body = "v",
+                timestamp = now - 20L * 24 * 3600 * 1000, isRead = false
+            )
+        )
+
+        val before = repository.getNotificationsFlow().first()
+        assertEquals(2, before.size) // la de 20 días queda fuera de la ventana
+        assertEquals(2, before.count { !it.isRead })
+
+        val targetId = before.first { it.title == "A" }.id
+        repository.markNotificationAsRead(targetId)
+
+        val after = repository.getNotificationsFlow().first()
+        assertEquals(1, after.count { !it.isRead })
     }
 
     @Test

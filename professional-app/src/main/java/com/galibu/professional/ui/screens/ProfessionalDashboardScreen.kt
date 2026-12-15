@@ -199,6 +199,7 @@ fun ProfessionalDashboardScreen(
     val openJobs by viewModel.openJobs.collectAsState()
     val allJobs by viewModel.allJobs.collectAsState()
     val notifications by viewModel.notifications.collectAsState(initial = emptyList())
+    val unreadNotificationsCount by viewModel.unreadNotificationsCount.collectAsState(initial = 0)
     val allMessages by viewModel.allChatMessages.collectAsState()
     val unreadCounts by viewModel.unreadCounts.collectAsState()
 
@@ -875,7 +876,7 @@ fun ProfessionalDashboardScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             // Bell notification icon (igual que el cliente)
-                            val unreadRealCount = notifications.count { !it.isRead && it.isWithinLastTwoWeeks() }
+                            val unreadRealCount = unreadNotificationsCount
                             Box {
                                 Box(
                                     modifier = Modifier

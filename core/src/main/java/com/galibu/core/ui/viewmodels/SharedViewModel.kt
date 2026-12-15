@@ -316,6 +316,16 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
     val notifications: StateFlow<List<AppNotification>> = repository.getNotificationsFlow()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /**
+     * Conteo de la campanita: solo no leídas entre las que la pantalla de
+     * notificaciones muestra (las 10 más recientes de las últimas 2 semanas,
+     * que ya vienen filtradas por el repositorio). Al marcar una como leída
+     * el conteo baja en la misma emisión del flujo.
+     */
+    val unreadNotificationsCount: StateFlow<Int> = notifications
+        .map { list -> list.sortedByDescending { it.timestamp }.take(10).count { !it.isRead } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     private val _selectedJobId = MutableStateFlow<String?>(null)
     val selectedJobId = _selectedJobId.asStateFlow()
 

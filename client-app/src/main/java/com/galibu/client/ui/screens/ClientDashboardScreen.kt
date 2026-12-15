@@ -465,6 +465,7 @@ fun ClientDashboardScreen(
     val allJobs by viewModel.allJobs.collectAsState()
     val openJobs by viewModel.openJobs.collectAsState()
     val notifications by viewModel.notifications.collectAsState()
+    val unreadNotificationsCount by viewModel.unreadNotificationsCount.collectAsState()
     val allChatMessages by viewModel.allChatMessages.collectAsState()
     val unreadCounts by viewModel.unreadCounts.collectAsState()
     // Badges de no leídos: se refrescan al entrar, con cada push y al volver
@@ -813,7 +814,7 @@ fun ClientDashboardScreen(
                         showRatingDialog = true
                     },
                     onNotificationsClick = { onNavigateToNotifications() },
-                    unreadNotifications = notifications.count { !it.isRead && it.isWithinLastTwoWeeks() },
+                    unreadNotifications = unreadNotificationsCount,
                     onPostJob = { showJobPostForm = true },
                     professionalPhotoMap = remember(professionals) { professionals.associate { it.id to it.profilePhotoUrl } }
                 )

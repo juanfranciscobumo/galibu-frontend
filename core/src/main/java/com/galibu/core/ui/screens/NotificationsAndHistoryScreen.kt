@@ -55,7 +55,7 @@ fun NotificationsAndHistoryScreen(
     val latestNotifications = remember(recentNotifications) {
         recentNotifications.sortedByDescending { it.timestamp }.take(10)
     }
-    val unreadCount = remember(recentNotifications) { recentNotifications.count { !it.isRead } }
+    val unreadCount = remember(latestNotifications) { latestNotifications.count { !it.isRead } }
 
     val dateFormatter = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
 
