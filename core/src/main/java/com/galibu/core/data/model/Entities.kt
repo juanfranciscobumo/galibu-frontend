@@ -106,6 +106,8 @@ data class UserProfile(
     val documentPhotoSimulatedUrl: String? = null,
     val workCategory: String? = null,
     val verificationStatus: String = "VERIFIED",
+    /** Legado: ya no se escribe; la migración 27→28 lo limpia. Se conserva la
+     *  columna vacía por compatibilidad de esquema (sin DROP). */
     val password: String = "",
     val profilePhotoUrl: String? = null,
     val department: String? = "Bogotá D.C.",

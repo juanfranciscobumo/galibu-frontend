@@ -59,6 +59,17 @@ import com.galibu.core.ui.theme.PolishGrayText
 /** Debe coincidir con app.bold.callback-url del backend. */
 const val BOLD_CALLBACK_PREFIX = "https://galibu.app/bold/return"
 
+/** Retorno válido: la URL exacta del callback o con path/query adicionales. */
+private fun isBoldReturn(url: String?): Boolean =
+    url != null && (url == BOLD_CALLBACK_PREFIX ||
+        url.startsWith("$BOLD_CALLBACK_PREFIX/") ||
+        url.startsWith("$BOLD_CALLBACK_PREFIX?"))
+
+/** Esquemas de apps bancarias que Bold puede abrir durante el pago. */
+private val BOLD_BANK_SCHEMES = setOf(
+    "nequi", "daviplata", "davivienda", "bancolombia", "bbva", "itau"
+)
+
 /**
  * Checkout de Bold dentro de la app.
  *
@@ -165,7 +176,7 @@ fun BoldCheckoutDialog(
                                     url: String?,
                                     favicon: Bitmap?
                                 ) {
-                                    if (url?.startsWith(BOLD_CALLBACK_PREFIX) == true) {
+                                    if (isBoldReturn(url)) {
                                         onPaymentReturn()
                                         return
                                     }
@@ -181,22 +192,28 @@ fun BoldCheckoutDialog(
                                     request: WebResourceRequest?
                                 ): Boolean {
                                     val target = request?.url?.toString() ?: return false
-                                    if (target.startsWith(BOLD_CALLBACK_PREFIX)) {
+                                    if (isBoldReturn(target)) {
                                         onPaymentReturn()
                                         return true
                                     }
-                                    if (!target.startsWith("http://") && !target.startsWith("https://")) {
-                                        // Enlaces a apps bancarias (Nequi, Bancolombia, etc.).
-                                        return try {
-                                            ctx.startActivity(
-                                                Intent(Intent.ACTION_VIEW, Uri.parse(target))
-                                            )
-                                            true
-                                        } catch (e: Exception) {
-                                            true
-                                        }
+                                    val scheme = request?.url?.scheme?.lowercase() ?: return false
+                                    if (scheme == "http" || scheme == "https") {
+                                        return false
                                     }
-                                    return false
+                                    // Solo apps bancarias conocidas: cualquier otro
+                                    // esquema (intent/file/javascript/...) se consume
+                                    // sin abrir nada.
+                                    if (scheme !in BOLD_BANK_SCHEMES) {
+                                        return true
+                                    }
+                                    return try {
+                                        ctx.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(target))
+                                        )
+                                        true
+                                    } catch (e: Exception) {
+                                        true
+                                    }
                                 }
                             }
                             webChromeClient = WebChromeClient()

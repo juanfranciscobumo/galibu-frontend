@@ -15,7 +15,7 @@ import com.galibu.core.data.model.*
         ChatMessage::class,
         AppNotification::class
     ],
-    version = 27,
+    version = 28,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -239,6 +239,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v27 -> v28: limpia la contraseña legada en texto plano (columna sin uso). */
+        private val MIGRATION_27_28 = object : Migration(27, 28) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE user_profiles SET password = ''")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -261,9 +268,13 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_23_24,
                     MIGRATION_24_25,
                     MIGRATION_25_26,
-                    MIGRATION_26_27
+                    MIGRATION_26_27,
+                    MIGRATION_27_28
                 )
-                .fallbackToDestructiveMigration(true)
+                // Sin fallback destructivo general: una ruta de migración faltante
+                // debe fallar visible, no borrar en silencio la BD del usuario.
+                // Solo se permite recrear en downgrade (versión mayor a menor).
+                .fallbackToDestructiveMigrationOnDowngrade(true)
                 .build()
                 INSTANCE = instance
                 instance
