@@ -55,22 +55,36 @@ jobs:
           fi
           printf 'apiUrl=%s\n' "$API_URL" > local.properties
 
-      - name: Run unit tests + build debug APK
+      - name: Prepare release signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo 'Missing secrets KEYSTORE_BASE64/STORE_PASSWORD/KEY_PASSWORD: la publicación requiere firma release (no se publica APK debug).' >&2
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/my-upload-key.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/my-upload-key.jks" >> "$GITHUB_ENV"
+
+      - name: Run unit tests + build signed release APK
         run: |
           ./gradlew \
             :core:testDebugUnitTest \
             :client-app:compileDebugKotlin \
             :professional-app:compileDebugKotlin \
-            :client-app:assembleDebug
+            :client-app:assembleRelease
 
       - name: Verify APK + prepare release assets + checksum + version
         id: version
         run: |
-          SRC=client-app/build/outputs/apk/debug/client-app-debug.apk
+          SRC=client-app/build/outputs/apk/release/client-app-release.apk
           test -s "$SRC"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$SRC"
           mkdir -p output
-          cp "$SRC" output/BuesApp-debug.apk
-          md5sum output/BuesApp-debug.apk | awk '{print $1}' > output/BuesApp-debug.apk.md5
+          cp "$SRC" output/BuesApp-release.apk
+          md5sum output/BuesApp-release.apk | awk '{print $1}' > output/BuesApp-release.apk.md5
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$SRC" > output/badging.txt
           head -n 2 output/badging.txt
           grep -m1 "application-label:'Bues App'" output/badging.txt
@@ -81,7 +95,7 @@ jobs:
             echo
             echo "Version: \`1.0.${COUNT}\`"
             echo
-            echo "MD5: \`$(cat output/BuesApp-debug.apk.md5)\`"
+            echo "MD5: \`$(cat output/BuesApp-release.apk.md5)\`"
             echo
             echo "API URL configured; no secrets included."
           } > output/release-notes.md
@@ -89,8 +103,8 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BuesApp-debug
-          path: output/BuesApp-debug.apk
+          name: BuesApp-release
+          path: output/BuesApp-release.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release + APK + MD5
@@ -100,8 +114,8 @@ jobs:
           name: Bues App v${{ steps.version.outputs.version }}
           body_path: output/release-notes.md
           files: |
-            output/BuesApp-debug.apk
-            output/BuesApp-debug.apk.md5
+            output/BuesApp-release.apk
+            output/BuesApp-release.apk.md5
           overwrite_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
