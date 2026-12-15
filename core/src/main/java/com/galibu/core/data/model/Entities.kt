@@ -242,7 +242,9 @@ data class ChatMessage(
     val text: String = "",
     val timestamp: Long = System.currentTimeMillis(),
     val type: String = "text",
-    val read: Boolean = false
+    val read: Boolean = false,
+    /** Mensaje encolado sin conexión: aún no confirmado por el servidor. */
+    val pendingSync: Boolean = false
 ) : Serializable
 
 @Entity(tableName = "app_notifications")

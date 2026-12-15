@@ -20,6 +20,9 @@ class FakeChatMessageDao : ChatMessageDao {
         messages.value = messages.value.filter { it.id != message.id } + message
     }
 
+    override suspend fun getPendingMessages(): List<ChatMessage> =
+        messages.value.filter { it.pendingSync }.sortedBy { it.timestamp }
+
     override suspend fun deleteMessage(messageId: String) {
         messages.value = messages.value.filter { it.id != messageId }
     }

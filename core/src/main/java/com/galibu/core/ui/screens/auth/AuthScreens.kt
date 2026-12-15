@@ -348,8 +348,10 @@ fun AuthScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
-            val base64 = ImageUtils.uriToBase64(context, uri)
-            signupPhotoUri = base64 ?: uri.toString()
+            scope.launch {
+                val base64 = ImageUtils.uriToBase64Io(context, uri)
+                signupPhotoUri = base64 ?: uri.toString()
+            }
         }
     }
 
@@ -403,9 +405,11 @@ fun AuthScreen(
     ) { uris ->
         if (uris.isNotEmpty()) {
             val availableSlots = (MAX_SIGNUP_WORK_PHOTOS - workPhotos.size).coerceAtLeast(0)
-            for (uri in uris.take(availableSlots)) {
-                val base64 = ImageUtils.uriToBase64(context, uri)
-                workPhotos.add(base64 ?: uri.toString())
+            scope.launch {
+                for (uri in uris.take(availableSlots)) {
+                    val base64 = ImageUtils.uriToBase64Io(context, uri)
+                    workPhotos.add(base64 ?: uri.toString())
+                }
             }
         }
     }

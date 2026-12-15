@@ -43,6 +43,7 @@ import com.galibu.core.ui.components.GalibuAlertType
 import com.galibu.core.ui.components.GalibuRatingSheet
 import com.galibu.core.ui.components.PhotoSourceBottomSheet
 import com.galibu.core.ui.components.rememberCameraCaptureLauncher
+import com.galibu.core.ui.utils.ImageUtils
 import com.galibu.core.ui.theme.*
 import com.galibu.core.ui.viewmodels.SharedViewModel
 import kotlinx.coroutines.delay
@@ -107,20 +108,27 @@ fun ChatAndPaymentsScreen(
     var showRejectConfirm by remember { mutableStateOf(false) }
     var showRejectConsultConfirm by remember { mutableStateOf(false) }
     var hirePriceInput by remember { mutableStateOf("") }
+    val pickerScope = rememberCoroutineScope()
     val imagePickerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.GetContent()
     ) { uri: android.net.Uri? ->
         if (uri != null) {
-            try {
-                val inputStream = context.contentResolver.openInputStream(uri)
-                val bytes: ByteArray? = inputStream?.readBytes()
-                inputStream?.close()
-                if (bytes != null) {
-                    messageSentInChat = true
-                    viewModel.sendImageMessage(bytes)
+            // Lectura + reducción en IO (antes: bytes completos en el hilo principal).
+            pickerScope.launch {
+                try {
+                    val base64 = ImageUtils.uriToBase64Io(context, uri, 1024)
+                    val bytes = base64?.let {
+                        android.util.Base64.decode(it.substringAfter("base64,"), android.util.Base64.DEFAULT)
+                    }
+                    if (bytes != null) {
+                        messageSentInChat = true
+                        viewModel.sendImageMessage(bytes)
+                    } else {
+                        viewModel.showSnackbar("No se pudo adjuntar la imagen. Inténtalo de nuevo.")
+                    }
+                } catch (e: Exception) {
+                    viewModel.showSnackbar("No se pudo adjuntar la imagen. Inténtalo de nuevo.")
                 }
-            } catch (e: Exception) {
-                viewModel.showSnackbar("No se pudo adjuntar la imagen. Inténtalo de nuevo.")
             }
         }
     }
@@ -225,6 +233,9 @@ fun ChatAndPaymentsScreen(
                 viewModel.repository.refreshJobDetails(currentId)
             }
             viewModel.startListening(currentId)
+            if (!viewModel.isDirectDraftJob(currentId)) {
+                viewModel.retryPendingChatMessages()
+            }
         }
     }
 
@@ -630,7 +641,14 @@ fun ChatAndPaymentsScreen(
                                         style = MaterialTheme.typography.labelMedium
                                     )
                                     if (isOwn) {
-                                        if (msg.read) {
+                                        if (msg.pendingSync) {
+                                            Text(
+                                                text = "Pendiente",
+                                                color = PolishGrayText,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        } else if (msg.read) {
                                             Text(
                                                 text = "✓✓ leído",
                                                 color = PolishBlue,

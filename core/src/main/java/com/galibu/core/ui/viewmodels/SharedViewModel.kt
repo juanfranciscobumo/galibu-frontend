@@ -15,6 +15,8 @@ import com.galibu.core.data.repository.EMAIL_ALREADY_REGISTERED_SENTINEL
 import com.galibu.core.data.repository.GalibuRepository
 import com.galibu.core.ui.components.GalibuAlertType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -788,7 +790,11 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
      * conserva sólo URLs Firebase Storage. Si una subida falla, no se envía el
      * valor original local/base64 al backend.
      */
-    private suspend fun uploadPortfolioPhotos(userId: String, photos: List<String>): List<String> {
+    private suspend fun uploadPortfolioPhotos(userId: String, photos: List<String>): List<String> =
+        withContext(Dispatchers.IO) {
+        // IO: aquí se leen archivos/content:// y se descargan URLs HTTP; hacerlo
+        // en el Main de viewModelScope congelaba la UI o lanzaba
+        // NetworkOnMainThreadException abortando el guardado del perfil.
         val uploaded = mutableListOf<String>()
         photos.forEachIndexed { index, photo ->
             val value = photo.trim()
@@ -846,7 +852,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
             }
             uploaded.add(stored)
         }
-        return uploaded
+        uploaded
     }
 
     fun updateUserDirectly(profile: UserProfile) {
@@ -1350,17 +1356,38 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
             return
         }
         viewModelScope.launch {
+            // Offline-first: se guarda local como pendiente y se intenta enviar;
+            // si falla queda en Room para reintentar al abrir el chat (no se pierde).
+            val local = repository.queueChatMessage(jobId, text)
+            if (local == null) {
+                showSnackbar("No se pudo enviar el mensaje. Verifica tu conexión.")
+                return@launch
+            }
             try {
-                repository.sendChatMessage(jobId, text)
+                repository.sendChatMessageToServer(jobId, text)
+                repository.deleteChatMessageById(local.id)
             } catch (e: Exception) {
-                Log.e("SharedViewModel", "Falla enviar mensaje: ${e.localizedMessage}")
-                val user = currentUser.value
-                val warning = AppNotification(
-                    userId = user?.id ?: "",
-                    title = "Mensaje guardado localmente 💬",
-                    body = "Tu mensaje se envió localmente. Falló sincronización con Firestore: ${e.localizedMessage}"
-                )
-                database.appNotificationDao().insertNotification(warning)
+                Log.e("SharedViewModel", "Falla enviar mensaje (queda pendiente): ${e.localizedMessage}")
+                showSnackbar("Sin conexión: tu mensaje se enviará cuando vuelva la conexión.")
+            }
+        }
+    }
+
+    /** Reintenta los mensajes encolados sin conexión, en orden de envío. */
+    fun retryPendingChatMessages() {
+        viewModelScope.launch {
+            val pending = try {
+                repository.getPendingChatMessages()
+            } catch (e: Exception) {
+                return@launch
+            }
+            for (msg in pending) {
+                try {
+                    repository.sendChatMessageToServer(msg.jobId, msg.text)
+                    repository.deleteChatMessageById(msg.id)
+                } catch (e: Exception) {
+                    Log.e("SharedViewModel", "Reintento de mensaje pendiente falló: ${e.localizedMessage}")
+                }
             }
         }
     }

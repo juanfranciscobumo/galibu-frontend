@@ -114,6 +114,9 @@ interface ChatMessageDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMessage(message: ChatMessage)
 
+    @Query("SELECT * FROM chat_messages WHERE pendingSync = 1 ORDER BY timestamp ASC")
+    suspend fun getPendingMessages(): List<ChatMessage>
+
     @Query("UPDATE chat_messages SET read = 1 WHERE jobId = :jobId AND senderId != :currentUserId")
     suspend fun markMessagesAsRead(jobId: String, currentUserId: String)
 

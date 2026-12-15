@@ -1704,12 +1704,13 @@ class GalibuRepository(
         apiService.sendSupportMessage(SendSupportMessageRequest(text))
     }
 
-    suspend fun sendMessage(jobId: String, message: ChatMessage) = withContext(Dispatchers.IO) {
+    suspend fun sendMessage(jobId: String, message: ChatMessage): ChatMessage = withContext(Dispatchers.IO) {
         val saved = apiService.sendChat(jobId, com.galibu.core.data.remote.CreateChatMessageRequest(
             text = message.text,
             type = message.type
         ))
         chatMessageDao.insertMessage(saved)
+        saved
     }
 
     suspend fun sendChatMessage(jobId: String, text: String) = withContext(Dispatchers.IO) {
@@ -1723,6 +1724,51 @@ class GalibuRepository(
         )
         sendMessage(jobId, msg)
         AppTelemetry.event("chat.message", mapOf("jobId" to jobId))
+    }
+
+    /**
+     * Guarda el mensaje en Room como pendiente (sin conexión) para mostrarlo
+     * ya en el chat y reintentarlo después. Devuelve null si no hay sesión.
+     */
+    suspend fun queueChatMessage(jobId: String, text: String): ChatMessage? = withContext(Dispatchers.IO) {
+        val currentUserVal = _currentUser.value ?: return@withContext null
+        val local = ChatMessage(
+            jobId = jobId,
+            senderId = currentUserVal.id,
+            senderName = currentUserVal.name,
+            text = text,
+            timestamp = System.currentTimeMillis(),
+            type = "text",
+            pendingSync = true
+        )
+        chatMessageDao.insertMessage(local)
+        local
+    }
+
+    /** Envía al servidor y persiste la copia confirmada (pendingSync=false). */
+    suspend fun sendChatMessageToServer(jobId: String, text: String): ChatMessage =
+        withContext(Dispatchers.IO) {
+            val currentUserVal = _currentUser.value
+                ?: throw IllegalStateException("Sin sesión activa")
+            val msg = ChatMessage(
+                jobId = jobId,
+                senderId = currentUserVal.id,
+                senderName = currentUserVal.name,
+                text = text,
+                timestamp = System.currentTimeMillis(),
+                type = "text"
+            )
+            val saved = sendMessage(jobId, msg)
+            AppTelemetry.event("chat.message", mapOf("jobId" to jobId))
+            saved
+        }
+
+    suspend fun getPendingChatMessages(): List<ChatMessage> = withContext(Dispatchers.IO) {
+        chatMessageDao.getPendingMessages()
+    }
+
+    suspend fun deleteChatMessageById(messageId: String) = withContext(Dispatchers.IO) {
+        chatMessageDao.deleteMessage(messageId)
     }
 
     suspend fun sendImageMessage(jobId: String, imageBytes: ByteArray) = withContext(Dispatchers.IO) {

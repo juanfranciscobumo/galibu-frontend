@@ -8,12 +8,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.galibu.core.ui.utils.CameraUtils
 import com.galibu.core.ui.utils.ImageUtils
 import android.net.Uri
+import kotlinx.coroutines.launch
 
 /**
  * Crea un lanzador de cámara (resolución completa) que entrega la foto ya
@@ -26,6 +28,7 @@ fun rememberCameraCaptureLauncher(
     onError: (String) -> Unit = {}
 ): () -> Unit {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var pendingUri by remember { mutableStateOf<Uri?>(null) }
 
     val captureLauncher = rememberLauncherForActivityResult(
@@ -35,11 +38,14 @@ fun rememberCameraCaptureLauncher(
         pendingUri = null
         if (success && uri != null) {
             val capturedUri: Uri = uri
-            val base64 = ImageUtils.uriToBase64(context, capturedUri, maxDim)
-            if (base64 != null) {
-                onImageCaptured(base64)
-            } else {
-                onError("No pudimos procesar la foto tomada. Intenta de nuevo.")
+            // La conversión corre en IO: la foto de cámara es de resolución completa.
+            scope.launch {
+                val base64 = ImageUtils.uriToBase64Io(context, capturedUri, maxDim)
+                if (base64 != null) {
+                    onImageCaptured(base64)
+                } else {
+                    onError("No pudimos procesar la foto tomada. Intenta de nuevo.")
+                }
             }
         }
     }

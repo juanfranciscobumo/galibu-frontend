@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 import com.galibu.core.ui.components.CategoryMultiSelectField
 import com.galibu.core.ui.components.PhotoSourceBottomSheet
 import com.galibu.core.ui.components.rememberCameraCaptureLauncher
@@ -76,29 +77,28 @@ fun ActivateProfessionalScreen(
     var showAddCategoryDialog by remember { mutableStateOf(false) }
     var newCategoryInput by remember { mutableStateOf("") }
 
+    val galleryScope = rememberCoroutineScope()
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetMultipleContents()
     ) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        val availableSlots = (MAX_PORTFOLIO_PHOTOS - photos.size).coerceAtLeast(0)
-        if (availableSlots == 0) {
-            viewModel.showSnackbar("Puedes agregar hasta $MAX_PORTFOLIO_PHOTOS fotos.")
-            return@rememberLauncherForActivityResult
-        }
-        uris.take(availableSlots).forEach { uri ->
-            val base64 = try {
-                ImageUtils.uriToBase64(context, uri, 640)
-            } catch (e: Exception) {
-                null
+        galleryScope.launch {
+            val availableSlots = (MAX_PORTFOLIO_PHOTOS - photos.size).coerceAtLeast(0)
+            if (availableSlots == 0) {
+                viewModel.showSnackbar("Puedes agregar hasta $MAX_PORTFOLIO_PHOTOS fotos.")
+                return@launch
             }
-            if (base64 != null) {
-                photos.add(base64)
-            } else {
-                viewModel.showSnackbar("No pudimos procesar una imagen. Intenta con otra foto.")
+            uris.take(availableSlots).forEach { uri ->
+                val base64 = ImageUtils.uriToBase64Io(context, uri, 640)
+                if (base64 != null) {
+                    photos.add(base64)
+                } else {
+                    viewModel.showSnackbar("No pudimos procesar una imagen. Intenta con otra foto.")
+                }
             }
-        }
-        if (uris.size > availableSlots) {
-            viewModel.showSnackbar("Máximo $MAX_PORTFOLIO_PHOTOS fotos; ${uris.size - availableSlots} no se agregaron.")
+            if (uris.size > availableSlots) {
+                viewModel.showSnackbar("Máximo $MAX_PORTFOLIO_PHOTOS fotos; ${uris.size - availableSlots} no se agregaron.")
+            }
         }
     }
     val launchCamera = rememberCameraCaptureLauncher(
