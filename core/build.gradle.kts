@@ -4,6 +4,16 @@ plugins {
   alias(libs.plugins.google.devtools.ksp)
 }
 
+import java.util.Properties
+
+// Misma fuente que la app (local.properties apiUrl) para que MyApplication fije
+// la URL real aunque el proceso nazca por FCM/servicio y no por la Activity.
+val localProps = Properties().apply {
+  val f = rootProject.file("local.properties")
+  if (f.exists()) load(f.inputStream())
+}
+val apiUrl: String = localProps.getProperty("apiUrl", "http://129.38.111.104:8080/api/")
+
 android {
   namespace = "com.galibu.core"
   compileSdk = 37
@@ -11,6 +21,7 @@ android {
   defaultConfig {
     minSdk = 24
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    buildConfigField("String", "API_URL", "\"$apiUrl\"")
   }
 
   compileOptions {

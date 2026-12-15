@@ -6,10 +6,13 @@ import com.galibu.core.data.remote.TokenStore
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import retrofit2.HttpException
+import java.io.IOException
 
 class TokenSessionTest {
 
@@ -82,6 +85,71 @@ class TokenSessionTest {
 
         assertNull(auth.authenticate(null, denied(request())))
         assertTrue(!store.hasTokens())
+    }
+
+    @Test
+    fun `authenticator keeps session on transient network failure`() {
+        val store = TokenStore(InMemoryTokenStorage())
+        store.saveTokens("old-access", "good-refresh")
+        val auth = TokenAuthenticator(store) { throw IOException("sin conexión") }
+
+        assertNull(auth.authenticate(null, denied(request())))
+        assertEquals("old-access", store.accessToken())
+        assertEquals("good-refresh", store.refreshToken())
+    }
+
+    @Test
+    fun `authenticator keeps session on server error during refresh`() {
+        val store = TokenStore(InMemoryTokenStorage())
+        store.saveTokens("old-access", "good-refresh")
+        val auth = TokenAuthenticator(store) {
+            throw HttpException(retrofit2.Response.error<Any>(500, "".toResponseBody()))
+        }
+
+        assertNull(auth.authenticate(null, denied(request())))
+        assertEquals("old-access", store.accessToken())
+        assertEquals("good-refresh", store.refreshToken())
+    }
+
+    @Test
+    fun `authenticator clears session when refresh is rejected with 401`() {
+        val store = TokenStore(InMemoryTokenStorage())
+        store.saveTokens("old-access", "revoked-refresh")
+        val auth = TokenAuthenticator(store) {
+            throw HttpException(retrofit2.Response.error<Any>(401, "".toResponseBody()))
+        }
+
+        assertNull(auth.authenticate(null, denied(request())))
+        assertTrue(!store.hasTokens())
+    }
+
+    @Test
+    fun `authenticator reuses tokens refreshed by a concurrent request`() {
+        val store = TokenStore(InMemoryTokenStorage())
+        store.saveTokens("old-access", "good-refresh")
+        var calls = 0
+        val auth = TokenAuthenticator(store) { refresh ->
+            calls++
+            if (refresh == "good-refresh") {
+                com.galibu.core.data.remote.AuthResponseDto(
+                    accessToken = "new-access",
+                    refreshToken = "new-refresh"
+                )
+            } else {
+                null
+            }
+        }
+        val staleRequest = Request.Builder()
+            .url("http://localhost:8080/api/jobs")
+            .header("Authorization", "Bearer old-access")
+            .build()
+
+        val first = auth.authenticate(null, denied(staleRequest))
+        val second = auth.authenticate(null, denied(staleRequest))
+
+        assertEquals("Bearer new-access", first!!.header("Authorization"))
+        assertEquals("Bearer new-access", second!!.header("Authorization"))
+        assertEquals(1, calls)
     }
 
     @Test

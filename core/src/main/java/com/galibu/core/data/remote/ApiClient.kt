@@ -71,11 +71,15 @@ object ApiClient {
                 chain.proceed(request)
             }
             .authenticator(TokenAuthenticator(store) { refreshToken ->
-                try {
-                    val res = bare.refresh(RefreshRequestDto(refreshToken)).execute()
-                    if (res.isSuccessful) res.body() else null
-                } catch (e: Exception) {
-                    null
+                // null solo ante rechazo definitivo (401/403); el resto se lanza
+                // para que TokenAuthenticator conserve la sesión en fallos
+                // transitorios (red, timeouts, 5xx).
+                val res = bare.refresh(RefreshRequestDto(refreshToken)).execute()
+                when {
+                    res.isSuccessful -> res.body()
+                        ?: throw java.io.IOException("Respuesta de refresh vacía")
+                    res.code() == 401 || res.code() == 403 -> null
+                    else -> throw retrofit2.HttpException(res)
                 }
             })
             .build()

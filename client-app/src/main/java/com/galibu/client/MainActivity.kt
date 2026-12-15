@@ -160,12 +160,20 @@ class MainActivity : ComponentActivity() {
 
                 // Cambio A→logout→B / A→B: nunca conservar overlays, route, selection,
                 // chat o preferencias del usuario anterior. Los IDs son locales de sesión.
+                var previousUserId by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(currentUser?.id) {
                     viewModel.hideLoading()
                     proViewModel.hideLoading()
                     viewModel.dismissAlert()
                     proViewModel.dismissAlert()
-                    pendingOpenJobId.value = null
+                    // El jobId de una push solo se descarta si cambia una sesión ya
+                    // iniciada (logout/cambio de cuenta). En arranque en frío llega
+                    // desde onCreate antes de restaurar la sesión: conservarlo para
+                    // que el efecto consumidor lo abra cuando haya usuario activo.
+                    if (previousUserId != null && previousUserId != currentUser?.id) {
+                        pendingOpenJobId.value = null
+                    }
+                    previousUserId = currentUser?.id
                     pendingDetailJobId = null
                     pendingProfessionalId = null
                     chatIsDirectConsult = false
