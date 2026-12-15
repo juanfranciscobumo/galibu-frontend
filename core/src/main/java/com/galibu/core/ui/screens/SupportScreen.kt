@@ -85,6 +85,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -446,10 +447,12 @@ private fun SupportChat(
     // Sondeo mientras la pestaña está visible: el equipo de soporte responde
     // desde el dashboard y el usuario ve la respuesta sin salir del chat.
     LaunchedEffect(Unit) {
-        while (true) {
+        while (isActive) {
             try {
                 conversation = viewModel.repository.getSupportConversation()
                 loadError = null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (conversation == null) {
                     loadError = "No pudimos cargar el chat. Revisa tu conexión e inténtalo de nuevo."

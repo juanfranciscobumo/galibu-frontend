@@ -493,6 +493,10 @@ fun ClientDashboardScreen(
     var showJobDetail by remember { mutableStateOf(pendingDetailJobId != null) }
     var showSupportScreen by rememberSaveable { mutableStateOf(false) }
     var selectedJobDetail by remember { mutableStateOf<JobRequest?>(allJobs.find { it.id == pendingDetailJobId }) }
+    BackHandler(enabled = showJobDetail) {
+        showJobDetail = false
+        selectedJobDetail = null
+    }
 
     /** Cuando el cliente califica un servicio, vuelve al menú Inicio. */
     fun returnToInicioAfterRating() {
@@ -664,7 +668,7 @@ fun ClientDashboardScreen(
                 job.status.uppercase() !in listOf("COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO")
         }.map { it.id }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(myActiveChatIds) {
         if (myActiveChatIds.isNotEmpty()) {
             viewModel.pullChatsForJobs(myActiveChatIds)
         }

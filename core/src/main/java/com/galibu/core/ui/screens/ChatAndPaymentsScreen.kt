@@ -203,7 +203,7 @@ fun ChatAndPaymentsScreen(
     val resolvedPeerName = job?.professionalName?.takeIf { it.isNotBlank() }
         ?: peerNameFromMessages
 
-    var messageText by remember { mutableStateOf("") }
+    var messageText by remember(jobId) { mutableStateOf("") }
     val lazyListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
@@ -318,8 +318,8 @@ fun ChatAndPaymentsScreen(
         }
     }
 
-    var otherUserProfile by remember { mutableStateOf<UserProfile?>(null) }
     val peerUserId = if (activeRole == "CLIENT") job?.professionalId else job?.clientId
+    var otherUserProfile by remember(peerUserId) { mutableStateOf<UserProfile?>(null) }
     LaunchedEffect(job, activeRole) {
         val otherUserId = peerUserId
         if (otherUserId != null) {

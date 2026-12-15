@@ -1,5 +1,6 @@
 package com.galibu.core.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +47,7 @@ fun NotificationsAndHistoryScreen(
     emptyMessage: String = "Aquí se grabarán tus alertas push en tiempo real."
 ) {
     val notifications by viewModel.notifications.collectAsState()
+    BackHandler { onBack() }
 
     val recentNotifications = remember(notifications) {
         notifications.filter { it.isWithinLastTwoWeeks() }

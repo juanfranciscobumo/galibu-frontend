@@ -122,8 +122,8 @@ data class ProDisplayJob(
     val isHighPriority: Boolean = false,
     val timeAgo: String = "Hace 5 min",
     val createdAt: Long = 0L,
-    val distance: String = "1.2 km",
-    val clientRating: String = "4.9",
+    val distance: String = "",
+    val clientRating: String = "",
     val isDirectHire: Boolean = false,
     val counterOfferAmount: Double? = null,
     val counterOfferSender: String? = null,
@@ -244,7 +244,7 @@ fun ProfessionalDashboardScreen(
                 it.status.uppercase() !in listOf("COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO")
         }.map { it.id }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(myChatJobIds) {
         if (myChatJobIds.isNotEmpty()) {
             viewModel.pullChatsForJobs(myChatJobIds)
         }
@@ -407,8 +407,8 @@ fun ProfessionalDashboardScreen(
     val realMappedJobs = remember(filteredRealJobs, currentUser) {
         filteredRealJobs.map { job ->
             val isHigh = job.budgetMin >= 30000
-            val distText = "${String.format(Locale.US, "%.1f", 1.0 + (job.id.hashCode() % 10) * 0.4)} km"
-            val crText = "${4.5 + (job.id.hashCode() % 5) * 0.1}"
+            val distText = ""
+            val crText = ""
             ProDisplayJob(
                 id = job.id,
                 title = job.title,
@@ -491,8 +491,8 @@ fun ProfessionalDashboardScreen(
     val directMappedJobs = remember(directRealJobs, currentUser) {
         directRealJobs.map { job ->
             val isHigh = job.budgetMin >= 30000
-            val distText = "${String.format(Locale.US, "%.1f", 1.0 + (job.id.hashCode() % 10) * 0.4)} km"
-            val crText = "${4.5 + (job.id.hashCode() % 5) * 0.1}"
+            val distText = ""
+            val crText = ""
             ProDisplayJob(
                 id = job.id,
                 title = job.title,
@@ -646,32 +646,20 @@ fun ProfessionalDashboardScreen(
             try {
                 var user = viewModel.repository.getUserById(clientId)
                 if (user == null) {
-                    // Let's create a robust fallback client profile matching the user's name on the card
-                    val matchedJob = (combinedJobs + directMappedJobs).find { it.clientId == clientId }
-                    val clientName = matchedJob?.clientName ?: "Juan Francisco Builes"
-                    val clientAddr = matchedJob?.address ?: "Cl. 51 #62-25, Rionegro"
-                    user = UserProfile(
-                        id = clientId,
-                        name = clientName,
-                        email = "${clientId}@galibu.com",
-                        phone = "3123456789",
-                        role = "CLIENT",
-                        rating = 4.9f,
-                        completedJobs = 32,
-                        municipality = "Rionegro",
-                        department = "Antioquia",
-                        address = clientAddr,
-                        profilePhotoUrl = "",
-                        createdAt = System.currentTimeMillis() - 86400000L * 400
-                    )
-                    viewModel.repository.updateUserDirectly(user)
-                } else if (user.profilePhotoUrl.isNullOrEmpty()) {
-                    // Ensure profilePhotoUrl is never empty for clients
-                    user = user.copy(profilePhotoUrl = "")
-                    viewModel.repository.updateUserDirectly(user)
+                    // Sin perfil real en backend/Room: no fabricar datos ni
+                    // persistirlos. El detalle solo se muestra con perfil real.
+                    selectedClientProfile = null
+                    clientRatings = emptyList()
+                    viewModel.showSnackbar("No pudimos cargar el perfil del cliente.")
+                } else {
+                    if (user.profilePhotoUrl.isNullOrEmpty()) {
+                        // Ensure profilePhotoUrl is never empty for clients
+                        user = user.copy(profilePhotoUrl = "")
+                        viewModel.repository.updateUserDirectly(user)
+                    }
+                    selectedClientProfile = user
+                    clientRatings = viewModel.repository.getUserRatings(clientId)
                 }
-                selectedClientProfile = user
-                clientRatings = viewModel.repository.getUserRatings(clientId)
             } finally {
                 isLoadingClientProfile = false
             }
@@ -2200,6 +2188,10 @@ fun ProfessionalDashboardScreen(
             }
         }
         BackHandler(enabled = detailChatExpanded) { detailChatExpanded = false }
+        BackHandler(enabled = !detailChatExpanded) {
+            selectedClientIdForProfile = null
+            selectedJobForProfileDetails = null
+        }
         fun openDetailChat() {
             val chatJob = detailChatJob ?: return
             val realJob = allJobs.find { it.id == chatJob.id }
@@ -3199,12 +3191,14 @@ fun JobRequestItem(
             },
             infoContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(imageVector = Icons.Default.Star, contentDescription = null, tint = proOrangeStyle, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = job.clientRating, color = proTextMain, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = "•", color = proTextSec, fontSize = 13.sp)
-                    Spacer(modifier = Modifier.width(6.dp))
+                    if (job.clientRating.isNotBlank()) {
+                        Icon(imageVector = Icons.Default.Star, contentDescription = null, tint = proOrangeStyle, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(text = job.clientRating, color = proTextMain, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(text = "•", color = proTextSec, fontSize = 13.sp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
                     Text(
                         text = job.clientName,
                         color = proTextSec,

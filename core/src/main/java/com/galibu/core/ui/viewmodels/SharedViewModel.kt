@@ -145,6 +145,14 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         _pendingApplyJobId.value = null
         _requireProfileCompletion.value = false
         _bypassProfileCompletion.value = false
+        _directChatDraft.value = null
+        _unreadCounts.value = emptyMap()
+        _subscription.value = null
+        _typingStatus.value = emptyMap()
+        typingJob?.cancel()
+        typingJob = null
+        ratingLastSent.clear()
+        _startServiceError.value = null
         modePrefs.edit().remove("last_mode").apply()
     }
 

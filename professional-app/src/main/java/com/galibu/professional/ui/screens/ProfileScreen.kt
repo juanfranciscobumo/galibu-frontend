@@ -105,11 +105,11 @@ fun ProfileScreen(
     val currentUser by viewModel.currentUser.collectAsState()
     
     // State variables
-    var nameInput by remember(currentUser) { mutableStateOf(currentUser?.name ?: "") }
-    var phoneInput by remember(currentUser) { mutableStateOf(currentUser?.phone ?: "") }
-    var categoryInput by remember(currentUser) { mutableStateOf(currentUser?.workCategory ?: "") }
-    var photoUrlInput by remember(currentUser) { mutableStateOf(currentUser?.profilePhotoUrl ?: "") }
-    var addressInput by remember(currentUser) { mutableStateOf(currentUser?.address ?: "") }
+    var nameInput by remember(currentUser?.id) { mutableStateOf(currentUser?.name ?: "") }
+    var phoneInput by remember(currentUser?.id) { mutableStateOf(currentUser?.phone ?: "") }
+    var categoryInput by remember(currentUser?.id) { mutableStateOf(currentUser?.workCategory ?: "") }
+    var photoUrlInput by remember(currentUser?.id) { mutableStateOf(currentUser?.profilePhotoUrl ?: "") }
+    var addressInput by remember(currentUser?.id) { mutableStateOf(currentUser?.address ?: "") }
 
     // Portafolio: se inicializa por id para no perder lo escrito cuando cambia
     // la foto de perfil (ese flujo ya guarda el perfil y emite un nuevo usuario).
@@ -162,8 +162,8 @@ fun ProfileScreen(
     var showConfirmPassword by remember { mutableStateOf(false) }
     
     // Location state edits
-    var currentDeptEdit by remember(currentUser) { mutableStateOf(currentUser?.department ?: "Cundinamarca") }
-    var currentMuniEdit by remember(currentUser) { mutableStateOf(currentUser?.municipality ?: "Bogotá") }
+    var currentDeptEdit by remember(currentUser?.id) { mutableStateOf(currentUser?.department ?: "Cundinamarca") }
+    var currentMuniEdit by remember(currentUser?.id) { mutableStateOf(currentUser?.municipality ?: "Bogotá") }
     var gpsDetectedDept by remember { mutableStateOf<String?>(null) }
     var gpsDetectedMuni by remember { mutableStateOf<String?>(null) }
     var isFetchingGps by remember { mutableStateOf(false) }
@@ -196,7 +196,7 @@ fun ProfileScreen(
     var showMuniDropdown by remember { mutableStateOf(false) }
     var showEditCategoryDialog by remember { mutableStateOf(false) }
     var customCategoryInput by remember { mutableStateOf("") }
-    val editCategories = remember(currentUser) {
+    val editCategories = remember(currentUser?.id) {
         mutableStateListOf<String>().apply {
             addAll(
                 currentUser?.workCategory?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()

@@ -146,8 +146,8 @@ fun AuthScreen(
     
     // ==================== CAMPOS DE AUTENTICACIÓN ====================
     var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-    var confirmPassword by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
     var phone by rememberSaveable { mutableStateOf("") }
     var hourlyRateInput by rememberSaveable { mutableStateOf("") }

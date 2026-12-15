@@ -1,5 +1,6 @@
 package com.galibu.core.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -67,6 +68,7 @@ fun ActivateProfessionalScreen(
     onActivated: () -> Unit
 ) {
     val context = LocalContext.current
+    BackHandler { onBack() }
     val selectedCategories = remember { mutableStateListOf<String>() }
     var hourlyRateInput by remember { mutableStateOf("") }
     var workDescription by remember { mutableStateOf("") }
@@ -477,6 +479,7 @@ fun ActivateClientScreen(
     onBack: () -> Unit,
     onActivated: () -> Unit
 ) {
+    BackHandler { onBack() }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isSubmitting by remember { mutableStateOf(false) }
 
