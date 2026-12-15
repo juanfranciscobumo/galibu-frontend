@@ -264,6 +264,22 @@ fun ProfessionalDashboardScreen(
     // la lista de chats activos, se usa siempre la versión más reciente.
     val activeChatJobIdsState = rememberUpdatedState(activeChatJobIds)
 
+    // Fotos de los clientes de mis chats (para el avatar de Mensajes).
+    var clientPhotoUrls by remember { mutableStateOf<Map<String, String?>>(emptyMap()) }
+    LaunchedEffect(activeChatJobIds, allJobs) {
+        val ids = allJobs.mapNotNull { it.clientId }.distinct().filter { it !in clientPhotoUrls }
+        if (ids.isNotEmpty()) {
+            val loaded = ids.associateWith { id ->
+                try {
+                    viewModel.repository.getUserById(id)?.profilePhotoUrl
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            clientPhotoUrls = clientPhotoUrls + loaded
+        }
+    }
+
     // Contador del menú: mensajes sin leer de conversaciones activas, tomados
     // del backend (autoritativo) para no depender de que el hilo esté en Room.
     val unreadChatCount = remember(activeChatJobIds, unreadCounts) {
@@ -1521,20 +1537,35 @@ fun ProfessionalDashboardScreen(
                                             .padding(16.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        // Avatar with initials
-                                        Box(
-                                            modifier = Modifier
-                                                .size(50.dp)
-                                                .clip(CircleShape)
-                                                .background(proPrimary),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = initials,
-                                                color = Color.White,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 16.sp
+                                        // Avatar: foto del cliente si está disponible; si no, iniciales.
+                                        val clientPhotoUrl = jobItem.clientId?.let { clientPhotoUrls[it] }
+                                        val clientPhotoModel = remember(clientPhotoUrl) {
+                                            com.galibu.core.ui.utils.ImageUtils.getCoilModel(clientPhotoUrl)
+                                        }
+                                        if (clientPhotoModel != null) {
+                                            AsyncImage(
+                                                model = clientPhotoModel,
+                                                contentDescription = jobItem.clientName ?: "Cliente",
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .size(50.dp)
+                                                    .clip(CircleShape)
                                             )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(50.dp)
+                                                    .clip(CircleShape)
+                                                    .background(proPrimary),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = initials,
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 16.sp
+                                                )
+                                            }
                                         }
 
                                         Spacer(modifier = Modifier.width(12.dp))

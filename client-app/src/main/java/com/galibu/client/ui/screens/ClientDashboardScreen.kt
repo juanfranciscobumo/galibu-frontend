@@ -658,6 +658,10 @@ fun ClientDashboardScreen(
         onPendingProfessionalConsumed()
     }
 
+    val professionalPhotoMap = remember(professionals) {
+        professionals.associate { it.id to it.profilePhotoUrl }
+    }
+
     val clientJobs = remember(allJobs, currentUser) {
         allJobs.filter { it.clientId == currentUser?.id }
     }
@@ -816,7 +820,7 @@ fun ClientDashboardScreen(
                     onNotificationsClick = { onNavigateToNotifications() },
                     unreadNotifications = unreadNotificationsCount,
                     onPostJob = { showJobPostForm = true },
-                    professionalPhotoMap = remember(professionals) { professionals.associate { it.id to it.profilePhotoUrl } }
+                    professionalPhotoMap = professionalPhotoMap
                 )
                 1 -> ProfesionalesTab(
                     viewModel = viewModel,
@@ -834,6 +838,7 @@ fun ClientDashboardScreen(
                     clientJobs = allJobs.filter { it.clientId == currentUser?.id },
                     currentUserId = currentUser?.id,
                     unreadCounts = unreadCounts,
+                    peerPhotoUrls = professionalPhotoMap,
                     onChatClick = { job ->
                         viewModel.selectJob(job.id)
                         onNavigateToChat(job.id)
@@ -1240,6 +1245,7 @@ fun MensajesTab(
     clientJobs: List<JobRequest>,
     currentUserId: String?,
     unreadCounts: Map<String, Int> = emptyMap(),
+    peerPhotoUrls: Map<String, String?> = emptyMap(),
     onChatClick: (JobRequest) -> Unit
 ) {
     val allMessages by viewModel.allChatMessages.collectAsState()
@@ -1348,19 +1354,35 @@ fun MensajesTab(
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(50.dp)
-                                .clip(CircleShape)
-                                .background(PolishBlue),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = peerName.trim().take(2).uppercase(),
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
+                        val peerPhotoUrl = job.professionalId?.let { peerPhotoUrls[it] }
+                        val peerPhotoModel = remember(peerPhotoUrl) { decodePhotoModel(peerPhotoUrl) }
+                        if (peerPhotoModel != null) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(LocalContext.current)
+                                    .data(peerPhotoModel)
+                                    .crossfade(true)
+                                    .build(),
+                                contentDescription = peerName,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(50.dp)
+                                    .clip(CircleShape)
                             )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(50.dp)
+                                    .clip(CircleShape)
+                                    .background(PolishBlue),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = peerName.trim().take(2).uppercase(),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
