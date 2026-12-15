@@ -1082,33 +1082,22 @@ class GalibuRepository(
     }
 
     suspend fun walletHistory(): List<WalletTransactionDto> = withContext(Dispatchers.IO) {
-        try {
-            apiService.walletTransactions()
-        } catch (e: Exception) {
-            Log.e("GalibuRepository", "walletHistory falló en backend: ${e.localizedMessage}")
-            emptyList()
-        }
+        // Sin catch-contenido: un fallo debe distinguirse de "sin movimientos".
+        // Quien llame decide qué mostrar conservando el estado previo.
+        apiService.walletTransactions()
     }
 
     // --- Subscription ---
 
-    suspend fun getSubscription(): SubscriptionDto = withContext(Dispatchers.IO) {
+    suspend fun getSubscription(): SubscriptionDto? = withContext(Dispatchers.IO) {
         try {
             apiService.getSubscription()
         } catch (e: Exception) {
+            // null = desconocido (red/5xx): NO inventar un plan FREE, el llamador
+            // conserva el estado previo y avisa. El servidor sigue siendo la
+            // autoridad al tomar trabajos (402), así que esto es solo de UI.
             Log.e("GalibuRepository", "getSubscription falló: ${e.localizedMessage}")
-            // Fallback a datos por defecto si falla
-            SubscriptionDto(
-                plan = "FREE",
-                status = "NONE",
-                active = false,
-                canWork = true, // Permitir trabajar si no hay respuesta
-                freeServicesTotal = 3,
-                freeServicesUsed = 0,
-                freeServicesRemaining = 3,
-                monthlyPrice = 29900.0,
-                yearlyPrice = 299000.0
-            )
+            null
         }
     }
 

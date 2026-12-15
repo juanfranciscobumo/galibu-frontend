@@ -464,6 +464,37 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
+                            // Banner in-app: novedades detectadas por sondeo (sin push
+                            // del sistema). Se descarta solo a los 5 s o al tocarlo.
+                            activeNotification?.let { banner ->
+                                Card(
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = 48.dp, start = 16.dp, end = 16.dp)
+                                        .fillMaxWidth()
+                                        .clickable { viewModel.activeBannerNotification.value = null },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = CardDefaults.cardColors(containerColor = PolishDark)
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Text(
+                                            text = banner.title,
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                        if (banner.body.isNotBlank()) {
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = banner.body,
+                                                color = Color.White.copy(alpha = 0.85f),
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
                             // Global Loading Overlay
                             GalibuLoadingOverlay(
                                 isLoading = isGlobalLoading,

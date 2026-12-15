@@ -220,6 +220,7 @@ import com.galibu.core.data.model.hasMissingRequiredFields
 import com.galibu.core.data.model.canSwitchToProfessional
 import com.galibu.core.data.model.isDirectChat
 import com.galibu.core.data.model.isWithinLastTwoWeeks
+import com.galibu.core.data.model.normalizedEpochMs
 import com.galibu.core.data.SyncScope
 import com.galibu.core.data.AppGraph
 import com.galibu.core.ui.components.CategoryBadge
@@ -325,8 +326,9 @@ private fun getGreeting(): String {
 }
 
 fun formatTimestamp(timestamp: Long): String {
+    val ts = timestamp.normalizedEpochMs()
     val now = System.currentTimeMillis()
-    val diff = (now - timestamp).coerceAtLeast(0)
+    val diff = (now - ts).coerceAtLeast(0)
     return when {
         diff < TimeUnit.MINUTES.toMillis(1) -> "ahora"
         diff < TimeUnit.HOURS.toMillis(1) -> "hace ${diff / TimeUnit.MINUTES.toMillis(1)} min"
@@ -334,7 +336,7 @@ fun formatTimestamp(timestamp: Long): String {
         diff < TimeUnit.DAYS.toMillis(7) -> "hace ${diff / TimeUnit.DAYS.toMillis(1)} d"
         else -> {
             val sdf = SimpleDateFormat("dd/MM/yy", Locale.getDefault())
-            sdf.format(Date(timestamp))
+            sdf.format(Date(ts))
         }
     }
 }
@@ -1584,7 +1586,7 @@ fun HistorialTab(
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = dateFmt.format(java.util.Date(rating.createdAt)),
+                                text = dateFmt.format(java.util.Date(rating.createdAt.normalizedEpochMs())),
                                 fontSize = 11.sp,
                                 color = PolishGrayText
                             )
@@ -3099,7 +3101,7 @@ fun ProfessionalDetailScreen(
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = dateFmt.format(java.util.Date(rating.createdAt)),
+                                        text = dateFmt.format(java.util.Date(rating.createdAt.normalizedEpochMs())),
                                         fontSize = 11.sp,
                                         color = PolishGrayText
                                     )

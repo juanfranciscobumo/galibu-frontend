@@ -14,6 +14,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
@@ -61,7 +62,7 @@ object AppTelemetry {
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
                 error("crash", "Uncaught exception on ${'$'}{thread.name}", throwable)
-                runBlocking { flushInternal() }
+                runBlocking { withTimeoutOrNull(2_000) { flushInternal() } }
             } catch (e: Exception) {
                 Log.w(TAG, "No se pudo vaciar la telemetría en el crash: ${'$'}{e.message}")
             }

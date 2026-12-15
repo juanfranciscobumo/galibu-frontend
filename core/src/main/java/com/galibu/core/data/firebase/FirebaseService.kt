@@ -53,25 +53,25 @@ class FirebaseService(private val apiService: ApiService? = null) {
     private companion object {
         const val FCM_PREFS = "galibu_fcm"
         const val FCM_TOKEN_KEY = "fcm_token"
+        const val FCM_KEY_ALIAS = "galibu_fcm_aes_v1"
         const val PENDING_REFRESH_KEY = "pending_job_refresh"
     }
 
     /**
-     * Guarda el token FCM en SharedPreferences (llamado desde GalibuMessagingService.onNewToken).
+     * Guarda el token FCM cifrado (llamado desde GalibuMessagingService.onNewToken).
      */
     fun storeFcmToken(context: android.content.Context, token: String) {
-        context.getSharedPreferences(FCM_PREFS, android.content.Context.MODE_PRIVATE)
-            .edit()
-            .putString(FCM_TOKEN_KEY, token)
-            .apply()
+        com.galibu.core.data.remote.EncryptedStringStore(context, FCM_PREFS, FCM_KEY_ALIAS)
+            .put(FCM_TOKEN_KEY, token)
     }
 
     /**
-     * Lee el token FCM guardado (para registrarlo en el backend tras iniciar sesión).
+     * Lee el token FCM guardado (migra texto plano de instalaciones viejas).
+     * Para registrarlo en el backend tras iniciar sesión.
      */
     fun getStoredFcmToken(context: android.content.Context): String? {
-        return context.getSharedPreferences(FCM_PREFS, android.content.Context.MODE_PRIVATE)
-            .getString(FCM_TOKEN_KEY, null)
+        return com.galibu.core.data.remote.EncryptedStringStore(context, FCM_PREFS, FCM_KEY_ALIAS)
+            .get(FCM_TOKEN_KEY)
     }
 
     /**

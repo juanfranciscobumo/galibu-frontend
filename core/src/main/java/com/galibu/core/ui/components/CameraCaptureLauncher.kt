@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -29,7 +30,9 @@ fun rememberCameraCaptureLauncher(
 ): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var pendingUri by remember { mutableStateOf<Uri?>(null) }
+    // Saveable: si el sistema mata el proceso con la cámara abierta, la Uri
+    // temporal se restaura al volver y la foto no se pierde en silencio.
+    var pendingUri by rememberSaveable { mutableStateOf<Uri?>(null) }
 
     val captureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
@@ -47,6 +50,8 @@ fun rememberCameraCaptureLauncher(
                     onError("No pudimos procesar la foto tomada. Intenta de nuevo.")
                 }
             }
+        } else if (success) {
+            onError("No pudimos recuperar la foto tomada. Intenta de nuevo.")
         }
     }
 

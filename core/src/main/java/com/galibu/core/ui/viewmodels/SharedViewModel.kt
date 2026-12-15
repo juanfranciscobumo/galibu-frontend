@@ -1006,9 +1006,16 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
     fun loadSubscription() {
         viewModelScope.launch {
             try {
-                _subscription.value = repository.getSubscription()
+                val result = repository.getSubscription()
+                if (result != null) {
+                    _subscription.value = result
+                } else {
+                    Log.e("SharedViewModel", "Suscripción desconocida (fallo de red/servidor)")
+                    showSnackbar("No se pudo cargar tu suscripción. Revisa tu conexión.")
+                }
             } catch (e: Exception) {
                 Log.e("SharedViewModel", "Falla cargando suscripción: ${e.localizedMessage}")
+                showSnackbar("No se pudo cargar tu suscripción. Revisa tu conexión.")
             }
         }
     }

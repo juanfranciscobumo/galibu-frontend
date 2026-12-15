@@ -59,6 +59,7 @@ import com.galibu.core.data.model.JobRequest
 import com.galibu.core.data.model.UserProfile
 import com.galibu.core.data.model.hasMissingForMode
 import com.galibu.core.data.model.isWithinLastTwoWeeks
+import com.galibu.core.data.model.normalizedEpochMs
 import com.galibu.core.data.model.hasMissingRequiredFields
 import com.galibu.core.data.model.hasMissingProfessionalFields
 import com.galibu.core.data.model.isDirectChat
@@ -1152,7 +1153,7 @@ fun ProfessionalDashboardScreen(
                             set(java.util.Calendar.MILLISECOND, 0)
                         }.timeInMillis
                     }
-                    val monthEarnings = myCompleted.filter { it.createdAt >= monthStartMs }.sumOf { it.finalPrice ?: 0.0 }
+                    val monthEarnings = myCompleted.filter { it.createdAt.normalizedEpochMs() >= monthStartMs }.sumOf { it.finalPrice ?: 0.0 }
                     val totalEarnings = myCompleted.sumOf { it.finalPrice ?: 0.0 }
                     val acceptCount = remember(allJobs, currentUser) {
                         allJobs.count { it.professionalId == currentUser?.id && it.status in listOf("ACCEPTED", "IN_PROGRESS", "COMPLETED") }
@@ -1221,7 +1222,8 @@ fun ProfessionalDashboardScreen(
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Text(
                                     text = if (planActive) {
-                                        "Tu suscripción vence el ${formatDate(sub?.expiresAt ?: 0L)}."
+                                        sub?.expiresAt?.let { "Tu suscripción vence el ${formatDate(it)}." }
+                                            ?: "Tu suscripción está activa."
                                     } else {
                                         "El cliente nunca paga. Tú solo pagas cuando superas los $totalFree servicios."
                                     },
@@ -1755,7 +1757,7 @@ fun ProfessionalDashboardScreen(
                                             }
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Text(
-                                                text = dateFmt.format(java.util.Date(rating.createdAt)),
+                                                text = dateFmt.format(java.util.Date(rating.createdAt.normalizedEpochMs())),
                                                 fontSize = 11.sp,
                                                 color = proTextSec
                                             )
@@ -3099,6 +3101,8 @@ fun ProfessionalDashboardScreen(
                     if (displayJob != null) {
                         selectedJobForProfileDetails = displayJob
                         selectedClientIdForProfile = displayJob.clientId
+                    } else {
+                        viewModel.showSnackbar("Esta solicitud ya no está disponible.")
                     }
                 },
                 emptyMessage = "Aquí se grabarán tus alertas push de ofertas, inicios, finalizaciones y pagos en tiempo real."

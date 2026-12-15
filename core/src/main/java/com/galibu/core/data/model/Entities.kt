@@ -208,6 +208,10 @@ const val NOTIFICATION_RETENTION_MS = 14L * 24 * 60 * 60 * 1000
 fun AppNotification.isWithinLastTwoWeeks(nowMillis: Long = System.currentTimeMillis()): Boolean =
     timestamp >= nowMillis - NOTIFICATION_RETENTION_MS
 
+/** Normaliza epoch en segundos a milisegundos (defensivo: el backend usa ms). */
+fun Long.normalizedEpochMs(): Long =
+    if (this in 1 until 1_000_000_000_000L) this * 1000 else this
+
 /** Colores y textos de estado, compartidos entre cliente y profesional. */
 fun getStatusColor(status: String): Color {
     return when (status.uppercase()) {
