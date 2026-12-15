@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -55,7 +56,6 @@ fun NotificationsAndHistoryScreen(
     val latestNotifications = remember(recentNotifications) {
         recentNotifications.sortedByDescending { it.timestamp }.take(10)
     }
-    val unreadCount = remember(latestNotifications) { latestNotifications.count { !it.isRead } }
 
     val dateFormatter = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
 
@@ -95,37 +95,45 @@ fun NotificationsAndHistoryScreen(
                 style = MaterialTheme.typography.headlineSmall
             )
         }
-        // Resumen de una sola lista: sin pestañas.
-        Text(
-            text = if (unreadCount > 0) "Tienes $unreadCount sin leer" else "Estás al día",
-            color = LightGray,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(bottom = 12.dp)
-        )
-
-        Text(
-            text = "Centro de Notificaciones Push 📣",
-            color = OffWhite,
-            fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(bottom = 12.dp)
-        )
 
         if (latestNotifications.isEmpty()) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = CardSurface),
-                shape = RoundedCornerShape(Radius.Xl),
-                modifier = Modifier.fillMaxWidth()
+            // Mismo estado vacío que Mensajes/Historial: icono en círculo + textos.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 40.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Column(
-                    modifier = Modifier.padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .background(SurfaceBlueTint),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.NotificationsNone, contentDescription = null, tint = LightGray, modifier = Modifier.size(48.dp))
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("No hay notificaciones", color = OffWhite, fontWeight = FontWeight.Bold)
-                    Text(emptyMessage, color = LightGray, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                    Icon(
+                        imageVector = Icons.Default.Notifications,
+                        contentDescription = null,
+                        tint = PolishBlue,
+                        modifier = Modifier.size(36.dp)
+                    )
                 }
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = "No hay notificaciones",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = OffWhite,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = emptyMessage,
+                    fontSize = 13.sp,
+                    color = LightGray,
+                    textAlign = TextAlign.Center
+                )
             }
         } else {
             latestNotifications.forEach { item ->
