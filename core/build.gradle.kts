@@ -12,7 +12,7 @@ val localProps = Properties().apply {
   val f = rootProject.file("local.properties")
   if (f.exists()) load(f.inputStream())
 }
-val apiUrl: String = localProps.getProperty("apiUrl", "http://129.38.111.104:8080/api/")
+val apiUrl: String = localProps.getProperty("apiUrl", "https://129.38.111.104/api/")
 
 android {
   namespace = "com.galibu.core"
