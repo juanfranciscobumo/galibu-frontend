@@ -16,6 +16,7 @@ data class SupportConversationDto(
     val userName: String = "",
     val userEmail: String = "",
     val userRole: String = "",
+    val kind: String = "SUPPORT",
     val status: String = "OPEN",
     val lastMessage: String = "",
     val lastMessageAt: Long = 0L,

@@ -2,6 +2,9 @@ package com.galibu.core
 
 import com.galibu.core.data.model.AppNotification
 import com.galibu.core.data.model.UserProfile
+import com.galibu.core.data.remote.SendSupportMessageRequest
+import com.galibu.core.data.remote.SupportConversationDto
+import com.galibu.core.data.remote.SupportMessageDto
 import com.galibu.core.data.repository.GalibuRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -22,6 +25,28 @@ class GalibuRepositoryTest : BaseRepositoryTest() {
         @Suppress("UNCHECKED_CAST")
         val currentUserFlow = currentUserField.get(repository) as MutableStateFlow<UserProfile?>
         currentUserFlow.value = user
+    }
+
+    @Test
+    fun `suggestion conversation and send delegate to suggestions endpoints`() = runTest {
+        val conversation = SupportConversationDto(
+            id = "sug-1", userId = "u1", kind = "SUGGESTION",
+            messages = listOf(SupportMessageDto("m1", "USER", "Ana", "Mi idea", 1L))
+        )
+        coEvery { mockApi.suggestionConversation() } returns conversation
+        val slot = io.mockk.slot<SendSupportMessageRequest>()
+        coEvery { mockApi.sendSuggestionMessage(capture(slot)) } returns
+            SupportMessageDto("m2", "USER", "Ana", "Otra idea", 2L)
+
+        val loaded = repository.getSuggestionConversation()
+        val sent = repository.sendSuggestionMessage("Otra idea")
+
+        assertEquals("SUGGESTION", loaded.kind)
+        assertEquals("m2", sent.id)
+        assertEquals("Otra idea", slot.captured.text)
+        // El buzón de sugerencias usa sus propios endpoints, no los de soporte.
+        coVerify(exactly = 0) { mockApi.supportConversation() }
+        coVerify(exactly = 0) { mockApi.sendSupportMessage(any()) }
     }
 
     @Test

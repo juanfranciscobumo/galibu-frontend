@@ -1697,6 +1697,16 @@ class GalibuRepository(
         apiService.sendSupportMessage(SendSupportMessageRequest(text))
     }
 
+    /** Conversación de sugerencias del usuario autenticado (buzón propio). */
+    suspend fun getSuggestionConversation(): SupportConversationDto = withContext(Dispatchers.IO) {
+        apiService.suggestionConversation()
+    }
+
+    /** Publica una sugerencia; llega al buzón del monitor para responderla. */
+    suspend fun sendSuggestionMessage(text: String): SupportMessageDto = withContext(Dispatchers.IO) {
+        apiService.sendSuggestionMessage(SendSupportMessageRequest(text))
+    }
+
     suspend fun sendMessage(jobId: String, message: ChatMessage): ChatMessage = withContext(Dispatchers.IO) {
         val saved = apiService.sendChat(jobId, com.galibu.core.data.remote.CreateChatMessageRequest(
             text = message.text,

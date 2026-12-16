@@ -165,13 +165,51 @@ fun SupportScreen(
                 selected = selectedTab == 1,
                 modifier = Modifier.weight(1f)
             ) { selectedTab = 1 }
+            SupportTabButton(
+                text = "Sugerencias",
+                selected = selectedTab == 2,
+                modifier = Modifier.weight(1f)
+            ) { selectedTab = 2 }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
         when (selectedTab) {
             0 -> ManualContent(modifier = Modifier.weight(1f))
-            else -> SupportChat(viewModel = viewModel, modifier = Modifier.weight(1f))
+            1 -> SupportChat(
+                viewModel = viewModel,
+                modifier = Modifier.weight(1f),
+                loadConversation = { viewModel.repository.getSupportConversation() },
+                sendMessage = { viewModel.repository.sendSupportMessage(it) },
+                emptyTitle = "¿En qué podemos ayudarte?",
+                emptyMessage = "Cuéntanos tu problema y el equipo de Bues App te responderá por aquí. " +
+                    "También puedes empezar con un tema:",
+                quickSuggestions = listOf(
+                    "Tengo un problema con un servicio",
+                    "Tengo una duda con mi pago o suscripción",
+                    "No puedo entrar a mi cuenta"
+                ),
+                headerNote = "Este chat lo atiende el equipo de soporte de Bues App. " +
+                    "No compartas contraseñas ni códigos.",
+                placeholder = "Escribe tu mensaje…"
+            )
+            else -> SupportChat(
+                viewModel = viewModel,
+                modifier = Modifier.weight(1f),
+                loadConversation = { viewModel.repository.getSuggestionConversation() },
+                sendMessage = { viewModel.repository.sendSuggestionMessage(it) },
+                emptyTitle = "Cuéntanos tu idea",
+                emptyMessage = "Publica tu sugerencia y el equipo de Bues App te responderá por aquí. " +
+                    "También puedes empezar con un tema:",
+                quickSuggestions = listOf(
+                    "Me gustaría que la app tuviera…",
+                    "Sería útil poder…",
+                    "Mi idea para mejorar Bues App es…"
+                ),
+                headerNote = "Este buzón lo atiende el equipo de Bues App. " +
+                    "Gracias por ayudar a mejorar la app.",
+                placeholder = "Escribe tu sugerencia…"
+            )
         }
     }
 }
@@ -432,7 +470,14 @@ private fun ManualSectionCard(
 @Composable
 private fun SupportChat(
     viewModel: SharedViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    loadConversation: suspend () -> SupportConversationDto,
+    sendMessage: suspend (String) -> SupportMessageDto,
+    emptyTitle: String,
+    emptyMessage: String,
+    quickSuggestions: List<String>,
+    headerNote: String,
+    placeholder: String
 ) {
     var conversation by remember { mutableStateOf<SupportConversationDto?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -449,7 +494,7 @@ private fun SupportChat(
     LaunchedEffect(Unit) {
         while (isActive) {
             try {
-                conversation = viewModel.repository.getSupportConversation()
+                conversation = loadConversation()
                 loadError = null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -477,7 +522,7 @@ private fun SupportChat(
         sendError = null
         scope.launch {
             try {
-                val sent = viewModel.repository.sendSupportMessage(text)
+                val sent = sendMessage(text)
                 input = ""
                 val current = conversation
                 conversation = if (current == null) {
@@ -511,14 +556,9 @@ private fun SupportChat(
                 )
 
                 messages.isEmpty() -> SupportEmptyState(
-                    title = "¿En qué podemos ayudarte?",
-                    message = "Cuéntanos tu problema y el equipo de Bues App te responderá por aquí. " +
-                        "También puedes empezar con un tema:",
-                    suggestions = listOf(
-                        "Tengo un problema con un servicio",
-                        "Tengo una duda con mi pago o suscripción",
-                        "No puedo entrar a mi cuenta"
-                    ),
+                    title = emptyTitle,
+                    message = emptyMessage,
+                    suggestions = quickSuggestions,
                     onSuggestion = { input = it }
                 )
 
@@ -530,8 +570,7 @@ private fun SupportChat(
                 ) {
                     item {
                         Text(
-                            text = "Este chat lo atiende el equipo de soporte de Bues App. " +
-                                "No compartas contraseñas ni códigos.",
+                            text = headerNote,
                             color = PolishGrayText,
                             fontSize = 11.sp,
                             textAlign = TextAlign.Center,
@@ -570,7 +609,7 @@ private fun SupportChat(
                     sendError = null
                 },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Escribe tu mensaje…", color = PolishGrayText, fontSize = 13.sp) },
+                placeholder = { Text(placeholder, color = PolishGrayText, fontSize = 13.sp) },
                 maxLines = 4,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -704,7 +743,7 @@ private fun SupportBubble(message: SupportMessageDto) {
         ) {
             if (fromSupport) {
                 Text(
-                    text = "Soporte Bues App",
+                    text = message.senderName.takeIf { it.isNotBlank() } ?: "Soporte Bues App",
                     color = PolishBlue,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold

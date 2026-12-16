@@ -204,6 +204,13 @@ interface ApiService {
     @POST("support/messages")
     suspend fun sendSupportMessage(@Body req: SendSupportMessageRequest): SupportMessageDto
 
+    // Sugerencias (buzón propio, respondido desde el monitor como el soporte)
+    @GET("support/suggestions/conversation")
+    suspend fun suggestionConversation(): SupportConversationDto
+
+    @POST("support/suggestions/messages")
+    suspend fun sendSuggestionMessage(@Body req: SendSupportMessageRequest): SupportMessageDto
+
     // Geo (public)
     @GET("geo/departments")
     suspend fun departments(): List<NamedDto>
