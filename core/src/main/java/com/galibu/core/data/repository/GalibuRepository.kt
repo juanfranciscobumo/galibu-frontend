@@ -641,6 +641,10 @@ class GalibuRepository(
             val finalPhotoUrl = when {
                 requestedAvatar.isEmpty() -> target.profilePhotoUrl
                 isFirebaseStorageUrl(requestedAvatar) -> requestedAvatar
+                // Avatar propio ya alojado en Firebase: no re-subir el de Google
+                // en cada login (pisaba la foto elegida por el usuario y rotaba
+                // el token de descarga, dejando 403 la URL guardada en BD).
+                isFirebaseStorageUrl(target.profilePhotoUrl ?: "") -> target.profilePhotoUrl
                 targetRole == "CLIENT" || targetRole == "BOTH" -> try {
                     uploadProfilePhotoFromSource(context, requestedAvatar, backendUser.id) ?: target.profilePhotoUrl
                 } catch (e: Exception) {

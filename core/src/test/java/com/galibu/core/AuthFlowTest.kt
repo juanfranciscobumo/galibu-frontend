@@ -44,6 +44,29 @@ class AuthFlowTest : BaseRepositoryTest() {
     }
 
     @Test
+    fun `loginWithGoogle keeps stored Firebase avatar instead of reuploading Google photo`() = runTest {
+        val storedAvatar =
+            "https://firebasestorage.googleapis.com/v0/b/test/o/profiles%2Fg1_avatar_x.jpg?alt=media&token=stored-token"
+        val user = createUser(id = "g1", email = "g@test.com", role = "CLIENT").copy(profilePhotoUrl = storedAvatar)
+        coEvery { mockApi.google(any()) } returns tokens(user)
+        coEvery { mockApi.updateMe(any()) } returns user
+
+        val error = repository.loginWithGoogle(
+            idToken = "google-token",
+            email = "g@test.com",
+            name = "G",
+            avatarUrl = "https://lh3.googleusercontent.com/a/ACg8oc-test=s96-c",
+            role = "CLIENT"
+        )
+
+        assertNull(error)
+        // La foto ya alojada se conserva tal cual y no se vuelve a subir la de
+        // Google: re-subir rotaba el token y dejaba la URL guardada en 403.
+        assertEquals(storedAvatar, repository.currentUser.value?.profilePhotoUrl)
+        io.mockk.coVerify(exactly = 0) { mockFirebase.uploadProfilePhoto(any(), any()) }
+    }
+
+    @Test
     fun `loginWithGoogle refuses blank token`() = runTest {
         val error = repository.loginWithGoogle(
             idToken = null,
