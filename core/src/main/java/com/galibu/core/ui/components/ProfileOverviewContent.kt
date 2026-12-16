@@ -216,38 +216,9 @@ fun ProfileOverviewContent(
 
                 if (isProfessional) {
                     val category = currentUser?.workCategory?.takeIf { it.isNotBlank() }
-                    val hourlyRate = currentUser?.hourlyRate?.takeIf { it > 0.0 }
-                    if (category != null || hourlyRate != null) {
+                    if (category != null) {
                         Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            category?.let { ProfileInfoPill(it) }
-                            hourlyRate?.let {
-                                ProfileInfoPill(
-                                    "Desde $" + String.format(java.util.Locale.US, "%,.0f", it) + " COP"
-                                )
-                            }
-                        }
-                    }
-                    if (currentUser?.verificationStatus == "VERIFIED" && currentUser?.isVerified == true) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = PolishGreen,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Perfil verificado",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = PolishGreen
-                            )
-                        }
+                        ProfileInfoPill(category)
                     }
                     // Estado del plan: el profesional ve si aún tiene servicios gratis
                     // o si ya está suscrito a Bues Pro.
