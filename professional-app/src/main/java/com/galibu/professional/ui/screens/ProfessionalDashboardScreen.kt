@@ -372,7 +372,10 @@ fun ProfessionalDashboardScreen(
     // Coachmark global de navegación (primera vez que se abre la app)
     CoachmarkOverlay(
         steps = if (navCoachmark.shouldShow.value) listOf(
-            CoachmarkStep.simple("Navega por la app", "La barra inferior te lleva a Inicio, Mi Plan, Mensajes, Historial y Perfil.")
+            CoachmarkStep.simple(
+                title = "Navega por la app",
+                body = "La barra inferior te lleva a Inicio, Mi Plan, Mensajes, Historial y Perfil."
+            )
         ) else emptyList(),
         state = navCoachmark
     ) {}

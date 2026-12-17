@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -34,9 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -119,17 +116,21 @@ data class CoachmarkStep(
     }
 }
 
-/** Referencia a un elemento en pantalla para posicionar el coachmark (futuro uso). */
+/** Referencia a un elemento en pantalla (reservado para futuro uso con anclas). */
 class CoachmarkAnchor constructor() {
-    var bounds: Rect = Rect(Offset.Zero, Size.Zero)
+    var bounds: androidx.compose.ui.geometry.Rect =
+        androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Size.Zero)
 }
 
-/** Placeholder de ancla (no se usa aún en el overlay simple). */
+/** Placeholder de ancla (no se usa aún). */
 @Composable
 fun Modifier.coachmarkAnchor(anchor: CoachmarkAnchor) = this
 
 /**
- * Overlay centrado que muestra los pasos del coachmark uno tras otro.
+ * Overlay del coachmark.
+ *
+ * Muestra una tarjeta centrada con una pista visual paso a paso. NO ocupa toda
+ * la pantalla: el fondo es muy sutil y la tarjeta es del ancho del contenido.
  *
  * - Tocar fuera de la tarjeta avanza al siguiente paso (o cierra si es el último).
  * - "Saltar" cierra inmediatamente y marca como visto.
@@ -156,21 +157,20 @@ fun CoachmarkOverlay(
         }
     }
 
-    // Fondo semitransparente que ocupa toda la pantalla.
-    // Tocar fuera de la tarjeta avanza (o cierra en el último paso).
+    // Fondo muy sutil que NO oscurece toda la pantalla.
     Surface(
-        color = Color.Black.copy(alpha = 0.5f),
+        color = Color.Black.copy(alpha = 0.15f),
         modifier = Modifier
             .fillMaxSize()
             .clickable { advanceOrFinish() }
     ) {
-        // Tarjeta centrada con la explicación.
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(Radius.Lg),
             modifier = Modifier
                 .padding(32.dp)
                 .widthIn(max = 300.dp)
+                .wrapContentSize(Alignment.Center)
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),

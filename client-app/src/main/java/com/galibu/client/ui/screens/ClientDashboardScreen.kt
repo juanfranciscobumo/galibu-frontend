@@ -914,45 +914,45 @@ fun ClientDashboardScreen(
     CoachmarkOverlay(
         steps = when (selectedTab) {
             0 -> if (inicioCoachmark.shouldShow.value) listOf(
-                CoachmarkStep(
+                CoachmarkStep.simple(
                     title = "Publica tu primer trabajo",
                     body = "Pulsa el botón «+» para crear una solicitud y recibir cotizaciones de profesionales cercanos.",
                     actionLabel = "Siguiente"
                 ),
-                CoachmarkStep(
+                CoachmarkStep.simple(
                     title = "Filtra por categoría",
                     body = "Desliza las categorías para ver solo los profesionales que buscas.",
                     actionLabel = "Entendido"
                 )
             ) else emptyList()
             1 -> if (profesionalesCoachmark.shouldShow.value) listOf(
-                CoachmarkStep(
+                CoachmarkStep.simple(
                     title = "Filtra profesionales",
                     body = "Usa los chips de categoría para acotar la lista a lo que necesitas.",
                     actionLabel = "Siguiente"
                 ),
-                CoachmarkStep(
+                CoachmarkStep.simple(
                     title = "Solicita servicio",
                     body = "Toca «Solicitar servicio» en la tarjeta de un profesional para enviarle tu trabajo.",
                     actionLabel = "Entendido"
                 )
             ) else emptyList()
             2 -> if (mensajesCoachmark.shouldShow.value) listOf(
-                CoachmarkStep(
+                CoachmarkStep.simple(
                     title = "Tus conversaciones",
                     body = "Aquí verás todos tus chats con profesionales. Toca uno para abrirlo y responder.",
                     actionLabel = "Entendido"
                 )
             ) else emptyList()
             3 -> if (historialCoachmark.shouldShow.value) listOf(
-                CoachmarkStep(
+                CoachmarkStep.simple(
                     title = "Historial de servicios",
                     body = "Servicios completados, calificaciones dadas y recibidas. Tu reputación se construye aquí.",
                     actionLabel = "Entendido"
                 )
             ) else emptyList()
             4 -> if (perfilCoachmark.shouldShow.value) listOf(
-                CoachmarkStep(
+                CoachmarkStep.simple(
                     title = "Tu perfil y ajustes",
                     body = "Edita tu foto, cambia de modo (cliente/profesional), gestiona tu suscripción y accede a soporte.",
                     actionLabel = "Entendido"
@@ -974,7 +974,7 @@ fun ClientDashboardScreen(
     val navCoachmark = CoachmarkManager.rememberCoachmarkState("client_nav")
     CoachmarkOverlay(
         steps = if (navCoachmark.shouldShow.value) listOf(
-            CoachmarkStep(
+            CoachmarkStep.simple(
                 title = "Navega por la app",
                 body = "La barra inferior te lleva a Inicio, Profesionales, Mensajes, Historial y Perfil. Cambia de pestaña cuando quieras.",
                 actionLabel = "Empezar"
