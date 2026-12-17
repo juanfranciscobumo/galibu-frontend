@@ -22,6 +22,12 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
     private val _paywallRequested = MutableStateFlow(false)
     val paywallRequested: StateFlow<Boolean> = _paywallRequested.asStateFlow()
 
+    /** Cuota gratuita agotada (402): muestra el mensaje real y abre la hoja de Bues Pro. */
+    override fun onBuesProRequired(message: String) {
+        _paywallRequested.value = true
+        showWarning(message, "Bues Pro")
+    }
+
     fun openPaywall() {
         _paywallRequested.value = true
     }
@@ -130,17 +136,19 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
         }
     }
 
-    private fun handleProError(msg: String, fallback: String) {
+    private fun handleProError(e: Exception, fallback: String) {
+        val http = e as? HttpException
+        val serverMessage = http?.let { repository.backendErrorMessage(it) }
+        val msg = serverMessage ?: e.localizedMessage ?: ""
         when {
-            msg.contains("402") || msg.contains("Bues Pro", ignoreCase = true) ||
+            http?.code() == 402 || msg.contains("402") || msg.contains("Bues Pro", ignoreCase = true) ||
                 msg.contains("servicios gratis", ignoreCase = true) -> {
-                _paywallRequested.value = true
-                showWarning(
-                    "Usaste tus 3 servicios gratis. Activa Bues Pro para seguir tomando trabajos.",
-                    "Bues Pro"
+                onBuesProRequired(
+                    serverMessage
+                        ?: "Usaste tus 3 servicios gratis. Activa Bues Pro para seguir tomando trabajos."
                 )
             }
-            else -> showError(fallback)
+            else -> showError(serverMessage ?: fallback)
         }
     }
 
@@ -164,7 +172,7 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
                 hideLoading()
                 Log.e("ProfessionalViewModel", "Error al enviar la postulación: ${e.localizedMessage}")
                 handleProError(
-                    e.localizedMessage ?: "",
+                    e,
                     "No se pudo enviar la solicitud. Puede que la publicación ya esté cerrada."
                 )
             } finally {

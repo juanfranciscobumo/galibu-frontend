@@ -1624,25 +1624,33 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 onResult()
             } catch (e: retrofit2.HttpException) {
                 hideLoading()
-                Log.e("SharedViewModel", "Error al iniciar servicio: ${e.code()} ${e.localizedMessage}")
                 val serverMessage = repository.backendErrorMessage(e)
-                publishStartServiceError(
-                    when (e.code()) {
-                        // El backend usa 403 tanto para "código inválido" como para
-                        // "no eres el profesional asignado": se distingue por el texto.
-                        403 -> when {
-                            serverMessage == null ->
-                                "El código no es correcto. Pídele al cliente que lo revise e inténtalo de nuevo."
-                            serverMessage.contains("código", ignoreCase = true) ->
-                                "El código no es correcto. Pídele al cliente que lo revise e inténtalo de nuevo."
+                Log.e("SharedViewModel", "Error al iniciar servicio: ${e.code()} ${serverMessage ?: e.localizedMessage}")
+                if (e.code() == 402) {
+                    publishStartServiceError(null)
+                    onBuesProRequired(
+                        serverMessage
+                            ?: "Usaste tus 3 servicios gratis. Activa Bues Pro para seguir tomando trabajos."
+                    )
+                } else {
+                    publishStartServiceError(
+                        when (e.code()) {
+                            // El backend usa 403 tanto para "código inválido" como para
+                            // "no eres el profesional asignado": se distingue por el texto.
+                            403 -> when {
+                                serverMessage == null ->
+                                    "El código no es correcto. Pídele al cliente que lo revise e inténtalo de nuevo."
+                                serverMessage.contains("código", ignoreCase = true) ->
+                                    "El código no es correcto. Pídele al cliente que lo revise e inténtalo de nuevo."
+                                else -> serverMessage
+                            }
+                            409 -> serverMessage
+                                ?: "El servicio ya no se puede iniciar en su estado actual."
                             else -> serverMessage
+                                ?: "No se pudo iniciar el servicio. Inténtalo de nuevo."
                         }
-                        409 -> serverMessage
-                            ?: "El servicio ya no se puede iniciar en su estado actual."
-                        else -> serverMessage
-                            ?: "No se pudo iniciar el servicio. Inténtalo de nuevo."
-                    }
-                )
+                    )
+                }
             } catch (e: java.io.IOException) {
                 hideLoading()
                 Log.e("SharedViewModel", "Error al iniciar servicio (red): ${e.localizedMessage}")
@@ -1678,6 +1686,15 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /**
+     * Punto de extensión cuando el backend exige el plan (HTTP 402, servicios
+     * gratis agotados). La app profesional lo sobrescribe para abrir el plan
+     * Bues Pro además del aviso.
+     */
+    protected open fun onBuesProRequired(message: String) {
+        showWarning(message, "Bues Pro")
+    }
+
     open fun professionalAccept(jobId: String, onComplete: () -> Unit = {}) {
         viewModelScope.launch {
             try {
@@ -1687,6 +1704,22 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 hideLoading()
                 showSnackbar("Solicitud aceptada. Puedes iniciar el servicio.")
                 onComplete()
+            } catch (e: retrofit2.HttpException) {
+                hideLoading()
+                val serverMessage = repository.backendErrorMessage(e)
+                Log.e("SharedViewModel", "Error al aceptar solicitud: HTTP ${e.code()} ${serverMessage ?: e.localizedMessage}")
+                if (e.code() == 402) {
+                    onBuesProRequired(
+                        serverMessage
+                            ?: "Usaste tus 3 servicios gratis. Activa Bues Pro para seguir tomando trabajos."
+                    )
+                } else {
+                    showError(serverMessage ?: "No se pudo aceptar la solicitud. Inténtalo de nuevo.")
+                }
+            } catch (e: java.io.IOException) {
+                hideLoading()
+                Log.e("SharedViewModel", "Error al aceptar solicitud (red): ${e.localizedMessage}")
+                showError("Sin conexión: no se pudo aceptar la solicitud. Verifica tu internet.")
             } catch (e: Exception) {
                 hideLoading()
                 Log.e("SharedViewModel", "Error al aceptar solicitud: ${e.localizedMessage}")
