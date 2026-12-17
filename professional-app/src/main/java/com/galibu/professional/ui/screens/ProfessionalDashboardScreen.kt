@@ -345,17 +345,17 @@ fun ProfessionalDashboardScreen(
     // Coachmarks overlay (solo primera vez): se muestran encima del contenido.
     CoachmarkOverlay(
         steps = when (selectedTab) {
-            "Inicio" -> if (inicioCoachmark.shouldShow) listOf(
+            "Inicio" -> if (inicioCoachmark.shouldShow.value) listOf(
                 CoachmarkStep.simple("Mis trabajos disponibles", "Aquí ves las solicitudes de clientes que coinciden con tu categoría y ubicación. Toca una para ver el detalle y hacer una oferta."),
                 CoachmarkStep.simple("Solicitar servicio", "Desde el detalle de un cliente puedes enviarle tu oferta y empezar a conversar por chat.")
             ) else emptyList()
-            "Mensajes" -> if (mensajesCoachmark.shouldShow) listOf(
+            "Mensajes" -> if (mensajesCoachmark.shouldShow.value) listOf(
                 CoachmarkStep.simple("Tus conversaciones", "Aquí ves todos tus chats con clientes. Toca uno para abrirlo y responder.")
             ) else emptyList()
-            "Historial" -> if (historialCoachmark.shouldShow) listOf(
+            "Historial" -> if (historialCoachmark.shouldShow.value) listOf(
                 CoachmarkStep.simple("Historial de servicios", "Servicios completados, calificaciones recibidas y tu reputación como profesional.")
             ) else emptyList()
-            "Perfil" -> if (perfilCoachmark.shouldShow) listOf(
+            "Perfil" -> if (perfilCoachmark.shouldShow.value) listOf(
                 CoachmarkStep.simple("Tu perfil y ajustes", "Edita tu foto, gestiona tu suscripción Bues Pro y accede a soporte o sugerencias.")
             ) else emptyList()
             else -> emptyList()
@@ -371,7 +371,7 @@ fun ProfessionalDashboardScreen(
 
     // Coachmark global de navegación (primera vez que se abre la app)
     CoachmarkOverlay(
-        steps = if (navCoachmark.shouldShow) listOf(
+        steps = if (navCoachmark.shouldShow.value) listOf(
             CoachmarkStep.simple("Navega por la app", "La barra inferior te lleva a Inicio, Mi Plan, Mensajes, Historial y Perfil.")
         ) else emptyList(),
         state = navCoachmark
