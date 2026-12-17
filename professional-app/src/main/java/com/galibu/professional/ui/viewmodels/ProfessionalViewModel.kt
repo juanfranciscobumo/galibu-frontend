@@ -29,6 +29,9 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
      */
     override fun onBuesProRequired(message: String) {
         _paywallRequested.value = false
+        // El 402 confirma que la cuota gratuita ya se agotó: refresca el plan
+        // para que "Mi Plan" muestre los servicios usados reales del backend.
+        loadSubscription()
         showWarning(message, "Bues Pro", onConfirm = { _paywallRequested.value = true })
     }
 

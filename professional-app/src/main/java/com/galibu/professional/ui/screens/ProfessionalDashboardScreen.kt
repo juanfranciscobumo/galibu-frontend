@@ -655,10 +655,6 @@ fun ProfessionalDashboardScreen(
         viewModel.selectJob(jobId)
         onNavigateToChat(jobId)
     }
-    val rateClientFromCard: (String) -> Unit = { jobId ->
-        allJobs.find { it.id == jobId }?.let { real -> selectedJobForRating = real }
-    }
-
     // Al abrir el detalle se consulta el estado fresco del backend (una sola
     // petición) para no finalizar sobre datos viejos cuando el cliente ya cerró.
     // Mientras el detalle siga abierto, cada cambio real del backend vuelve a
@@ -1023,7 +1019,7 @@ fun ProfessionalDashboardScreen(
                                     Text(
                                         text = when {
                                             sub?.active == true -> "Pro"
-                                            sub?.freeServicesRemaining != null -> "${sub?.freeServicesRemaining} gratis"
+                                            sub?.freeServicesRemaining != null -> "${sub?.freeServicesRemaining} restantes"
                                             else -> "Plan"
                                         },
                                         color = Color.White,
@@ -1058,7 +1054,6 @@ fun ProfessionalDashboardScreen(
                                 },
                                 onSendRequest = sendJobRequest,
                                 onOpenChat = openJobChat,
-                                onRateClient = rateClientFromCard,
                                 clientPhotoUrl = clientPhotoMap[job.clientId],
                                 unreadCount = unreadCounts[job.id] ?: 0,
                                 presenceContent = {
@@ -1116,7 +1111,6 @@ fun ProfessionalDashboardScreen(
                                     },
                                     onSendRequest = sendJobRequest,
                                     onOpenChat = openJobChat,
-                                    onRateClient = rateClientFromCard,
                                     clientPhotoUrl = clientPhotoMap[job.clientId],
                                     unreadCount = unreadCounts[job.id] ?: 0,
                                     presenceContent = {
@@ -1148,7 +1142,6 @@ fun ProfessionalDashboardScreen(
                                     },
                                     onSendRequest = sendJobRequest,
                                     onOpenChat = openJobChat,
-                                    onRateClient = rateClientFromCard,
                                     clientPhotoUrl = clientPhotoMap[job.clientId],
                                     unreadCount = unreadCounts[job.id] ?: 0,
                                     presenceContent = {
@@ -1259,8 +1252,10 @@ fun ProfessionalDashboardScreen(
                     val acceptCount = sub?.freeServicesUsed ?: localAcceptCount
                     val planActive = sub?.active ?: (currentUser?.subscriptionPlan == "PRO")
                     // null mientras la suscripción no ha cargado: no se inventa "3 de 3".
-                    val remaining = sub?.freeServicesRemaining
                     val totalFree = sub?.freeServicesTotal ?: 3
+                    val usedFree = sub?.freeServicesUsed ?: localAcceptCount
+                    val remaining = sub?.freeServicesRemaining
+                        ?: if (sub != null) (totalFree - usedFree).coerceAtLeast(0) else null
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1274,7 +1269,11 @@ fun ProfessionalDashboardScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (planActive) "Bues Pro activo" else "$totalFree servicios gratis, luego Bues Pro",
+                            text = when {
+                                planActive -> "Bues Pro activo"
+                                remaining == 0 -> "Ya usaste tus $totalFree servicios gratis"
+                                else -> "$totalFree servicios gratis, luego Bues Pro"
+                            },
                             color = proTextSec,
                             fontSize = 14.sp,
                             modifier = Modifier.padding(top = 1.dp)
@@ -1313,12 +1312,12 @@ fun ProfessionalDashboardScreen(
                                     text = if (planActive) {
                                         "Acceso ilimitado a trabajos"
                                     } else if (remaining != null) {
-                                        "$remaining de $totalFree servicios gratis"
+                                        "$usedFree de $totalFree servicios gratis usados"
                                     } else {
                                         "Consultando servicios…"
                                     },
                                     color = Color.White,
-                                    fontSize = 26.sp,
+                                    fontSize = 24.sp,
                                     fontWeight = FontWeight.Black
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
@@ -1326,6 +1325,8 @@ fun ProfessionalDashboardScreen(
                                     text = if (planActive) {
                                         sub?.expiresAt?.let { "Tu suscripción vence el ${formatDate(it)}." }
                                             ?: "Tu suscripción está activa."
+                                    } else if (remaining == 0) {
+                                        "Ya usaste tus $totalFree servicios gratis. Activa Bues Pro para seguir tomando trabajos."
                                     } else {
                                         "El cliente nunca paga. Tú solo pagas cuando superas los $totalFree servicios."
                                     },
@@ -1337,7 +1338,7 @@ fun ProfessionalDashboardScreen(
                                     LinearProgressIndicator(
                                         progress = {
                                             if (remaining == null) 0f
-                                            else (totalFree - remaining).toFloat() / totalFree.coerceAtLeast(1)
+                                            else usedFree.toFloat() / totalFree.coerceAtLeast(1)
                                         },
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1476,7 +1477,7 @@ fun ProfessionalDashboardScreen(
                                         fontSize = 14.sp
                                     )
                                     Text(
-                                        text = "Aceptaciones",
+                                        text = "Servicios usados",
                                         color = proTextSec,
                                         fontSize = 11.sp,
                                         maxLines = 1,
@@ -1499,8 +1500,12 @@ fun ProfessionalDashboardScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             PlanInfoRow(
-                                "Servicios gratis",
-                                if (remaining != null) "$remaining de $totalFree disponibles" else "Consultando…"
+                                "Servicios gratis usados",
+                                if (remaining != null) "$usedFree de $totalFree" else "Consultando…"
+                            )
+                            PlanInfoRow(
+                                "Servicios gratis restantes",
+                                if (remaining != null) "$remaining disponibles" else "Consultando…"
                             )
                             PlanInfoRow(
                                 "Plan mensual",
@@ -3214,7 +3219,6 @@ fun JobRequestItem(
     onClientClick: (String) -> Unit,
     onSendRequest: (String) -> Unit = {},
     onOpenChat: (String) -> Unit = {},
-    onRateClient: (String) -> Unit = {},
     clientPhotoUrl: String? = null,
     unreadCount: Int = 0,
     presenceContent: (@Composable () -> Unit)? = null
@@ -3235,9 +3239,6 @@ fun JobRequestItem(
     val isAssignedToMe = normalized in listOf(
         "NEGOTIATING", "NEGOCIANDO", "ACCEPTED", "ACEPTADO", "IN_PROGRESS", "EN_PROGRESO"
     )
-    val isPendingMyRating = normalized in listOf(
-        "PENDING_RATING", "PENDIENTE_CALIFICACION", "COMPLETED", "COMPLETADO"
-    ) && job.proRatingOfClient == null
 
     Column {
         RequestSummaryCard(
@@ -3311,26 +3312,6 @@ fun JobRequestItem(
                 }
             }
         )
-
-        // Acción principal siempre visible en la tarjeta: el profesional no
-        // tiene que adivinar que debe abrir el detalle para postularse.
-        when {
-            isPendingMyRating -> {
-                Button(
-                    onClick = { onRateClient(job.id) },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 4.dp)
-                ) {
-                    Icon(Icons.Default.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Calificar al cliente", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
     }
 }
 
