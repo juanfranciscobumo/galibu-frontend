@@ -159,7 +159,9 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
     data class GlobalAlert(
         val title: String,
         val message: String,
-        val type: GalibuAlertType = GalibuAlertType.INFO
+        val type: GalibuAlertType = GalibuAlertType.INFO,
+        /** Acción opcional al pulsar el botón principal (p. ej. abrir Bues Pro). */
+        val onConfirm: (() -> Unit)? = null
     )
 
     private val _globalAlert = MutableStateFlow<GlobalAlert?>(null)
@@ -185,27 +187,40 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         title: String,
         message: String,
         isError: Boolean = false,
-        type: GalibuAlertType? = null
+        type: GalibuAlertType? = null,
+        onConfirm: (() -> Unit)? = null
     ) {
         hideLoading()
         _globalAlert.value = GlobalAlert(
             title = title,
             message = message,
-            type = type ?: inferAlertType(title, message, isError)
+            type = type ?: inferAlertType(title, message, isError),
+            onConfirm = onConfirm
         )
     }
 
-    fun showSuccess(message: String, title: String = "Aviso") =
-        showAlert(title, message, type = GalibuAlertType.SUCCESS)
+    fun showSuccess(message: String, title: String = "Aviso", onConfirm: (() -> Unit)? = null) =
+        showAlert(title, message, type = GalibuAlertType.SUCCESS, onConfirm = onConfirm)
 
-    fun showError(message: String, title: String = "Aviso") =
-        showAlert(title, message, type = GalibuAlertType.ERROR)
+    fun showError(message: String, title: String = "Aviso", onConfirm: (() -> Unit)? = null) =
+        showAlert(title, message, type = GalibuAlertType.ERROR, onConfirm = onConfirm)
 
-    fun showWarning(message: String, title: String = "Aviso") =
-        showAlert(title, message, type = GalibuAlertType.WARNING)
+    fun showWarning(message: String, title: String = "Aviso", onConfirm: (() -> Unit)? = null) =
+        showAlert(title, message, type = GalibuAlertType.WARNING, onConfirm = onConfirm)
 
-    fun showInfo(message: String, title: String = "Aviso") =
-        showAlert(title, message, type = GalibuAlertType.INFO)
+    fun showInfo(message: String, title: String = "Aviso", onConfirm: (() -> Unit)? = null) =
+        showAlert(title, message, type = GalibuAlertType.INFO, onConfirm = onConfirm)
+
+    /**
+     * Botón principal de la alerta ("Entendido"): cierra la alerta y ejecuta la
+     * acción asociada (si existe). Descartar tocando fuera usa [dismissAlert] y
+     * no ejecuta la acción.
+     */
+    fun confirmAlert() {
+        val action = _globalAlert.value?.onConfirm
+        _globalAlert.value = null
+        action?.invoke()
+    }
 
     fun dismissAlert() {
         _globalAlert.value = null

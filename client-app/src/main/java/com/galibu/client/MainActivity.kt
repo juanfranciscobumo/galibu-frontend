@@ -507,7 +507,7 @@ class MainActivity : ComponentActivity() {
                                     title = alert.title,
                                     message = alert.message,
                                     type = alert.type,
-                                    onConfirm = { viewModel.dismissAlert() },
+                                    onConfirm = { viewModel.confirmAlert() },
                                     onDismissRequest = { viewModel.dismissAlert() }
                                 )
                             }
@@ -522,7 +522,7 @@ class MainActivity : ComponentActivity() {
                                         title = alert.title,
                                         message = alert.message,
                                         type = alert.type,
-                                        onConfirm = { proViewModel.dismissAlert() },
+                                        onConfirm = { proViewModel.confirmAlert() },
                                         onDismissRequest = { proViewModel.dismissAlert() }
                                     )
                                 }

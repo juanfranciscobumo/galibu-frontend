@@ -22,10 +22,14 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
     private val _paywallRequested = MutableStateFlow(false)
     val paywallRequested: StateFlow<Boolean> = _paywallRequested.asStateFlow()
 
-    /** Cuota gratuita agotada (402): muestra el mensaje real y abre la hoja de Bues Pro. */
+    /**
+     * Cuota gratuita agotada (402): primero se muestra la alerta con el mensaje
+     * real y solo al tocar "Entendido" se abre la hoja de Bues Pro. Abrirla a la
+     * vez hacía que la hoja tapara la alerta y esta desapareciera.
+     */
     override fun onBuesProRequired(message: String) {
-        _paywallRequested.value = true
-        showWarning(message, "Bues Pro")
+        _paywallRequested.value = false
+        showWarning(message, "Bues Pro", onConfirm = { _paywallRequested.value = true })
     }
 
     fun openPaywall() {
