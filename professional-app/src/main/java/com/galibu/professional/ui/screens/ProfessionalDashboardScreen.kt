@@ -2545,8 +2545,6 @@ fun ProfessionalDashboardScreen(
 
 
 
-                    var expandedPhoto by remember { mutableStateOf<String?>(null) }
-
                     // Fotos adjuntas por el cliente (opcionales).
                     val jobPhotos = selectedJobForProfileDetails?.photos
                         ?.split("|")
@@ -2561,35 +2559,12 @@ fun ProfessionalDashboardScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(8.dp))
+                        // El carrusel ya permite ampliar cada foto con un tap.
                         PhotoCarousel(
                             photos = jobPhotos,
-                            contentDescription = "Foto de la solicitud",
-                            onPhotoClick = { expandedPhoto = it }
+                            contentDescription = "Foto de la solicitud"
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                    }
-
-                    expandedPhoto?.let { photo ->
-                        Dialog(onDismissRequest = { expandedPhoto = null }) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .wrapContentHeight()
-                            ) {
-                                AsyncImage(
-                                    model = com.galibu.core.ui.utils.ImageUtils.getCoilModel(photo),
-                                    contentDescription = "Foto ampliada",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxWidth().wrapContentHeight()
-                                )
-                                IconButton(
-                                    onClick = { expandedPhoto = null },
-                                    modifier = Modifier.align(Alignment.TopEnd)
-                                ) {
-                                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White)
-                                }
-                            }
-                        }
                     }
 
                     // Precio de mi oferta + Contactar (homologado sheet cliente)

@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.galibu.core.ui.utils.ImageUtils
 import com.galibu.core.ui.theme.PolishDark
@@ -51,24 +53,26 @@ fun ZoomableImageUrl(
 
     var expanded by remember { mutableStateOf(false) }
 
+    // El thumbnail sigue dibujado mientras el visor está abierto: si se quitaba
+    // del layout (else), el ítem de la lista colapsaba detrás del diálogo.
+    val resolved = ImageUtils.getCoilModel(url)
+    Box(
+        modifier = modifier.clickable { expanded = true }
+    ) {
+        AsyncImage(
+            model = resolved,
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+
     if (expanded) {
         ImageViewerDialog(
             model = url,
             contentDescription = contentDescription,
             onDismiss = { expanded = false }
         )
-    } else {
-        val resolved = ImageUtils.getCoilModel(url)
-        Box(
-            modifier = modifier.clickable { expanded = true }
-        ) {
-            AsyncImage(
-                model = resolved,
-                contentDescription = contentDescription,
-                contentScale = contentScale,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
     }
 }
 
@@ -83,49 +87,57 @@ private fun ImageViewerDialog(
 ) {
     if (model.isNullOrBlank()) return
 
-    Surface(
-        color = Color.Black,
-        modifier = Modifier
-            .fillMaxSize()
-            .clickable { onDismiss() }
+    // Dialog real: la imagen ampliada se dibuja encima de la pantalla, no dentro
+    // del hueco del thumbnail (que la aplastaba en LazyColumn/Box pequeños).
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+        Surface(
+            color = Color.Black,
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable { onDismiss() }
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                contentAlignment = Alignment.TopEnd
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
             ) {
-                IconButton(
-                    onClick = onDismiss
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.TopEnd
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Cerrar",
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    IconButton(
+                        onClick = onDismiss
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Cerrar",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 }
+
+                AsyncImage(
+                    model = ImageUtils.getCoilModel(model),
+                    contentDescription = contentDescription,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .widthIn(max = 400.dp)
+                        .heightIn(max = 700.dp)
+                )
+
+                Text(
+                    text = "Toca para cerrar",
+                    color = Color.White.copy(alpha = 0.6f),
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 16.dp)
+                )
             }
-
-            AsyncImage(
-                model = ImageUtils.getCoilModel(model),
-                contentDescription = contentDescription,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .widthIn(max = 400.dp)
-                    .heightIn(max = 700.dp)
-            )
-
-            Text(
-                text = "Toca fuera para cerrar",
-                color = Color.White.copy(alpha = 0.6f),
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 16.dp)
-            )
         }
     }
 }

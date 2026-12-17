@@ -81,9 +81,6 @@ fun ProfileOverviewContent(
     onDeleteAccount: () -> Unit,
     versionText: String
 ) {
-    val profilePhotoModel = remember(currentUser?.profilePhotoUrl) {
-        ImageUtils.getCoilModel(currentUser?.profilePhotoUrl)
-    }
     val canSwitchRole = if (isProfessional) {
         currentUser?.canSwitchToClient() == true
     } else {

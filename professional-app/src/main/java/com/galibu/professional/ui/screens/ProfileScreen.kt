@@ -136,7 +136,6 @@ fun ProfileScreen(
             ?: emptyList()
     }
     val savedWorkDescription = currentUser?.workDescription?.trim().orEmpty()
-    var portfolioPreviewPhoto by remember { mutableStateOf<String?>(null) }
     
     // Subscreen state
     var activeSubScreen by remember { mutableStateOf<ProfileSubScreen?>(null) }
@@ -1282,48 +1281,6 @@ fun ProfileScreen(
                 onSwitchRole()
             }
         )
-    }
-
-    // Vista ampliada de una foto del portafolio.
-    portfolioPreviewPhoto?.let { photo ->
-        Dialog(
-            onDismissRequest = { portfolioPreviewPhoto = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                AsyncImage(
-                    model = ImageUtils.getCoilModel(photo),
-                    contentDescription = "Foto del portafolio ampliada",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 560.dp)
-                        .clip(RoundedCornerShape(Radius.Xl))
-                        .background(Color.Black)
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp)
-                        .size(32.dp)
-                        .background(Color.Black.copy(alpha = 0.65f), CircleShape)
-                        .clickable { portfolioPreviewPhoto = null },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Cerrar foto",
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-        }
     }
 
     // Modal support dialogs

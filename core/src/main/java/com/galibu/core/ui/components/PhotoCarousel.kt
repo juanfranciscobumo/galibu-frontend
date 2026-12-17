@@ -30,14 +30,13 @@ import com.galibu.core.ui.components.ZoomableImageUrl
  *
  * - Desliza entre fotos con un gesto horizontal.
  * - Muestra puntos indicadores cuando hay más de una foto.
- * - `onPhotoClick` permite abrir la foto ampliada.
+ * - Tocar una foto la abre ampliada (lo aporta [ZoomableImageUrl]).
  */
 @Composable
 fun PhotoCarousel(
     photos: List<String>,
     modifier: Modifier = Modifier,
-    contentDescription: String = "Foto",
-    onPhotoClick: ((String) -> Unit)? = null
+    contentDescription: String = "Foto"
 ) {
     if (photos.isEmpty()) return
 

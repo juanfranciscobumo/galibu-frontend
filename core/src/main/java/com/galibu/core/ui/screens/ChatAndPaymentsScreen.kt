@@ -401,13 +401,12 @@ fun ChatAndPaymentsScreen(
                     .border(2.dp, PolishBlue, CircleShape)
             ) {
                 if (!otherUserPhotoUrl.isNullOrEmpty()) {
+                    // El Box externo ya aporta tamaño, recorte circular y borde:
+                    // repetirlos aquí dibujaba un doble borde.
                     ZoomableImageUrl(
                         url = otherUserPhotoUrl,
                         contentDescription = "Foto de perfil",
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .border(2.dp, PolishBlue, CircleShape)
+                        modifier = Modifier.fillMaxSize()
                     )
                 } else {
                     Box(

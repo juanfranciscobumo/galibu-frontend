@@ -2112,8 +2112,6 @@ fun HomeJobRequestCard(
         ?.map { it.trim() }
         ?.filter { it.isNotBlank() }
         ?: emptyList()
-    val proPhotoModel = remember(professionalPhotoUrl) { decodePhotoModel(professionalPhotoUrl) }
-    val clientPhotoModel = remember(clientPhotoUrl) { decodePhotoModel(clientPhotoUrl) }
 
     val (statusLabel, statusBg, statusTint) = when (job.status.uppercase()) {
         "ACCEPTED", "ACEPTADO" -> Triple("Aceptado", Color(0xFFEFF6FF), Color(0xFF2563EB))
@@ -7915,8 +7913,6 @@ fun ClientJobDetailScreen(
             }
         }
 
-        var expandedPhoto by remember { mutableStateOf<String?>(null) }
-
         val jobPhotos = job.photos
             ?.split("|")
             ?.map { it.trim() }
@@ -7931,10 +7927,10 @@ fun ClientJobDetailScreen(
                 color = PolishDark
             )
             Spacer(modifier = Modifier.height(8.dp))
+            // El carrusel ya permite ampliar cada foto con un tap.
             PhotoCarousel(
                 photos = jobPhotos,
-                contentDescription = "Foto de la solicitud",
-                onPhotoClick = { expandedPhoto = it }
+                contentDescription = "Foto de la solicitud"
             )
         }
 
@@ -7954,32 +7950,8 @@ fun ClientJobDetailScreen(
             Spacer(modifier = Modifier.height(8.dp))
             PhotoCarousel(
                 photos = proPortfolioPhotos,
-                contentDescription = "Trabajo del portafolio",
-                onPhotoClick = { expandedPhoto = it }
+                contentDescription = "Trabajo del portafolio"
             )
-        }
-
-        expandedPhoto?.let { photo ->
-            Dialog(onDismissRequest = { expandedPhoto = null }) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight()
-                ) {
-                    AsyncImage(
-                        model = com.galibu.core.ui.utils.ImageUtils.getCoilModel(photo),
-                        contentDescription = "Foto ampliada",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().wrapContentHeight()
-                    )
-                    IconButton(
-                        onClick = { expandedPhoto = null },
-                        modifier = Modifier.align(Alignment.TopEnd)
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White)
-                    }
-                }
-            }
         }
 
         if (job.isDirectChat()) {
