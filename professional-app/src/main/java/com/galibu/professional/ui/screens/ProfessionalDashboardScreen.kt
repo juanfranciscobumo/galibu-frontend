@@ -82,6 +82,7 @@ import com.galibu.core.ui.components.PrimaryContactButton
 import com.galibu.core.ui.components.PhotoCarousel
 import com.galibu.core.ui.components.RequestSummaryCard
 import com.galibu.core.ui.components.UserPresenceBadge
+import com.galibu.core.ui.components.ImageViewerStyle
 import com.galibu.core.ui.components.ZoomableImageUrl
 import com.galibu.core.ui.components.CoachmarkAnchor
 import com.galibu.core.ui.components.CoachmarkManager
@@ -1638,7 +1639,8 @@ fun ProfessionalDashboardScreen(
                                                 contentDescription = jobItem.clientName ?: "Cliente",
                                                 modifier = Modifier
                                                     .size(50.dp)
-                                                    .clip(CircleShape)
+                                                    .clip(CircleShape),
+                                                viewerStyle = ImageViewerStyle.PROFILE
                                             )
                                         } else {
                                             Box(
@@ -2415,7 +2417,8 @@ fun ProfessionalDashboardScreen(
                                     ZoomableImageUrl(
                                         url = client.profilePhotoUrl,
                                         contentDescription = "Foto de perfil",
-                                        modifier = Modifier.fillMaxSize()
+                                        modifier = Modifier.fillMaxSize(),
+                                        viewerStyle = ImageViewerStyle.PROFILE
                                     )
                                 } else {
                                     Text(
@@ -3259,7 +3262,8 @@ fun JobRequestItem(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
-                                .border(2.dp, PolishBlue, CircleShape)
+                                .border(2.dp, PolishBlue, CircleShape),
+                            viewerStyle = ImageViewerStyle.PROFILE
                         )
                     }
                     if (unreadCount > 0) {

@@ -172,7 +172,8 @@ fun ProfileOverviewContent(
                         modifier = Modifier
                             .size(100.dp)
                             .clip(CircleShape)
-                            .border(3.dp, PolishBlue, CircleShape)
+                            .border(3.dp, PolishBlue, CircleShape),
+                        viewerStyle = ImageViewerStyle.PROFILE
                     )
                 } else {
                     Box(

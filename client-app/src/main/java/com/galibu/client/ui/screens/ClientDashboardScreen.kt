@@ -245,6 +245,7 @@ import com.galibu.core.ui.components.ProfileOverviewContent
 import com.galibu.core.ui.components.RequestSummaryCard
 import com.galibu.core.ui.components.UserPresenceBadge
 import com.galibu.core.ui.components.ServiceCategoryTag
+import com.galibu.core.ui.components.ImageViewerStyle
 import com.galibu.core.ui.components.ZoomableImageUrl
 import com.galibu.core.ui.components.rememberCameraCaptureLauncher
 import com.galibu.core.ui.screens.ChatAndPaymentsScreen
@@ -1481,7 +1482,8 @@ fun MensajesTab(
                                 contentDescription = peerName,
                                 modifier = Modifier
                                     .size(50.dp)
-                                    .clip(CircleShape)
+                                    .clip(CircleShape),
+                                viewerStyle = ImageViewerStyle.PROFILE
                             )
                         } else {
                             Box(
@@ -2179,7 +2181,8 @@ fun HomeJobRequestCard(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
-                                .border(2.dp, PolishBlue, CircleShape)
+                                .border(2.dp, PolishBlue, CircleShape),
+                            viewerStyle = ImageViewerStyle.PROFILE
                         )
                     }
                     if (unreadCount > 0) {
@@ -2277,7 +2280,8 @@ fun ProfessionalRowCard(
                     modifier = Modifier
                         .size(60.dp)
                         .clip(CircleShape)
-                        .border(3.dp, PolishBlue, CircleShape)
+                        .border(3.dp, PolishBlue, CircleShape),
+                    viewerStyle = ImageViewerStyle.PROFILE
                 )
             } else {
                 Box(
@@ -2856,7 +2860,8 @@ fun ProfessionalDetailScreen(
                             contentDescription = professional.name,
                             modifier = Modifier
                                 .size(96.dp)
-                                .clip(CircleShape)
+                                .clip(CircleShape),
+                            viewerStyle = ImageViewerStyle.PROFILE
                         )
                     } else {
                         Box(
@@ -3053,13 +3058,15 @@ fun ProfessionalDetailScreen(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    proPortfolioPhotos.forEach { photo ->
+                    proPortfolioPhotos.forEachIndexed { index, photo ->
                         ZoomableImageUrl(
                             url = photo,
                             contentDescription = "Trabajo del portafolio",
                             modifier = Modifier
                                 .size(116.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(12.dp)),
+                            gallery = proPortfolioPhotos,
+                            galleryIndex = index
                         )
                     }
                 }
@@ -3848,7 +3855,7 @@ fun JobPostForm(
                         }
                     }
 
-                    jobPhotos.forEach { photo ->
+                    jobPhotos.forEachIndexed { index, photo ->
                         Box(
                             modifier = Modifier.size(84.dp)
                         ) {
@@ -3857,7 +3864,9 @@ fun JobPostForm(
                                 contentDescription = "Foto de la solicitud",
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(12.dp)),
+                                gallery = jobPhotos.toList(),
+                                galleryIndex = index
                             )
                             Box(
                                 modifier = Modifier
@@ -6776,7 +6785,8 @@ fun ProfessionalGridCard(
                         modifier = Modifier
                             .size(72.dp)
                             .clip(CircleShape)
-                            .border(3.dp, PolishBlue, CircleShape)
+                            .border(3.dp, PolishBlue, CircleShape),
+                        viewerStyle = ImageViewerStyle.PROFILE
                     )
                 } else {
                     Box(
@@ -7948,7 +7958,8 @@ fun ClientJobDetailScreen(
                             .size(56.dp)
                             .clip(CircleShape)
                             .border(2.dp, PolishBlue, CircleShape),
-                        contentScale = ContentScale.Crop
+                        contentScale = ContentScale.Crop,
+                        viewerStyle = ImageViewerStyle.PROFILE
                     )
                 } else {
                     Box(

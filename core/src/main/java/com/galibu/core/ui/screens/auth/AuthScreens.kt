@@ -1770,7 +1770,7 @@ private fun RegistrationContent(
                         }
 
                         // Display already selected work photos
-                        workPhotos.forEach { photoBase64 ->
+                        workPhotos.forEachIndexed { index, photoBase64 ->
                             Box(
                                 modifier = Modifier
                                     .size(90.dp)
@@ -1779,7 +1779,9 @@ private fun RegistrationContent(
                                 ZoomableImageUrl(
                                     url = photoBase64,
                                     contentDescription = "Trabajo",
-                                    modifier = Modifier.fillMaxSize()
+                                    modifier = Modifier.fillMaxSize(),
+                                    gallery = workPhotos.toList(),
+                                    galleryIndex = index
                                 )
                                 IconButton(
                                     onClick = { workPhotos.remove(photoBase64) },

@@ -43,6 +43,7 @@ import com.galibu.core.ui.components.GalibuAlertType
 import com.galibu.core.ui.components.GalibuRatingSheet
 import com.galibu.core.ui.components.PhotoSourceBottomSheet
 import com.galibu.core.ui.components.rememberCameraCaptureLauncher
+import com.galibu.core.ui.components.ImageViewerStyle
 import com.galibu.core.ui.components.ZoomableImageUrl
 import com.galibu.core.ui.utils.ImageUtils
 import com.galibu.core.ui.theme.*
@@ -406,7 +407,8 @@ fun ChatAndPaymentsScreen(
                     ZoomableImageUrl(
                         url = otherUserPhotoUrl,
                         contentDescription = "Foto de perfil",
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        viewerStyle = ImageViewerStyle.PROFILE
                     )
                 } else {
                     Box(

@@ -979,7 +979,7 @@ fun ProfileScreen(
                                     }
                                 }
 
-                                portfolioPhotos.forEach { photo ->
+                                portfolioPhotos.forEachIndexed { index, photo ->
                                     Box(
                                         modifier = Modifier
                                             .size(90.dp)
@@ -989,7 +989,9 @@ fun ProfileScreen(
                                             url = photo,
                                             contentDescription = "Foto del portafolio",
                                             modifier = Modifier
-                                                .fillMaxSize()
+                                                .fillMaxSize(),
+                                            gallery = portfolioPhotos.toList(),
+                                            galleryIndex = index
                                         )
                                         Box(
                                             modifier = Modifier

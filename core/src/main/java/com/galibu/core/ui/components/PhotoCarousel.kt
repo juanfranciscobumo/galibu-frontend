@@ -57,7 +57,9 @@ fun PhotoCarousel(
                 contentDescription = "$contentDescription ${page + 1}",
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(14.dp)),
+                gallery = photos,
+                galleryIndex = page
             )
         }
 

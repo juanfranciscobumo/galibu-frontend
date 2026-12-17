@@ -288,7 +288,7 @@ fun ActivateProfessionalScreen(
                             }
                         }
                     }
-                    photos.forEach { photo ->
+                    photos.forEachIndexed { index, photo ->
                         Box(
                             modifier = Modifier
                                 .size(90.dp)
@@ -297,7 +297,9 @@ fun ActivateProfessionalScreen(
                             ZoomableImageUrl(
                                 url = photo,
                                 contentDescription = "Foto de trabajo",
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.fillMaxSize(),
+                                gallery = photos.toList(),
+                                galleryIndex = index
                             )
                             Box(
                                 modifier = Modifier
