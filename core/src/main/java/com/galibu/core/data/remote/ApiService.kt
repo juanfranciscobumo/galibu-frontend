@@ -211,6 +211,10 @@ interface ApiService {
     @POST("support/suggestions/messages")
     suspend fun sendSuggestionMessage(@Body req: SendSupportMessageRequest): SupportMessageDto
 
+    // Configuración pública (interruptores de funcionalidad desde el monitor)
+    @GET("config/public")
+    suspend fun publicConfig(): Map<String, String>
+
     // Geo (public)
     @GET("geo/departments")
     suspend fun departments(): List<NamedDto>

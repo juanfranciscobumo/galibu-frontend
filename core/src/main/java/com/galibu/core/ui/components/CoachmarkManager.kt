@@ -56,14 +56,47 @@ object CoachmarkManager {
 
     private const val PREFS_NAME = "galibu_coachmarks"
     private const val VERSION_SUFFIX = "_v1"
+    private const val REMOTE_ENABLED_KEY = "remote_feature_coachmarks"
+
+    /** Interruptor remoto (monitor ▸ Configuración ▸ feature.coachmarks). */
+    private val remoteEnabled = mutableStateOf(true)
+    private var remoteLoadedFromCache = false
+
+    /** ¿Están habilitados los coachmarks? Apagado global desde el monitor no muestra ninguno. */
+    fun isEnabled(): Boolean = remoteEnabled.value
+
+    /**
+     * Aplica el valor del monitor: si `feature.coachmarks` está en false no se
+     * muestra ningún coachmark en la app. Se cachea para sobrevivir sin red.
+     */
+    fun applyRemoteConfig(ctx: Context?, config: Map<String, String>?) {
+        val raw = config?.get("feature.coachmarks") ?: return
+        val enabled = raw.trim().equals("true", ignoreCase = true) || raw.trim() == "1"
+        remoteEnabled.value = enabled
+        if (ctx != null) {
+            try {
+                ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit().putBoolean(REMOTE_ENABLED_KEY, enabled).apply()
+            } catch (ignored: Exception) {
+                // Sin persistencia se conserva el valor en memoria.
+            }
+        }
+    }
 
     @Composable
     fun rememberCoachmarkState(key: String): CoachmarkState {
         val ctx = LocalContext.current
-        val shouldShow = mutableStateOf(
-            !ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getBoolean(key + VERSION_SUFFIX, false)
-        )
+        val shouldShow = mutableStateOf(false)
+
+        androidx.compose.runtime.LaunchedEffect(key) {
+            val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (!remoteLoadedFromCache) {
+                // Último valor conocido del monitor antes de la primera respuesta.
+                remoteEnabled.value = prefs.getBoolean(REMOTE_ENABLED_KEY, true)
+                remoteLoadedFromCache = true
+            }
+            shouldShow.value = isEnabled() && !prefs.getBoolean(key + VERSION_SUFFIX, false)
+        }
 
         return CoachmarkState(
             key = key,
@@ -147,7 +180,8 @@ fun CoachmarkOverlay(
     state: CoachmarkState,
     onAllCompleted: () -> Unit = {}
 ) {
-    if (!state.shouldShow.value || steps.isEmpty()) return
+    // El interruptor remoto del monitor manda: apagado no se dibuja nada.
+    if (!CoachmarkManager.isEnabled() || !state.shouldShow.value || steps.isEmpty()) return
 
     var currentIndex by remember { mutableStateOf(0) }
     val step = steps[currentIndex]

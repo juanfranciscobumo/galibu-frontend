@@ -28,6 +28,15 @@ class GalibuRepositoryTest : BaseRepositoryTest() {
     }
 
     @Test
+    fun `public config delegates to backend`() = runTest {
+        coEvery { mockApi.publicConfig() } returns mapOf("feature.coachmarks" to "false")
+
+        val config = repository.getPublicConfig()
+
+        assertEquals(mapOf("feature.coachmarks" to "false"), config)
+    }
+
+    @Test
     fun `suggestion conversation and send delegate to suggestions endpoints`() = runTest {
         val conversation = SupportConversationDto(
             id = "sug-1", userId = "u1", kind = "SUGGESTION",

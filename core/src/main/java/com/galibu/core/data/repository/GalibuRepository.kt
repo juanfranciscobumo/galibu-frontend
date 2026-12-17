@@ -1687,6 +1687,11 @@ class GalibuRepository(
             }
         }
 
+    /** Configuración pública de la app (interruptores de funcionalidad del monitor). */
+    suspend fun getPublicConfig(): Map<String, String> = withContext(Dispatchers.IO) {
+        apiService.publicConfig()
+    }
+
     /** Conversación de soporte del usuario autenticado (la crea en el primer acceso). */
     suspend fun getSupportConversation(): SupportConversationDto = withContext(Dispatchers.IO) {
         apiService.supportConversation()
