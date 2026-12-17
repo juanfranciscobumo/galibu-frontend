@@ -112,7 +112,11 @@ data class CoachmarkStep(
     val action: (() -> Unit)? = null
 ) {
     companion object {
-        fun simple(title: String, body: String) = CoachmarkStep(title, body)
+        fun simple(
+            title: String,
+            body: String,
+            actionLabel: String? = null
+        ) = CoachmarkStep(title, body, actionLabel)
     }
 }
 
