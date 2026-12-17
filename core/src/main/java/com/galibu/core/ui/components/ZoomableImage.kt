@@ -89,6 +89,7 @@ private fun ImageViewerDialog(
 
     // Dialog real: la imagen ampliada se dibuja encima de la pantalla, no dentro
     // del hueco del thumbnail (que la aplastaba en LazyColumn/Box pequeños).
+    var loadFailed by remember(model) { mutableStateOf(false) }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -99,43 +100,50 @@ private fun ImageViewerDialog(
                 .fillMaxSize()
                 .clickable { onDismiss() }
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    contentAlignment = Alignment.TopEnd
-                ) {
-                    IconButton(
-                        onClick = onDismiss
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Cerrar",
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-
+            Box(modifier = Modifier.fillMaxSize()) {
+                // La imagen ocupa toda la pantalla disponible (Fit): con solo
+                // límites máximos se dibujaba a su tamaño intrínseco y una foto
+                // de perfil de 96 px quedaba minúscula sobre el fondo negro.
                 AsyncImage(
                     model = ImageUtils.getCoilModel(model),
                     contentDescription = contentDescription,
                     contentScale = ContentScale.Fit,
+                    onError = { loadFailed = true },
                     modifier = Modifier
-                        .widthIn(max = 400.dp)
-                        .heightIn(max = 700.dp)
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp, vertical = 56.dp)
                 )
+
+                if (loadFailed) {
+                    Text(
+                        text = "No se pudo cargar la imagen",
+                        color = Color.White.copy(alpha = 0.8f),
+                        fontSize = 14.sp,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Cerrar",
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
 
                 Text(
                     text = "Toca para cerrar",
                     color = Color.White.copy(alpha = 0.6f),
                     fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 16.dp)
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp)
                 )
             }
         }
