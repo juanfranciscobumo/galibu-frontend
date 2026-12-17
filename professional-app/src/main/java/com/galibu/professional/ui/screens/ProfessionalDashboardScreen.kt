@@ -60,6 +60,8 @@ import com.galibu.core.data.model.UserProfile
 import com.galibu.core.data.model.hasMissingForMode
 import com.galibu.core.data.model.isWithinLastTwoWeeks
 import com.galibu.core.data.model.normalizedEpochMs
+import com.galibu.core.data.model.lastActivityAt
+import com.galibu.core.data.model.serviceAmount
 import com.galibu.core.data.model.hasMissingRequiredFields
 import com.galibu.core.data.model.hasMissingProfessionalFields
 import com.galibu.core.data.model.isDirectChat
@@ -1018,7 +1020,11 @@ fun ProfessionalDashboardScreen(
                                     )
                                     val sub by viewModel.subscription.collectAsState()
                                     Text(
-                                        text = if (sub?.active == true) "Pro" else "${sub?.freeServicesRemaining ?: 3} gratis",
+                                        text = when {
+                                            sub?.active == true -> "Pro"
+                                            sub?.freeServicesRemaining != null -> "${sub?.freeServicesRemaining} gratis"
+                                            else -> "Plan"
+                                        },
                                         color = Color.White,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Black,
@@ -1235,13 +1241,24 @@ fun ProfessionalDashboardScreen(
                             set(java.util.Calendar.MILLISECOND, 0)
                         }.timeInMillis
                     }
-                    val monthEarnings = myCompleted.filter { it.createdAt.normalizedEpochMs() >= monthStartMs }.sumOf { it.finalPrice ?: 0.0 }
-                    val totalEarnings = myCompleted.sumOf { it.finalPrice ?: 0.0 }
-                    val acceptCount = remember(allJobs, currentUser) {
+                    // finalPrice nunca lo escribe el backend hoy: serviceAmount()
+                    // usa el mismo criterio que el resto de la app (precio final
+                    // o, en su defecto, el presupuesto del servicio).
+                    // "Este mes" por última actividad del job: createdAt marcaba el
+                    // mes en que se pidió, no en el que se completó.
+                    val monthEarnings = myCompleted
+                        .filter { it.lastActivityAt() >= monthStartMs }
+                        .sumOf { it.serviceAmount() }
+                    val totalEarnings = myCompleted.sumOf { it.serviceAmount() }
+                    val localAcceptCount = remember(allJobs, currentUser) {
                         allJobs.count { it.professionalId == currentUser?.id && it.status in listOf("ACCEPTED", "IN_PROGRESS", "COMPLETED") }
                     }
-                    val planActive = sub?.active == true
-                    val remaining = sub?.freeServicesRemaining ?: 3
+                    // El contador que gatea la cuota gratis es el del backend;
+                    // Room puede estar desfasado, así que manda la suscripción.
+                    val acceptCount = sub?.freeServicesUsed ?: localAcceptCount
+                    val planActive = sub?.active ?: (currentUser?.subscriptionPlan == "PRO")
+                    // null mientras la suscripción no ha cargado: no se inventa "3 de 3".
+                    val remaining = sub?.freeServicesRemaining
                     val totalFree = sub?.freeServicesTotal ?: 3
                     Column(
                         modifier = Modifier
@@ -1256,7 +1273,7 @@ fun ProfessionalDashboardScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "3 servicios gratis, luego Bues Pro",
+                            text = if (planActive) "Bues Pro activo" else "$totalFree servicios gratis, luego Bues Pro",
                             color = proTextSec,
                             fontSize = 14.sp,
                             modifier = Modifier.padding(top = 1.dp)
@@ -1294,8 +1311,10 @@ fun ProfessionalDashboardScreen(
                                 Text(
                                     text = if (planActive) {
                                         "Acceso ilimitado a trabajos"
-                                    } else {
+                                    } else if (remaining != null) {
                                         "$remaining de $totalFree servicios gratis"
+                                    } else {
+                                        "Consultando servicios…"
                                     },
                                     color = Color.White,
                                     fontSize = 26.sp,
@@ -1315,7 +1334,10 @@ fun ProfessionalDashboardScreen(
                                 if (!planActive) {
                                     Spacer(modifier = Modifier.height(14.dp))
                                     LinearProgressIndicator(
-                                        progress = { (totalFree - remaining).toFloat() / totalFree.coerceAtLeast(1) },
+                                        progress = {
+                                            if (remaining == null) 0f
+                                            else (totalFree - remaining).toFloat() / totalFree.coerceAtLeast(1)
+                                        },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(8.dp)
@@ -1475,7 +1497,10 @@ fun ProfessionalDashboardScreen(
                         Column(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            PlanInfoRow("Servicios gratis", "$remaining de $totalFree disponibles")
+                            PlanInfoRow(
+                                "Servicios gratis",
+                                if (remaining != null) "$remaining de $totalFree disponibles" else "Consultando…"
+                            )
                             PlanInfoRow(
                                 "Plan mensual",
                                 "$${com.galibu.core.ui.utils.PriceUtils.formatThousands((sub?.monthlyPrice ?: 29900.0).toLong().toString())} COP"

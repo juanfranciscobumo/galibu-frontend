@@ -139,6 +139,8 @@ data class JobRequest(
     val professionalName: String? = null,
     val finalPrice: Double? = null,
     val createdAt: Long = System.currentTimeMillis(),
+    /** Última actualización en el servidor (aprox. de cuándo se completó el servicio). */
+    val updatedAt: Long = 0L,
     val completionRating: Float? = null,
     val completionReview: String? = null,
     val clientRatingOfPro: Float? = null,
@@ -211,6 +213,18 @@ fun AppNotification.isWithinLastTwoWeeks(nowMillis: Long = System.currentTimeMil
 /** Normaliza epoch en segundos a milisegundos (defensivo: el backend usa ms). */
 fun Long.normalizedEpochMs(): Long =
     if (this in 1 until 1_000_000_000_000L) this * 1000 else this
+
+/**
+ * Última actividad conocida del job en ms: `updatedAt` del servidor (se mueve al
+ * completar, iniciar, calificar…) o `createdAt` si la fila es anterior a la
+ * migración que empezó a guardarlo. Sirve para atribuir un servicio al mes en
+ * que ocurrió, no al mes en que se pidió.
+ */
+fun JobRequest.lastActivityAt(): Long =
+    (updatedAt.takeIf { it > 0 } ?: createdAt).normalizedEpochMs()
+
+/** Valor del servicio para sumar ingresos: precio final o, si falta, el presupuesto. */
+fun JobRequest.serviceAmount(): Double = finalPrice ?: budgetMin
 
 /** Colores y textos de estado, compartidos entre cliente y profesional. */
 fun getStatusColor(status: String): Color {

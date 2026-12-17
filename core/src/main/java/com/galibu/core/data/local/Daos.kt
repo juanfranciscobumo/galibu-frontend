@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
  * La copia completa puede volver del backend; no se necesita base64/original local.
  */
 private const val JOB_REQUEST_SAFE_SELECT =
-    "SELECT id, category, title, description, budgetMin, address, latitude, longitude, status, clientId, clientName, professionalId, professionalName, finalPrice, createdAt, completionRating, completionReview, clientRatingOfPro, clientReviewOfPro, proRatingOfClient, proReviewOfClient, department, municipality, proHourlyRate, suggestedPrice, counterOfferAmount, counterOfferSender, source, parentJobId, " +
+    "SELECT id, category, title, description, budgetMin, address, latitude, longitude, status, clientId, clientName, professionalId, professionalName, finalPrice, createdAt, updatedAt, completionRating, completionReview, clientRatingOfPro, clientReviewOfPro, proRatingOfClient, proReviewOfClient, department, municipality, proHourlyRate, suggestedPrice, counterOfferAmount, counterOfferSender, source, parentJobId, " +
     "CASE " +
     "WHEN photos IS NULL THEN NULL " +
     "WHEN length(photos) > 900000 THEN NULL " +
