@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
@@ -103,6 +104,7 @@ fun ProfileScreen(
     onSwitchRole: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val currentUser by viewModel.currentUser.collectAsState()
     
     // State variables
@@ -252,33 +254,14 @@ fun ProfileScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
-            val base64 = com.galibu.core.ui.utils.ImageUtils.uriToBase64(context, uri)
-            val finalPhoto = base64 ?: uri.toString()
-            photoUrlInput = finalPhoto
-            viewModel.updateProfile(
-                name = nameInput,
-                phone = phoneInput,
-                workCategory = if (currentUser?.role != "CLIENT") categoryInput else null,
-                profilePhotoUrl = finalPhoto,
-                department = currentDeptEdit,
-                municipality = currentMuniEdit,
-                address = addressInput,
-                hourlyRate = currentUser?.hourlyRate
-            )
-            showSuccessMessage = "Foto de perfil actualizada correctamente"
-        }
-    }
-
-    val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicturePreview()
-    ) { bitmap ->
-        if (bitmap != null) {
-            try {
-                val out = java.io.ByteArrayOutputStream()
-                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, out)
-                val compressedBytes = out.toByteArray()
-                val base64Str = android.util.Base64.encodeToString(compressedBytes, android.util.Base64.NO_WRAP)
-                val finalPhoto = "data:image/jpeg;base64,$base64Str"
+            // Procesar en IO: 1024 px en el hilo principal congelaba la UI.
+            scope.launch {
+                val base64 = ImageUtils.uriToBase64Io(
+                    context,
+                    uri,
+                    ImageUtils.PROFILE_PHOTO_MAX_DIM
+                )
+                val finalPhoto = base64 ?: uri.toString()
                 photoUrlInput = finalPhoto
                 viewModel.updateProfile(
                     name = nameInput,
@@ -291,25 +274,30 @@ fun ProfileScreen(
                     hourlyRate = currentUser?.hourlyRate
                 )
                 showSuccessMessage = "Foto de perfil actualizada correctamente"
-            } catch (e: Exception) {
-                viewModel.showSnackbar("Error al guardar la foto de la cámara. Inténtalo de nuevo.")
             }
         }
     }
 
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            try {
-                cameraLauncher.launch(null)
-            } catch (e: Exception) {
-                viewModel.showSnackbar("No se pudo abrir la cámara. Inténtalo de nuevo.")
-            }
-        } else {
-            viewModel.showSnackbar("Se requiere permiso de cámara para tomar fotos.")
-        }
-    }
+    // Cámara a resolución completa (antes TakePicturePreview devolvía un
+    // thumbnail diminuto que se veía estirado al maximizar la foto).
+    val launchCamera = rememberCameraCaptureLauncher(
+        maxDim = ImageUtils.PROFILE_PHOTO_MAX_DIM,
+        onImageCaptured = { finalPhoto ->
+            photoUrlInput = finalPhoto
+            viewModel.updateProfile(
+                name = nameInput,
+                phone = phoneInput,
+                workCategory = if (currentUser?.role != "CLIENT") categoryInput else null,
+                profilePhotoUrl = finalPhoto,
+                department = currentDeptEdit,
+                municipality = currentMuniEdit,
+                address = addressInput,
+                hourlyRate = currentUser?.hourlyRate
+            )
+            showSuccessMessage = "Foto de perfil actualizada correctamente"
+        },
+        onError = { message -> viewModel.showSnackbar(message) }
+    )
 
     val portfolioPhotoPickerLauncher = rememberLauncherForActivityResult(
         // Varias fotos a la vez; Android permite multi-selección si el
@@ -325,12 +313,14 @@ fun ProfileScreen(
         }
 
         val selectedUris = uris.take(availableSlots)
-        selectedUris.forEach { uri ->
-            val base64 = ImageUtils.uriToBase64(context, uri, maxDim = 640)
-            if (base64 != null) {
-                portfolioPhotos.add(base64)
-            } else {
-                viewModel.showSnackbar("No pudimos procesar una imagen. Intenta con otra foto.")
+        scope.launch {
+            selectedUris.forEach { uri ->
+                val base64 = ImageUtils.uriToBase64Io(context, uri, ImageUtils.WORK_PHOTO_MAX_DIM)
+                if (base64 != null) {
+                    portfolioPhotos.add(base64)
+                } else {
+                    viewModel.showSnackbar("No pudimos procesar una imagen. Intenta con otra foto.")
+                }
             }
         }
 
@@ -345,7 +335,7 @@ fun ProfileScreen(
     // Elige entre galería o cámara para las fotos del portafolio.
     var showPortfolioPhotoSourceDialog by remember { mutableStateOf(false) }
     val launchPortfolioCamera = rememberCameraCaptureLauncher(
-        maxDim = 640,
+        maxDim = ImageUtils.WORK_PHOTO_MAX_DIM,
         onImageCaptured = { base64 ->
             if (portfolioPhotos.size >= MAX_PORTFOLIO_PHOTOS) {
                 viewModel.showSnackbar("Puedes agregar hasta $MAX_PORTFOLIO_PHOTOS fotos al portafolio.")
@@ -370,19 +360,6 @@ fun ProfileScreen(
                 launchPortfolioCamera()
             }
         )
-    }
-
-    val launchCamera = {
-        val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        if (hasPermission) {
-            try {
-                cameraLauncher.launch(null)
-            } catch (e: Exception) {
-                viewModel.showSnackbar("No se pudo abrir la cámara. Inténtalo de nuevo.")
-            }
-        } else {
-            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-        }
     }
 
     // Refresca departamentos y categorías del API al entrar.

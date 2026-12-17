@@ -117,7 +117,7 @@ fun ChatAndPaymentsScreen(
             // Lectura + reducción en IO (antes: bytes completos en el hilo principal).
             pickerScope.launch {
                 try {
-                    val base64 = ImageUtils.uriToBase64Io(context, uri, 1024)
+                    val base64 = ImageUtils.uriToBase64Io(context, uri, ImageUtils.CHAT_IMAGE_MAX_DIM)
                     val bytes = base64?.let {
                         android.util.Base64.decode(it.substringAfter("base64,"), android.util.Base64.DEFAULT)
                     }
@@ -135,7 +135,7 @@ fun ChatAndPaymentsScreen(
     }
 
     val launchChatCamera = rememberCameraCaptureLauncher(
-        maxDim = 1024,
+        maxDim = ImageUtils.CHAT_IMAGE_MAX_DIM,
         onImageCaptured = { base64 ->
             try {
                 val bytes = android.util.Base64.decode(

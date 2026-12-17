@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun rememberCameraCaptureLauncher(
-    maxDim: Int = 300,
+    maxDim: Int = ImageUtils.PROFILE_PHOTO_MAX_DIM,
     onImageCaptured: (String) -> Unit,
     onError: (String) -> Unit = {}
 ): () -> Unit {

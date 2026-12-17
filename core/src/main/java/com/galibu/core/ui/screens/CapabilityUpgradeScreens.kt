@@ -92,7 +92,7 @@ fun ActivateProfessionalScreen(
                 return@launch
             }
             uris.take(availableSlots).forEach { uri ->
-                val base64 = ImageUtils.uriToBase64Io(context, uri, 640)
+                val base64 = ImageUtils.uriToBase64Io(context, uri, ImageUtils.WORK_PHOTO_MAX_DIM)
                 if (base64 != null) {
                     photos.add(base64)
                 } else {
@@ -105,7 +105,7 @@ fun ActivateProfessionalScreen(
         }
     }
     val launchCamera = rememberCameraCaptureLauncher(
-        maxDim = 640,
+        maxDim = ImageUtils.WORK_PHOTO_MAX_DIM,
         onImageCaptured = { base64 -> if (photos.size < MAX_PORTFOLIO_PHOTOS) photos.add(base64) },
         onError = { viewModel.showSnackbar(it) }
     )

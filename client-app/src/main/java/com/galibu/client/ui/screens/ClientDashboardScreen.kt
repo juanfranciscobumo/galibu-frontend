@@ -177,6 +177,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -3532,9 +3533,9 @@ fun JobPostForm(
                 val base64 = com.galibu.core.ui.utils.ImageUtils.uriToBase64(
                     context = context,
                     uri = uri,
-                    // 480 px mantiene las fotos legibles y evita que 6 imágenes
-                    // llenen la fila de Room hasta romper CursorWindow.
-                    maxDim = 480
+                    // Se sube a Firebase Storage (Room solo guarda la URL):
+                    // resolución suficiente para verla ampliada sin pixelarse.
+                    maxDim = com.galibu.core.ui.utils.ImageUtils.JOB_PHOTO_MAX_DIM
                 )
                 if (base64 != null) jobPhotos.add(base64)
                 else onShowError("No pudimos procesar esa imagen.")
@@ -3543,7 +3544,7 @@ fun JobPostForm(
     }
 
     val launchJobCamera = rememberCameraCaptureLauncher(
-        maxDim = 480,
+        maxDim = com.galibu.core.ui.utils.ImageUtils.JOB_PHOTO_MAX_DIM,
         onImageCaptured = { base64 ->
             if (jobPhotos.size >= 6) onShowError("Puedes agregar hasta 6 fotos.")
             else jobPhotos.add(base64)
@@ -4247,6 +4248,7 @@ fun EditProfileScreen(
     isForced: Boolean = false
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(currentUser?.name ?: "") }
     var department by remember { mutableStateOf(currentUser?.department ?: "") }
     var municipality by remember { mutableStateOf(currentUser?.municipality ?: "") }
@@ -4261,52 +4263,29 @@ fun EditProfileScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
-            photoUri = com.galibu.core.ui.utils.ImageUtils.uriToBase64(context, uri) ?: uri.toString()
+            // Procesar en IO: 1024 px en el hilo principal congelaba la UI.
+            scope.launch {
+                photoUri = com.galibu.core.ui.utils.ImageUtils.uriToBase64Io(
+                    context = context,
+                    uri = uri,
+                    maxDim = com.galibu.core.ui.utils.ImageUtils.PROFILE_PHOTO_MAX_DIM
+                ) ?: uri.toString()
+            }
         }
     }
 
     // Selector de origen de foto (galería / cámara)
     var showPhotoSourceDialog by remember { mutableStateOf(false) }
 
-    val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicturePreview()
-    ) { bitmap ->
-        if (bitmap != null) {
-            try {
-                val out = java.io.ByteArrayOutputStream()
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 75, out)
-                val base64Str = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-                photoUri = "data:image/jpeg;base64,$base64Str"
-            } catch (e: Exception) {
-                android.util.Log.e("ClientDashboardScreen", "Error de cámara: ${e.javaClass.simpleName}")
-            }
+    // Cámara a resolución completa (antes TakePicturePreview devolvía un
+    // thumbnail diminuto que se veía estirado al maximizar la foto).
+    val launchCamera = rememberCameraCaptureLauncher(
+        maxDim = com.galibu.core.ui.utils.ImageUtils.PROFILE_PHOTO_MAX_DIM,
+        onImageCaptured = { base64 -> photoUri = base64 },
+        onError = { message ->
+            android.util.Log.e("ClientDashboardScreen", message)
         }
-    }
-
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            try {
-                cameraLauncher.launch(null)
-            } catch (e: Exception) {
-                android.util.Log.e("ClientDashboardScreen", "Error de cámara: ${e.javaClass.simpleName}")
-            }
-        }
-    }
-
-    val launchCamera = {
-        val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        if (hasPermission) {
-            try {
-                cameraLauncher.launch(null)
-            } catch (e: Exception) {
-                android.util.Log.e("ClientDashboardScreen", "Error de cámara: ${e.javaClass.simpleName}")
-            }
-        } else {
-            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-        }
-    }
+    )
 
     val orderedDepartments = remember(departmentsAndMunicipalities, gpsDetectedDept) {
         val matched = matchCatalogName(departmentsAndMunicipalities.map { it.first }, gpsDetectedDept)

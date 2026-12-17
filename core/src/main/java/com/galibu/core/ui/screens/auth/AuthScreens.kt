@@ -350,54 +350,23 @@ fun AuthScreen(
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                val base64 = ImageUtils.uriToBase64Io(context, uri)
+                val base64 = ImageUtils.uriToBase64Io(
+                    context,
+                    uri,
+                    ImageUtils.PROFILE_PHOTO_MAX_DIM
+                )
                 signupPhotoUri = base64 ?: uri.toString()
             }
         }
     }
 
-    val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicturePreview()
-    ) { bitmap ->
-        if (bitmap != null) {
-            try {
-                val out = java.io.ByteArrayOutputStream()
-                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, out)
-                val compressedBytes = out.toByteArray()
-                val base64Str = android.util.Base64.encodeToString(compressedBytes, android.util.Base64.NO_WRAP)
-                signupPhotoUri = "data:image/jpeg;base64,$base64Str"
-            } catch (e: Exception) {
-                viewModel.showAlert("Aviso", "Error al guardar foto de la cámara")
-            }
-        }
-    }
-
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            try {
-                cameraLauncher.launch(null)
-            } catch (e: Exception) {
-                viewModel.showAlert("Aviso", "No se pudo abrir la cámara: ${e.localizedMessage}")
-            }
-        } else {
-            viewModel.showAlert("Aviso", "Se requiere permiso de cámara para tomar fotos.")
-        }
-    }
-
-    val launchCamera = {
-        val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        if (hasPermission) {
-            try {
-                cameraLauncher.launch(null)
-            } catch (e: Exception) {
-                viewModel.showAlert("Aviso", "No se pudo abrir la cámara: ${e.localizedMessage}")
-            }
-        } else {
-            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-        }
-    }
+    // Cámara a resolución completa (antes TakePicturePreview devolvía un
+    // thumbnail diminuto que se veía estirado al maximizar la foto).
+    val launchCamera = rememberCameraCaptureLauncher(
+        maxDim = ImageUtils.PROFILE_PHOTO_MAX_DIM,
+        onImageCaptured = { base64 -> signupPhotoUri = base64 },
+        onError = { message -> viewModel.showAlert("Aviso", message) }
+    )
 
     // Fotos de trabajos: selector múltiple del sistema (Photo Picker) o cámara.
     var showWorkPhotoSourceDialog by remember { mutableStateOf(false) }
@@ -408,7 +377,7 @@ fun AuthScreen(
             val availableSlots = (MAX_SIGNUP_WORK_PHOTOS - workPhotos.size).coerceAtLeast(0)
             scope.launch {
                 for (uri in uris.take(availableSlots)) {
-                    val base64 = ImageUtils.uriToBase64Io(context, uri)
+                    val base64 = ImageUtils.uriToBase64Io(context, uri, ImageUtils.WORK_PHOTO_MAX_DIM)
                     workPhotos.add(base64 ?: uri.toString())
                 }
             }
@@ -416,7 +385,7 @@ fun AuthScreen(
     }
 
     val launchWorkCamera = rememberCameraCaptureLauncher(
-        maxDim = 640,
+        maxDim = ImageUtils.WORK_PHOTO_MAX_DIM,
         onImageCaptured = { base64 -> workPhotos.add(base64) },
         onError = { message -> viewModel.showAlert("Aviso", message) }
     )
