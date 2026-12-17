@@ -43,6 +43,7 @@ import com.galibu.core.ui.components.GalibuAlertType
 import com.galibu.core.ui.components.GalibuRatingSheet
 import com.galibu.core.ui.components.PhotoSourceBottomSheet
 import com.galibu.core.ui.components.rememberCameraCaptureLauncher
+import com.galibu.core.ui.components.ZoomableImageUrl
 import com.galibu.core.ui.utils.ImageUtils
 import com.galibu.core.ui.theme.*
 import com.galibu.core.ui.viewmodels.SharedViewModel
@@ -400,16 +401,13 @@ fun ChatAndPaymentsScreen(
                     .border(2.dp, PolishBlue, CircleShape)
             ) {
                 if (!otherUserPhotoUrl.isNullOrEmpty()) {
-                    val otherPhotoModel = remember(otherUserPhotoUrl) {
-                        com.galibu.core.ui.utils.ImageUtils.getCoilModel(otherUserPhotoUrl)
-                    }
-                    coil.compose.AsyncImage(
-                        model = otherPhotoModel,
+                    ZoomableImageUrl(
+                        url = otherUserPhotoUrl,
                         contentDescription = "Foto de perfil",
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = Modifier
-                            .fillMaxSize()
+                            .size(44.dp)
                             .clip(CircleShape)
+                            .border(2.dp, PolishBlue, CircleShape)
                     )
                 } else {
                     Box(
@@ -611,14 +609,13 @@ fun ChatAndPaymentsScreen(
                                         .padding(horizontal = 14.dp, vertical = 10.dp)
                                 ) {
                                     if (msg.type == "image") {
-                                        coil.compose.AsyncImage(
-                                            model = msg.text,
+                                        ZoomableImageUrl(
+                                            url = msg.text,
                                             contentDescription = "Imagen",
                                             modifier = Modifier
                                                 .widthIn(max = 200.dp)
                                                 .heightIn(max = 250.dp)
-                                                .clip(RoundedCornerShape(Radius.Sm)),
-                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                                .clip(RoundedCornerShape(Radius.Sm))
                                         )
                                     } else {
                                         Text(

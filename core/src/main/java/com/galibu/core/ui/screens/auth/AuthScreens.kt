@@ -88,6 +88,7 @@ import com.galibu.core.ui.theme.WarningAmber
 import com.galibu.core.ui.theme.Radius
 import com.galibu.core.ui.theme.PolishBorder
 import com.galibu.core.ui.theme.PolishDark
+import com.galibu.core.ui.components.ZoomableImageUrl
 import com.galibu.core.ui.theme.PolishGrayText
 
 // ==================== COLORES CONSTANTES ====================
@@ -1806,10 +1807,9 @@ private fun RegistrationContent(
                                     .size(90.dp)
                                     .clip(RoundedCornerShape(Radius.Md))
                             ) {
-                                AsyncImage(
-                                    model = ImageUtils.getCoilModel(photoBase64),
+                                ZoomableImageUrl(
+                                    url = photoBase64,
                                     contentDescription = "Trabajo",
-                                    contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
                                 IconButton(

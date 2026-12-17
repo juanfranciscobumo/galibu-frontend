@@ -1,0 +1,131 @@
+package com.galibu.core.ui.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.galibu.core.ui.utils.ImageUtils
+import com.galibu.core.ui.theme.PolishDark
+
+/**
+ * Componente que envuelve una URL de imagen y permite ampliarla al hacer tap.
+ * Úsalo para fotos de perfil, fotos de trabajo, imágenes de chat, etc.
+ *
+ * [url] puede ser una URL de Firebase Storage, data-URI o null (no se dibuja nada).
+ */
+@Composable
+fun ZoomableImageUrl(
+    url: String?,
+    contentDescription: String? = null,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop
+) {
+    if (url.isNullOrBlank()) return
+
+    var expanded by remember { mutableStateOf(false) }
+
+    if (expanded) {
+        ImageViewerDialog(
+            model = url,
+            contentDescription = contentDescription,
+            onDismiss = { expanded = false }
+        )
+    } else {
+        val resolved = ImageUtils.getCoilModel(url)
+        Box(
+            modifier = modifier.clickable { expanded = true }
+        ) {
+            AsyncImage(
+                model = resolved,
+                contentDescription = contentDescription,
+                contentScale = contentScale,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+/**
+ * Diálogo de pantalla completa para ver una imagen ampliada.
+ */
+@Composable
+private fun ImageViewerDialog(
+    model: String?,
+    contentDescription: String?,
+    onDismiss: () -> Unit
+) {
+    if (model.isNullOrBlank()) return
+
+    Surface(
+        color = Color.Black,
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable { onDismiss() }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                contentAlignment = Alignment.TopEnd
+            ) {
+                IconButton(
+                    onClick = onDismiss
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Cerrar",
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+
+            AsyncImage(
+                model = ImageUtils.getCoilModel(model),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .widthIn(max = 400.dp)
+                    .heightIn(max = 700.dp)
+            )
+
+            Text(
+                text = "Toca fuera para cerrar",
+                color = Color.White.copy(alpha = 0.6f),
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 16.dp)
+            )
+        }
+    }
+}

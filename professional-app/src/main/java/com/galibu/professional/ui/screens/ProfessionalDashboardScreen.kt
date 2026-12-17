@@ -80,6 +80,12 @@ import com.galibu.core.ui.components.PrimaryContactButton
 import com.galibu.core.ui.components.PhotoCarousel
 import com.galibu.core.ui.components.RequestSummaryCard
 import com.galibu.core.ui.components.UserPresenceBadge
+import com.galibu.core.ui.components.ZoomableImageUrl
+import com.galibu.core.ui.components.CoachmarkAnchor
+import com.galibu.core.ui.components.CoachmarkManager
+import com.galibu.core.ui.components.CoachmarkOverlay
+import com.galibu.core.ui.components.CoachmarkState
+import com.galibu.core.ui.components.CoachmarkStep
 // import removed
 
 import com.galibu.core.ui.theme.ErrorRed
@@ -322,6 +328,54 @@ fun ProfessionalDashboardScreen(
     var selectedTab by rememberSaveable { mutableStateOf("Inicio") }
     // El subformulario de Perfil (editar/foto/clave) oculta el menú inferior.
     var hideBottomBar by rememberSaveable { mutableStateOf(false) }
+
+    // Coachmarks: anclas y estado por pestaña (solo primera vez)
+    val inicioAnchor = remember { CoachmarkAnchor() }
+    val mensajesAnchor = remember { CoachmarkAnchor() }
+    val historialAnchor = remember { CoachmarkAnchor() }
+    val perfilAnchor = remember { CoachmarkAnchor() }
+    val navAnchor = remember { CoachmarkAnchor() }
+
+    val inicioCoachmark = CoachmarkManager.rememberCoachmarkState("professional_inicio")
+    val mensajesCoachmark = CoachmarkManager.rememberCoachmarkState("professional_mensajes")
+    val historialCoachmark = CoachmarkManager.rememberCoachmarkState("professional_historial")
+    val perfilCoachmark = CoachmarkManager.rememberCoachmarkState("professional_perfil")
+    val navCoachmark = CoachmarkManager.rememberCoachmarkState("professional_nav")
+
+    // Coachmarks overlay (solo primera vez): se muestran encima del contenido.
+    CoachmarkOverlay(
+        steps = when (selectedTab) {
+            "Inicio" -> if (inicioCoachmark.shouldShow) listOf(
+                CoachmarkStep.simple("Mis trabajos disponibles", "Aquí ves las solicitudes de clientes que coinciden con tu categoría y ubicación. Toca una para ver el detalle y hacer una oferta."),
+                CoachmarkStep.simple("Solicitar servicio", "Desde el detalle de un cliente puedes enviarle tu oferta y empezar a conversar por chat.")
+            ) else emptyList()
+            "Mensajes" -> if (mensajesCoachmark.shouldShow) listOf(
+                CoachmarkStep.simple("Tus conversaciones", "Aquí ves todos tus chats con clientes. Toca uno para abrirlo y responder.")
+            ) else emptyList()
+            "Historial" -> if (historialCoachmark.shouldShow) listOf(
+                CoachmarkStep.simple("Historial de servicios", "Servicios completados, calificaciones recibidas y tu reputación como profesional.")
+            ) else emptyList()
+            "Perfil" -> if (perfilCoachmark.shouldShow) listOf(
+                CoachmarkStep.simple("Tu perfil y ajustes", "Edita tu foto, gestiona tu suscripción Bues Pro y accede a soporte o sugerencias.")
+            ) else emptyList()
+            else -> emptyList()
+        },
+        state = when (selectedTab) {
+            "Inicio" -> inicioCoachmark
+            "Mensajes" -> mensajesCoachmark
+            "Historial" -> historialCoachmark
+            "Perfil" -> perfilCoachmark
+            else -> navCoachmark
+        }
+    ) {}
+
+    // Coachmark global de navegación (primera vez que se abre la app)
+    CoachmarkOverlay(
+        steps = if (navCoachmark.shouldShow) listOf(
+            CoachmarkStep.simple("Navega por la app", "La barra inferior te lleva a Inicio, Mi Plan, Mensajes, Historial y Perfil.")
+        ) else emptyList(),
+        state = navCoachmark
+    ) {}
 
     // Al cargar la pantalla, verifica si llegó un push FCM mientras estaba fuera
     // y refresca los jobs si es necesario.
@@ -1542,11 +1596,10 @@ fun ProfessionalDashboardScreen(
                                         val clientPhotoModel = remember(clientPhotoUrl) {
                                             com.galibu.core.ui.utils.ImageUtils.getCoilModel(clientPhotoUrl)
                                         }
-                                        if (clientPhotoModel != null) {
-                                            AsyncImage(
-                                                model = clientPhotoModel,
+                                        if (clientPhotoUrl != null) {
+                                            ZoomableImageUrl(
+                                                url = clientPhotoUrl,
                                                 contentDescription = jobItem.clientName ?: "Cliente",
-                                                contentScale = ContentScale.Crop,
                                                 modifier = Modifier
                                                     .size(50.dp)
                                                     .clip(CircleShape)
@@ -2323,14 +2376,10 @@ fun ProfessionalDashboardScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (!client.profilePhotoUrl.isNullOrEmpty()) {
-                                    val clientPhotoModel = remember(client.profilePhotoUrl) {
-                                        com.galibu.core.ui.utils.ImageUtils.getCoilModel(client.profilePhotoUrl)
-                                    }
-                                    coil.compose.AsyncImage(
-                                        model = clientPhotoModel,
+                                    ZoomableImageUrl(
+                                        url = client.profilePhotoUrl,
                                         contentDescription = "Foto de perfil",
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                        modifier = Modifier.fillMaxSize()
                                     )
                                 } else {
                                     Text(
@@ -3191,17 +3240,15 @@ fun JobRequestItem(
             address = job.address.ifEmpty { "Sin dirección" },
             onClick = { onClientClick(job.clientId) },
             photoContent = {
-                val photoModel = com.galibu.core.ui.utils.ImageUtils.getCoilModel(clientPhotoUrl)
                 Box {
-                    if (photoModel != null) {
-                        AsyncImage(
-                            model = photoModel,
+                    if (clientPhotoUrl != null) {
+                        ZoomableImageUrl(
+                            url = clientPhotoUrl,
                             contentDescription = "Cliente",
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
-                                .border(2.dp, PolishBlue, CircleShape),
-                            contentScale = ContentScale.Crop
+                                .border(2.dp, PolishBlue, CircleShape)
                         )
                     }
                     if (unreadCount > 0) {

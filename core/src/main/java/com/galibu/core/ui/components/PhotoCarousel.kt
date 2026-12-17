@@ -1,7 +1,6 @@
 package com.galibu.core.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,12 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.galibu.core.ui.theme.PolishBlue
 import com.galibu.core.ui.theme.PolishBorder
-import com.galibu.core.ui.utils.ImageUtils
+import com.galibu.core.ui.components.ZoomableImageUrl
 
 /**
  * Carrusel horizontal de fotos usado en los detalles de solicitud.
@@ -56,20 +53,12 @@ fun PhotoCarousel(
             pageSpacing = 10.dp
         ) { page ->
             val photo = photos[page]
-            AsyncImage(
-                model = ImageUtils.getCoilModel(photo),
+            ZoomableImageUrl(
+                url = photo,
                 contentDescription = "$contentDescription ${page + 1}",
-                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(14.dp))
-                    .then(
-                        if (onPhotoClick != null) {
-                            Modifier.clickable { onPhotoClick(photo) }
-                        } else {
-                            Modifier
-                        }
-                    )
             )
         }
 

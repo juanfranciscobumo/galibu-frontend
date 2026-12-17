@@ -72,6 +72,7 @@ import com.galibu.core.ui.components.ProfilePhotoSourceBottomSheet
 import com.galibu.core.ui.components.ServiceCategoryTag
 import com.galibu.core.ui.components.rememberCameraCaptureLauncher
 import com.galibu.core.ui.components.PasswordField
+import com.galibu.core.ui.components.ZoomableImageUrl
 import com.galibu.core.data.model.hasMissingRequiredFields
 import com.galibu.core.data.model.hasMissingProfessionalFields
 import com.galibu.core.data.model.canSwitchToClient
@@ -1008,13 +1009,11 @@ fun ProfileScreen(
                                             .size(90.dp)
                                             .clip(RoundedCornerShape(Radius.Md))
                                     ) {
-                                        AsyncImage(
-                                            model = ImageUtils.getCoilModel(photo),
+                                        ZoomableImageUrl(
+                                            url = photo,
                                             contentDescription = "Foto del portafolio",
-                                            contentScale = ContentScale.Crop,
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .clickable { portfolioPreviewPhoto = photo }
                                         )
                                         Box(
                                             modifier = Modifier

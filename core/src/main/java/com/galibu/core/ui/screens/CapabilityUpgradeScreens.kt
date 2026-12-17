@@ -55,6 +55,7 @@ import com.galibu.core.ui.theme.PolishBlue
 import com.galibu.core.ui.theme.ErrorRed
 import com.galibu.core.ui.theme.WarningAmber
 import com.galibu.core.ui.theme.Radius
+import com.galibu.core.ui.components.ZoomableImageUrl
 import com.galibu.core.ui.theme.PolishBorder
 
 private const val MAX_PORTFOLIO_PHOTOS = 6
@@ -293,10 +294,9 @@ fun ActivateProfessionalScreen(
                                 .size(90.dp)
                                 .clip(RoundedCornerShape(Radius.Md))
                         ) {
-                            AsyncImage(
-                                model = ImageUtils.getCoilModel(photo),
+                            ZoomableImageUrl(
+                                url = photo,
                                 contentDescription = "Foto de trabajo",
-                                contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
                             Box(

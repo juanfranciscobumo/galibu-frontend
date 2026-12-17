@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Work
+import com.galibu.core.ui.components.ZoomableImageUrl
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -167,15 +168,14 @@ fun ProfileOverviewContent(
                     .padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (profilePhotoModel != null) {
-                    AsyncImage(
-                        model = profilePhotoModel,
+                if (currentUser?.profilePhotoUrl != null) {
+                    ZoomableImageUrl(
+                        url = currentUser?.profilePhotoUrl,
                         contentDescription = "Foto de perfil",
                         modifier = Modifier
                             .size(100.dp)
                             .clip(CircleShape)
-                            .border(3.dp, PolishBlue, CircleShape),
-                        contentScale = ContentScale.Crop
+                            .border(3.dp, PolishBlue, CircleShape)
                     )
                 } else {
                     Box(

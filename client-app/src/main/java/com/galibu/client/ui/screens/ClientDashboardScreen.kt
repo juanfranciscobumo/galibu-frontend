@@ -226,6 +226,12 @@ import com.galibu.core.data.AppGraph
 import com.galibu.core.ui.components.CategoryBadge
 import com.galibu.core.ui.components.ChatRequestMetaRow
 import com.galibu.core.ui.components.CategoryIconCircle
+import com.galibu.core.ui.components.CoachmarkAnchor
+import com.galibu.core.ui.components.CoachmarkManager
+import com.galibu.core.ui.components.CoachmarkOverlay
+import com.galibu.core.ui.components.CoachmarkState
+import com.galibu.core.ui.components.CoachmarkStep
+import com.galibu.core.ui.components.coachmarkAnchor
 import com.galibu.core.ui.components.CategorySingleSelectField
 import com.galibu.core.ui.components.GalibuAlertDialog
 import com.galibu.core.ui.components.GalibuAlertType
@@ -238,6 +244,7 @@ import com.galibu.core.ui.components.ProfileOverviewContent
 import com.galibu.core.ui.components.RequestSummaryCard
 import com.galibu.core.ui.components.UserPresenceBadge
 import com.galibu.core.ui.components.ServiceCategoryTag
+import com.galibu.core.ui.components.ZoomableImageUrl
 import com.galibu.core.ui.components.rememberCameraCaptureLauncher
 import com.galibu.core.ui.screens.ChatAndPaymentsScreen
 import com.galibu.core.ui.viewmodels.SharedViewModel
@@ -485,6 +492,23 @@ fun ClientDashboardScreen(
     }
     val backendCatList by viewModel.backendCategories.collectAsState()
     val backendDeptList by viewModel.backendDepartments.collectAsState()
+
+    // Coachmarks: anclas para elementos clave de cada pestaña
+    val inicioPostJobAnchor = remember { CoachmarkAnchor() }
+    val inicioCategoriesAnchor = remember { CoachmarkAnchor() }
+    val profesionalesFilterAnchor = remember { CoachmarkAnchor() }
+    val profesionalesCardAnchor = remember { CoachmarkAnchor() }
+    val mensajesTabAnchor = remember { CoachmarkAnchor() }
+    val historialTabAnchor = remember { CoachmarkAnchor() }
+    val perfilTabAnchor = remember { CoachmarkAnchor() }
+    val bottomNavAnchor = remember { CoachmarkAnchor() }
+
+    // Estado de coachmarks por pantalla
+    val inicioCoachmark = CoachmarkManager.rememberCoachmarkState("client_inicio")
+    val profesionalesCoachmark = CoachmarkManager.rememberCoachmarkState("client_profesionales")
+    val mensajesCoachmark = CoachmarkManager.rememberCoachmarkState("client_mensajes")
+    val historialCoachmark = CoachmarkManager.rememberCoachmarkState("client_historial")
+    val perfilCoachmark = CoachmarkManager.rememberCoachmarkState("client_perfil")
 
     var selectedTab by remember { mutableIntStateOf(0) }
     val requireCompletion by viewModel.requireProfileCompletion.collectAsState()
@@ -780,7 +804,8 @@ fun ClientDashboardScreen(
             NavigationBar(
                 selectedTab,
                 { if (!requireCompletion) selectedTab = it },
-                unreadMessages = unreadChatCount
+                unreadMessages = unreadChatCount,
+                navAnchor = bottomNavAnchor
             )
         },
         containerColor = PolishBg,
@@ -820,7 +845,9 @@ fun ClientDashboardScreen(
                     onNotificationsClick = { onNavigateToNotifications() },
                     unreadNotifications = unreadNotificationsCount,
                     onPostJob = { showJobPostForm = true },
-                    professionalPhotoMap = professionalPhotoMap
+                    professionalPhotoMap = professionalPhotoMap,
+                    postJobAnchor = inicioPostJobAnchor,
+                    categoriesAnchor = inicioCategoriesAnchor
                 )
                 1 -> ProfesionalesTab(
                     viewModel = viewModel,
@@ -831,7 +858,9 @@ fun ClientDashboardScreen(
                     onProfessionalClick = { pro ->
                         selectedProfessional = pro
                         showProfessionalDetail = true
-                    }
+                    },
+                    filterAnchor = profesionalesFilterAnchor,
+                    cardAnchor = profesionalesCardAnchor
                 )
                 2 -> MensajesTab(
                     viewModel = viewModel,
@@ -842,11 +871,13 @@ fun ClientDashboardScreen(
                     onChatClick = { job ->
                         viewModel.selectJob(job.id)
                         onNavigateToChat(job.id)
-                    }
+                    },
+                    tabAnchor = mensajesTabAnchor
                 )
                 3 -> HistorialTab(
                     ratings = historyRatings,
-                    isLoading = historyLoading
+                    isLoading = historyLoading,
+                    tabAnchor = historialTabAnchor
                 )
                 4 -> PerfilTab(
                     currentUser = currentUser,
@@ -871,11 +902,86 @@ fun ClientDashboardScreen(
                     onSwitchRole = onSwitchRole,
                     onActivateProfessional = { showActivateProfessional = true },
                     successMessage = passwordSuccessMessage,
-                    onDismissSuccess = { passwordSuccessMessage = null }
+                    onDismissSuccess = { passwordSuccessMessage = null },
+                    tabAnchor = perfilTabAnchor
                 )
             }
         }
     }
+
+    // Coachmark overlay: se muestra sobre todo el contenido (incluyendo bottom bar)
+    // Solo el coachmark de la pestaña activa o el de navegación global.
+    CoachmarkOverlay(
+        steps = when (selectedTab) {
+            0 -> if (inicioCoachmark.shouldShow) listOf(
+                CoachmarkStep(
+                    title = "Publica tu primer trabajo",
+                    body = "Pulsa el botón «+» para crear una solicitud y recibir cotizaciones de profesionales cercanos.",
+                    actionLabel = "Siguiente"
+                ),
+                CoachmarkStep(
+                    title = "Filtra por categoría",
+                    body = "Desliza las categorías para ver solo los profesionales que buscas.",
+                    actionLabel = "Entendido"
+                )
+            ) else emptyList()
+            1 -> if (profesionalesCoachmark.shouldShow) listOf(
+                CoachmarkStep(
+                    title = "Filtra profesionales",
+                    body = "Usa los chips de categoría para acotar la lista a lo que necesitas.",
+                    actionLabel = "Siguiente"
+                ),
+                CoachmarkStep(
+                    title = "Solicita servicio",
+                    body = "Toca «Solicitar servicio» en la tarjeta de un profesional para enviarle tu trabajo.",
+                    actionLabel = "Entendido"
+                )
+            ) else emptyList()
+            2 -> if (mensajesCoachmark.shouldShow) listOf(
+                CoachmarkStep(
+                    title = "Tus conversaciones",
+                    body = "Aquí verás todos tus chats con profesionales. Toca uno para abrirlo y responder.",
+                    actionLabel = "Entendido"
+                )
+            ) else emptyList()
+            3 -> if (historialCoachmark.shouldShow) listOf(
+                CoachmarkStep(
+                    title = "Historial de servicios",
+                    body = "Servicios completados, calificaciones dadas y recibidas. Tu reputación se construye aquí.",
+                    actionLabel = "Entendido"
+                )
+            ) else emptyList()
+            4 -> if (perfilCoachmark.shouldShow) listOf(
+                CoachmarkStep(
+                    title = "Tu perfil y ajustes",
+                    body = "Edita tu foto, cambia de modo (cliente/profesional), gestiona tu suscripción y accede a soporte.",
+                    actionLabel = "Entendido"
+                )
+            ) else emptyList()
+            else -> emptyList()
+        },
+        state = when (selectedTab) {
+            0 -> inicioCoachmark
+            1 -> profesionalesCoachmark
+            2 -> mensajesCoachmark
+            3 -> historialCoachmark
+            4 -> perfilCoachmark
+            else -> CoachmarkManager.rememberCoachmarkState("client_dummy")
+        }
+    ) {}
+
+    // Coachmark global de navegación (se muestra una sola vez al abrir la app por primera vez)
+    val navCoachmark = CoachmarkManager.rememberCoachmarkState("client_nav")
+    CoachmarkOverlay(
+        steps = if (navCoachmark.shouldShow) listOf(
+            CoachmarkStep(
+                title = "Navega por la app",
+                body = "La barra inferior te lleva a Inicio, Profesionales, Mensajes, Historial y Perfil. Cambia de pestaña cuando quieras.",
+                actionLabel = "Empezar"
+            )
+        ) else emptyList(),
+        state = navCoachmark
+    ) {}
 
     if (showSupportScreen) {
         com.galibu.core.ui.screens.SupportScreen(
@@ -1139,7 +1245,8 @@ fun ClientDashboardScreen(
 fun NavigationBar(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
-    unreadMessages: Int = 0
+    unreadMessages: Int = 0,
+    navAnchor: CoachmarkAnchor? = null
 ) {
     // Ícono relleno cuando la pestaña está seleccionada y de contorno cuando no
     // (convención actual de Material 3). Pair = (seleccionado, no seleccionado).
@@ -1158,6 +1265,7 @@ fun NavigationBar(
         modifier = Modifier
             .fillMaxWidth()
             .border(2.dp, PolishBorder, RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            .coachmarkAnchor(navAnchor ?: CoachmarkAnchor())
     ) {
         Row(
             modifier = Modifier
@@ -1246,7 +1354,8 @@ fun MensajesTab(
     currentUserId: String?,
     unreadCounts: Map<String, Int> = emptyMap(),
     peerPhotoUrls: Map<String, String?> = emptyMap(),
-    onChatClick: (JobRequest) -> Unit
+    onChatClick: (JobRequest) -> Unit,
+    tabAnchor: CoachmarkAnchor? = null
 ) {
     val allMessages by viewModel.allChatMessages.collectAsState()
 
@@ -1280,7 +1389,8 @@ fun MensajesTab(
             text = "Mensajes",
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
-            color = PolishDark
+            color = PolishDark,
+            modifier = Modifier.coachmarkAnchor(tabAnchor ?: CoachmarkAnchor())
         )
         if (sortedJobs.isNotEmpty()) {
             Text(
@@ -1355,15 +1465,10 @@ fun MensajesTab(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val peerPhotoUrl = job.professionalId?.let { peerPhotoUrls[it] }
-                        val peerPhotoModel = remember(peerPhotoUrl) { decodePhotoModel(peerPhotoUrl) }
-                        if (peerPhotoModel != null) {
-                            AsyncImage(
-                                model = ImageRequest.Builder(LocalContext.current)
-                                    .data(peerPhotoModel)
-                                    .crossfade(true)
-                                    .build(),
+                        if (peerPhotoUrl != null) {
+                            ZoomableImageUrl(
+                                url = peerPhotoUrl,
                                 contentDescription = peerName,
-                                contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(50.dp)
                                     .clip(CircleShape)
@@ -1451,7 +1556,8 @@ fun MensajesTab(
 @Composable
 fun HistorialTab(
     ratings: List<RatingDto>,
-    isLoading: Boolean = false
+    isLoading: Boolean = false,
+    tabAnchor: CoachmarkAnchor? = null
 ) {
     val total = ratings.size
     val avg = if (ratings.isNotEmpty()) ratings.map { it.stars }.average() else 0.0
@@ -1469,7 +1575,8 @@ fun HistorialTab(
             text = "Historial",
             fontSize = 28.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = PolishDark
+            color = PolishDark,
+            modifier = Modifier.coachmarkAnchor(tabAnchor ?: CoachmarkAnchor())
         )
         if (isLoading) {
             Spacer(modifier = Modifier.height(4.dp))
@@ -1695,7 +1802,9 @@ fun InicioTab(
     onNotificationsClick: () -> Unit,
     unreadNotifications: Int = 0,
     onPostJob: () -> Unit = {},
-    professionalPhotoMap: Map<String, String?> = emptyMap()
+    professionalPhotoMap: Map<String, String?> = emptyMap(),
+    postJobAnchor: CoachmarkAnchor? = null,
+    categoriesAnchor: CoachmarkAnchor? = null
 ) {
     val greeting = remember { getGreeting() }
     val firstName = currentUser?.name?.split(" ")?.firstOrNull() ?: "Usuario"
@@ -1816,7 +1925,9 @@ fun InicioTab(
                     onClick = onPostJob,
                     colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .coachmarkAnchor(postJobAnchor ?: CoachmarkAnchor())
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
@@ -1883,7 +1994,9 @@ fun InicioTab(
                     onClick = onPostJob,
                     colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.height(44.dp)
+                    modifier = Modifier
+                        .height(44.dp)
+                        .coachmarkAnchor(postJobAnchor ?: CoachmarkAnchor())
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -2049,20 +2162,16 @@ fun HomeJobRequestCard(
             onClick = onClick,
             infoContent = presenceContent,
             photoContent = {
-                val photoModel = if (job.isDirectChat()) proPhotoModel else clientPhotoModel
+                val photoUrl = if (job.isDirectChat()) professionalPhotoUrl else clientPhotoUrl
                 Box {
-                    if (photoModel != null) {
-                        AsyncImage(
-                            model = ImageRequest.Builder(LocalContext.current)
-                                .data(photoModel)
-                                .crossfade(true)
-                                .build(),
+                    if (photoUrl != null) {
+                        ZoomableImageUrl(
+                            url = photoUrl,
                             contentDescription = if (job.isDirectChat()) (job.professionalName ?: "Profesional") else "Cliente",
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
-                                .border(2.dp, PolishBlue, CircleShape),
-                            contentScale = ContentScale.Crop
+                                .border(2.dp, PolishBlue, CircleShape)
                         )
                     }
                     if (unreadCount > 0) {
@@ -2130,17 +2239,18 @@ fun QuickServiceCard(
 fun ProfessionalRowCard(
     professional: ProfessionalModel,
     viewModel: SharedViewModel,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    cardAnchor: CoachmarkAnchor? = null
 ) {
     val initials = professional.name.trim().split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }
-    val photoModel = remember(professional.photoUrl) { decodePhotoModel(professional.photoUrl) }
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .shadow(2.dp, RoundedCornerShape(16.dp))
             .border(1.dp, PolishBorder, RoundedCornerShape(16.dp))
-            .clickable { onClick() },
+            .clickable { onClick() }
+            .coachmarkAnchor(cardAnchor ?: CoachmarkAnchor()),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -2152,18 +2262,14 @@ fun ProfessionalRowCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Foto con iniciales si no hay foto.
-            if (photoModel != null) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(photoModel)
-                        .crossfade(true)
-                        .build(),
+            if (professional.photoUrl != null) {
+                ZoomableImageUrl(
+                    url = professional.photoUrl,
                     contentDescription = professional.name,
                     modifier = Modifier
                         .size(60.dp)
                         .clip(CircleShape)
-                        .border(3.dp, PolishBlue, CircleShape),
-                    contentScale = ContentScale.Crop
+                        .border(3.dp, PolishBlue, CircleShape)
                 )
             } else {
                 Box(
@@ -2414,7 +2520,9 @@ fun ProfesionalesTab(
     selectedCategory: String?,
     onCategorySelected: (String?) -> Unit,
     categories: List<String>,
-    onProfessionalClick: (ProfessionalModel) -> Unit
+    onProfessionalClick: (ProfessionalModel) -> Unit,
+    filterAnchor: CoachmarkAnchor? = null,
+    cardAnchor: CoachmarkAnchor? = null
 ) {
     Column(
         modifier = Modifier
@@ -2444,7 +2552,8 @@ fun ProfesionalesTab(
             borderColor = PolishBorder,
             containerColor = PolishCard,
             textColor = PolishDark,
-            mutedTextColor = PolishGrayText
+            mutedTextColor = PolishGrayText,
+            modifier = Modifier.coachmarkAnchor(filterAnchor ?: CoachmarkAnchor())
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -2493,11 +2602,12 @@ fun ProfesionalesTab(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 80.dp)
             ) {
-                items(professionals) { pro ->
+                itemsIndexed(professionals) { index, pro ->
                     ProfessionalRowCard(
                         professional = pro,
                         viewModel = viewModel,
-                        onClick = { onProfessionalClick(pro) }
+                        onClick = { onProfessionalClick(pro) },
+                        cardAnchor = if (index == 0) cardAnchor else null
                     )
                 }
             }
@@ -2625,9 +2735,13 @@ fun PerfilTab(
     onSwitchRole: () -> Unit,
     onActivateProfessional: () -> Unit = {},
     successMessage: String? = null,
-    onDismissSuccess: () -> Unit = {}
+    onDismissSuccess: () -> Unit = {},
+    tabAnchor: CoachmarkAnchor? = null
 ) {
-    ProfileOverviewContent(
+    Box(
+        modifier = Modifier.coachmarkAnchor(tabAnchor ?: CoachmarkAnchor()).fillMaxWidth()
+    ) {
+        ProfileOverviewContent(
         currentUser = currentUser,
         isProfessional = false,
         logoResId = com.galibu.client.R.drawable.img_splash_logo,
@@ -2643,6 +2757,7 @@ fun PerfilTab(
         onLogout = onLogout,
         onDeleteAccount = onDeleteAccount
     )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -2675,7 +2790,6 @@ fun ProfessionalDetailScreen(
         professional.rating.toDouble()
     }
     val reviewsCount = if (proRatings.isNotEmpty()) proRatings.size else professional.serviceCount
-    val photoModel = remember(professional.photoUrl) { decodePhotoModel(professional.photoUrl) }
 
     BackHandler { onBack() }
 
@@ -2728,17 +2842,13 @@ fun ProfessionalDetailScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box {
-                    if (photoModel != null) {
-                        AsyncImage(
-                            model = ImageRequest.Builder(LocalContext.current)
-                                .data(photoModel)
-                                .crossfade(true)
-                                .build(),
+                    if (professional.photoUrl != null) {
+                        ZoomableImageUrl(
+                            url = professional.photoUrl,
                             contentDescription = professional.name,
                             modifier = Modifier
                                 .size(96.dp)
-                                .clip(CircleShape),
-                            contentScale = ContentScale.Crop
+                                .clip(CircleShape)
                         )
                     } else {
                         Box(
@@ -2936,10 +3046,9 @@ fun ProfessionalDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     proPortfolioPhotos.forEach { photo ->
-                        AsyncImage(
-                            model = com.galibu.core.ui.utils.ImageUtils.getCoilModel(photo),
+                        ZoomableImageUrl(
+                            url = photo,
                             contentDescription = "Trabajo del portafolio",
-                            contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(116.dp)
                                 .clip(RoundedCornerShape(12.dp))
@@ -3735,10 +3844,9 @@ fun JobPostForm(
                         Box(
                             modifier = Modifier.size(84.dp)
                         ) {
-                            AsyncImage(
-                                model = com.galibu.core.ui.utils.ImageUtils.getCoilModel(photo),
+                            ZoomableImageUrl(
+                                url = photo,
                                 contentDescription = "Foto de la solicitud",
-                                contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(RoundedCornerShape(12.dp))
@@ -6659,7 +6767,6 @@ fun ProfessionalGridCard(
     onClick: () -> Unit
 ) {
     val tagColor = getCategoryColor(professional.workCategory ?: "")
-    val photoModel = remember(professional.photoUrl) { decodePhotoModel(professional.photoUrl) }
 
     Card(
         modifier = Modifier
@@ -6676,18 +6783,14 @@ fun ProfessionalGridCard(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box {
-                if (photoModel != null) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(photoModel)
-                            .crossfade(true)
-                            .build(),
+                if (professional.photoUrl != null) {
+                    ZoomableImageUrl(
+                        url = professional.photoUrl,
                         contentDescription = professional.name,
                         modifier = Modifier
                             .size(72.dp)
                             .clip(CircleShape)
-                            .border(3.dp, PolishBlue, CircleShape),
-                        contentScale = ContentScale.Crop
+                            .border(3.dp, PolishBlue, CircleShape)
                     )
                 } else {
                     Box(
@@ -7873,17 +7976,13 @@ fun ClientJobDetailScreen(
         if (job.isDirectChat()) {
             // Consulta directa: mostrar la foto del profesional y el chat.
             Spacer(modifier = Modifier.height(20.dp))
-            val proPhotoModel = decodePhotoModel(professionalPhotoUrl)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (proPhotoModel != null) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(proPhotoModel)
-                            .crossfade(true)
-                            .build(),
+                if (professionalPhotoUrl != null) {
+                    ZoomableImageUrl(
+                        url = professionalPhotoUrl,
                         contentDescription = job.professionalName ?: "Profesional",
                         modifier = Modifier
                             .size(56.dp)
