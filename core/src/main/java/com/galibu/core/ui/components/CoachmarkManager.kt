@@ -23,6 +23,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,7 +46,6 @@ import androidx.compose.ui.unit.sp
 import com.galibu.core.ui.theme.PolishBlue
 import com.galibu.core.ui.theme.PolishDark
 import com.galibu.core.ui.theme.Radius
-import com.galibu.core.ui.theme.SurfaceMuted
 
 /**
  * Sistema de coachmarks (pistas visuales) para guiar al usuario la primera vez
@@ -63,22 +63,21 @@ object CoachmarkManager {
     @Composable
     fun rememberCoachmarkState(key: String): CoachmarkState {
         val ctx = LocalContext.current
-        var shouldShow by remember { mutableStateOf(false) }
-
-        androidx.compose.runtime.LaunchedEffect(key) {
-            val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val prefsKey = key + VERSION_SUFFIX
-            shouldShow = !prefs.getBoolean(prefsKey, false)
-        }
+        val shouldShow = mutableStateOf(
+            !ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(key + VERSION_SUFFIX, false)
+        )
 
         return CoachmarkState(
             key = key,
             shouldShow = shouldShow,
             onDismiss = {
+                shouldShow.value = false
                 ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                     .edit().putBoolean(key + VERSION_SUFFIX, true).apply()
             },
             onReset = {
+                shouldShow.value = true
                 ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                     .edit().remove(key + VERSION_SUFFIX).apply()
             }
@@ -100,7 +99,7 @@ object CoachmarkManager {
 
 data class CoachmarkState(
     val key: String,
-    var shouldShow: Boolean,
+    val shouldShow: androidx.compose.runtime.MutableState<Boolean>,
     val onDismiss: () -> Unit,
     val onReset: () -> Unit
 ) {
@@ -130,8 +129,12 @@ class CoachmarkAnchor constructor() {
 fun Modifier.coachmarkAnchor(anchor: CoachmarkAnchor) = this
 
 /**
- * Overlay simple centrado que muestra los pasos del coachmark uno tras otro.
- * Se cierra al terminar todos los pasos o al pulsar "Saltar".
+ * Overlay centrado que muestra los pasos del coachmark uno tras otro.
+ *
+ * - Tocar fuera de la tarjeta avanza al siguiente paso (o cierra si es el último).
+ * - "Saltar" cierra inmediatamente y marca como visto.
+ * - "Entendido" avanza al siguiente paso (o cierra si es el último).
+ * - Se muestra solo la primera vez (según SharedPreferences).
  */
 @Composable
 fun CoachmarkOverlay(
@@ -139,12 +142,12 @@ fun CoachmarkOverlay(
     state: CoachmarkState,
     onAllCompleted: () -> Unit = {}
 ) {
-    if (!state.shouldShow || steps.isEmpty()) return
+    if (!state.shouldShow.value || steps.isEmpty()) return
 
     var currentIndex by remember { mutableStateOf(0) }
     val step = steps[currentIndex]
 
-    fun advance() {
+    fun advanceOrFinish() {
         if (currentIndex < steps.size - 1) {
             currentIndex++
         } else {
@@ -153,12 +156,15 @@ fun CoachmarkOverlay(
         }
     }
 
+    // Fondo semitransparente que ocupa toda la pantalla.
+    // Tocar fuera de la tarjeta avanza (o cierra en el último paso).
     Surface(
-        color = Color.Black.copy(alpha = 0.6f),
+        color = Color.Black.copy(alpha = 0.5f),
         modifier = Modifier
             .fillMaxSize()
-            .clickable { advance() }
+            .clickable { advanceOrFinish() }
     ) {
+        // Tarjeta centrada con la explicación.
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(Radius.Lg),
@@ -170,6 +176,7 @@ fun CoachmarkOverlay(
                 modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // Indicador de paso cuando hay varios.
                 if (steps.size > 1) {
                     Text(
                         text = "Paso ${currentIndex + 1} de ${steps.size}",
@@ -202,14 +209,16 @@ fun CoachmarkOverlay(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
                 ) {
+                    // Saltar: cierra inmediatamente y marca como visto.
                     androidx.compose.material3.TextButton(
                         onClick = { state.dismiss(); onAllCompleted() },
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("Saltar", color = PolishBlue, fontWeight = FontWeight.Bold)
                     }
+                    // Entendido: avanza al siguiente paso (o cierra si es el último).
                     Button(
-                        onClick = { advance() },
+                        onClick = { advanceOrFinish() },
                         colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
                         modifier = Modifier.weight(1f)
                     ) {
