@@ -20,16 +20,23 @@ object ImageUtils {
     /**
      * Lado máximo de las imágenes que se suben. Las fotos se ven a pantalla
      * completa en el visor ampliado, así que deben guardarse con resolución
-     * suficiente (antes se guardaban a 300-640 px y al ampliarlas se veían
-     * pixeladas/estiradas).
+     * suficiente. La foto de perfil se muestra en un círculo que ocupa todo el
+     * ancho de la pantalla: 1024 px quedaba justo o corto en pantallas FHD/QHD
+     * y al maximizarla se notaba el reescalado; 2048 px la mantiene nítida.
      */
-    const val PROFILE_PHOTO_MAX_DIM = 1024
+    const val PROFILE_PHOTO_MAX_DIM = 2048
     const val WORK_PHOTO_MAX_DIM = 1600
     const val JOB_PHOTO_MAX_DIM = 1280
     const val CHAT_IMAGE_MAX_DIM = 1600
 
     /** Calidad JPEG de las imágenes que se suben (antes 75 %, se veía borroso). */
     const val JPEG_QUALITY = 85
+
+    /**
+     * Calidad JPEG de la foto de perfil: se ve en el avatar y se maximiza en un
+     * círculo grande, así que se guarda con menos compresión que el resto.
+     */
+    const val PROFILE_PHOTO_QUALITY = 92
 
     /**
      * Decodifica muestreando: primero lee solo los límites y luego decodifica
@@ -117,13 +124,14 @@ object ImageUtils {
     fun uriToBase64(
         context: Context,
         uri: Uri,
-        maxDim: Int = PROFILE_PHOTO_MAX_DIM
+        maxDim: Int = PROFILE_PHOTO_MAX_DIM,
+        quality: Int = JPEG_QUALITY
     ): String? {
         return try {
             context.contentResolver.openInputStream(uri)?.use { inputStream ->
                 val photoBytes = inputStream.readBytes()
                 val bitmap = decodeSampled(photoBytes, maxDim)
-                bitmap?.let { encodeScaled(it, maxDim) }
+                bitmap?.let { encodeScaled(it, maxDim, quality) }
             }
         } catch (e: Exception) {
             Log.e("ImageUtils", "Error converting uri to base64: ${e.localizedMessage}")
@@ -135,19 +143,21 @@ object ImageUtils {
     suspend fun uriToBase64Io(
         context: Context,
         uri: Uri,
-        maxDim: Int = PROFILE_PHOTO_MAX_DIM
-    ): String? = withContext(Dispatchers.IO) { uriToBase64(context, uri, maxDim) }
+        maxDim: Int = PROFILE_PHOTO_MAX_DIM,
+        quality: Int = JPEG_QUALITY
+    ): String? = withContext(Dispatchers.IO) { uriToBase64(context, uri, maxDim, quality) }
 
     fun filePathToBase64(
         filePath: String,
-        maxDim: Int = PROFILE_PHOTO_MAX_DIM
+        maxDim: Int = PROFILE_PHOTO_MAX_DIM,
+        quality: Int = JPEG_QUALITY
     ): String? {
         return try {
             val file = File(filePath)
             if (file.exists()) {
                 val photoBytes = file.readBytes()
                 val bitmap = decodeSampled(photoBytes, maxDim)
-                bitmap?.let { encodeScaled(it, maxDim) }
+                bitmap?.let { encodeScaled(it, maxDim, quality) }
             } else null
         } catch (e: Exception) {
             Log.e("ImageUtils", "Error converting filePath to base64: ${e.localizedMessage}")
@@ -155,7 +165,11 @@ object ImageUtils {
         }
     }
 
-    fun downloadUrlToBase64(urlStr: String, maxDim: Int = PROFILE_PHOTO_MAX_DIM): String? {
+    fun downloadUrlToBase64(
+        urlStr: String,
+        maxDim: Int = PROFILE_PHOTO_MAX_DIM,
+        quality: Int = JPEG_QUALITY
+    ): String? {
         return try {
             val url = java.net.URL(urlStr)
             val connection = url.openConnection() as java.net.HttpURLConnection
@@ -166,10 +180,28 @@ object ImageUtils {
             val input = connection.inputStream
             val photoBytes = input.readBytes()
             val bitmap = decodeSampled(photoBytes, maxDim)
-            bitmap?.let { encodeScaled(it, maxDim) }
+            bitmap?.let { encodeScaled(it, maxDim, quality) }
         } catch (e: Exception) {
             Log.e("ImageUtils", "Error downloading URL to base64: ${e.localizedMessage}")
             null
+        }
+    }
+
+    /**
+     * Los avatares que entrega Google Sign-In apuntan a una miniatura de ~96 px
+     * (`=s96-c`). Al subirlos a Firebase y maximizarlos en el visor circular se
+     * veían muy pixelados. Se pide a Google la versión de 1024 px (el límite
+     * práctico de los avatares de cuenta) antes de descargarla y subirla.
+     */
+    fun upgradeGoogleAvatarUrl(url: String?): String? {
+        val raw = url?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        if (!raw.contains("googleusercontent.com", ignoreCase = true)) return raw
+        val sized = Regex("=[swh]\\d+(?:-[a-z0-9-]+)*$")
+        return if (sized.containsMatchIn(raw)) {
+            sized.replace(raw, "=s1024-c")
+        } else {
+            "$raw=s1024-c"
         }
     }
 

@@ -55,7 +55,6 @@ import com.galibu.core.ui.utils.GpsFix
 import com.galibu.core.ui.utils.getCurrentGpsLocation
 import com.galibu.core.ui.utils.isDeviceLocationEnabled
 import com.galibu.core.ui.utils.matchCatalogName
-import com.galibu.core.ui.utils.PhotoUtils
 import com.galibu.core.ui.utils.capitalizeFirstLetter
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -259,7 +258,8 @@ fun ProfileScreen(
                 val base64 = ImageUtils.uriToBase64Io(
                     context,
                     uri,
-                    ImageUtils.PROFILE_PHOTO_MAX_DIM
+                    ImageUtils.PROFILE_PHOTO_MAX_DIM,
+                    ImageUtils.PROFILE_PHOTO_QUALITY
                 )
                 val finalPhoto = base64 ?: uri.toString()
                 photoUrlInput = finalPhoto
@@ -282,6 +282,7 @@ fun ProfileScreen(
     // thumbnail diminuto que se veía estirado al maximizar la foto).
     val launchCamera = rememberCameraCaptureLauncher(
         maxDim = ImageUtils.PROFILE_PHOTO_MAX_DIM,
+        quality = ImageUtils.PROFILE_PHOTO_QUALITY,
         onImageCaptured = { finalPhoto ->
             photoUrlInput = finalPhoto
             viewModel.updateProfile(
@@ -468,7 +469,11 @@ fun ProfileScreen(
                                 .clickable { showProfilePhotoSourceDialog = true }
                         ) {
                             if (!photoUrlInput.isNullOrEmpty()) {
-                                val editPhotoModel = remember(photoUrlInput) { PhotoUtils.decodeBase64ToBitmap(photoUrlInput) }
+                                // getCoilModel entrega los bytes al cargador de Coil, que
+                                // decodifica en segundo plano al tamaño del avatar; antes
+                                // se decodificaba el bitmap completo (2048 px) en el hilo
+                                // principal en cada vista previa.
+                                val editPhotoModel = remember(photoUrlInput) { ImageUtils.getCoilModel(photoUrlInput) }
                                 AsyncImage(
                                     model = editPhotoModel,
                                     contentDescription = "Foto de perfil",

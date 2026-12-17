@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun rememberCameraCaptureLauncher(
     maxDim: Int = ImageUtils.PROFILE_PHOTO_MAX_DIM,
+    quality: Int = ImageUtils.JPEG_QUALITY,
     onImageCaptured: (String) -> Unit,
     onError: (String) -> Unit = {}
 ): () -> Unit {
@@ -43,7 +44,7 @@ fun rememberCameraCaptureLauncher(
             val capturedUri: Uri = uri
             // La conversión corre en IO: la foto de cámara es de resolución completa.
             scope.launch {
-                val base64 = ImageUtils.uriToBase64Io(context, capturedUri, maxDim)
+                val base64 = ImageUtils.uriToBase64Io(context, capturedUri, maxDim, quality)
                 if (base64 != null) {
                     onImageCaptured(base64)
                 } else {

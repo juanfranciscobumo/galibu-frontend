@@ -353,7 +353,8 @@ fun AuthScreen(
                 val base64 = ImageUtils.uriToBase64Io(
                     context,
                     uri,
-                    ImageUtils.PROFILE_PHOTO_MAX_DIM
+                    ImageUtils.PROFILE_PHOTO_MAX_DIM,
+                    ImageUtils.PROFILE_PHOTO_QUALITY
                 )
                 signupPhotoUri = base64 ?: uri.toString()
             }
@@ -364,6 +365,7 @@ fun AuthScreen(
     // thumbnail diminuto que se veía estirado al maximizar la foto).
     val launchCamera = rememberCameraCaptureLauncher(
         maxDim = ImageUtils.PROFILE_PHOTO_MAX_DIM,
+        quality = ImageUtils.PROFILE_PHOTO_QUALITY,
         onImageCaptured = { base64 -> signupPhotoUri = base64 },
         onError = { message -> viewModel.showAlert("Aviso", message) }
     )
@@ -486,7 +488,7 @@ fun AuthScreen(
                 val email = account?.email ?: ""
                 val idToken = account?.idToken
                 val displayName = account?.displayName
-                val photoUrl = account?.photoUrl?.toString()
+                val photoUrl = ImageUtils.upgradeGoogleAvatarUrl(account?.photoUrl?.toString())
                 if (email.isNotEmpty()) {
                     handleGoogleAccountSelect(email, idToken, displayName, photoUrl)
                 } else {

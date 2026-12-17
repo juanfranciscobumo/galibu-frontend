@@ -4277,7 +4277,8 @@ fun EditProfileScreen(
                 photoUri = com.galibu.core.ui.utils.ImageUtils.uriToBase64Io(
                     context = context,
                     uri = uri,
-                    maxDim = com.galibu.core.ui.utils.ImageUtils.PROFILE_PHOTO_MAX_DIM
+                    maxDim = com.galibu.core.ui.utils.ImageUtils.PROFILE_PHOTO_MAX_DIM,
+                    quality = com.galibu.core.ui.utils.ImageUtils.PROFILE_PHOTO_QUALITY
                 ) ?: uri.toString()
             }
         }
@@ -4290,6 +4291,7 @@ fun EditProfileScreen(
     // thumbnail diminuto que se veía estirado al maximizar la foto).
     val launchCamera = rememberCameraCaptureLauncher(
         maxDim = com.galibu.core.ui.utils.ImageUtils.PROFILE_PHOTO_MAX_DIM,
+        quality = com.galibu.core.ui.utils.ImageUtils.PROFILE_PHOTO_QUALITY,
         onImageCaptured = { base64 -> photoUri = base64 },
         onError = { message ->
             android.util.Log.e("ClientDashboardScreen", message)
