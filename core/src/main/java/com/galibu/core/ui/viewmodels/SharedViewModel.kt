@@ -1302,6 +1302,30 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         return application.id
     }
 
+    /**
+     * Los errores al enviar el primer mensaje de una postulación también pueden
+     * ser 402 (cuota gratis agotada). Deben mostrar la alerta/paywall de Bues
+     * Pro, no el aviso genérico de "solicitud cerrada".
+     */
+    private fun handleChatDraftError(e: Exception, fallback: String) {
+        val http = e as? retrofit2.HttpException
+        val serverMessage = http?.let { repository.backendErrorMessage(it) }
+        val detail = serverMessage ?: e.localizedMessage.orEmpty()
+        val isBuesProRequired = http?.code() == 402 ||
+            detail.contains("servicios gratis", ignoreCase = true) ||
+            detail.contains("Bues Pro", ignoreCase = true)
+        if (isBuesProRequired) {
+            Log.e("SharedViewModel", "Cuota gratis agotada al enviar mensaje: $detail")
+            onBuesProRequired(
+                detail.ifBlank {
+                    "Usaste tus 3 servicios gratis. Activa Bues Pro para seguir tomando trabajos."
+                }
+            )
+        } else {
+            showSnackbar(if (detail.isNotBlank()) "No se pudo enviar el mensaje: $detail" else fallback)
+        }
+    }
+
     fun startListening(jobId: String) {
         selectJob(jobId)
         if (jobId == _pendingApplyJobId.value || isDirectDraftJob(jobId)) {
@@ -1367,8 +1391,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                     }
                     repository.sendChatMessage(applicationId, text)
                 } catch (e: Exception) {
-                    Log.e("SharedViewModel", "Falla enviando la solicitud: ${e.localizedMessage}")
-                    showSnackbar("No se pudo enviar el mensaje. Puede que la solicitud ya esté cerrada.")
+                    handleChatDraftError(e, "No se pudo enviar el mensaje. Puede que la solicitud ya esté cerrada.")
                 } finally {
                     hideLoading()
                 }
@@ -1387,8 +1410,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                     }
                     repository.sendChatMessage(realId, text)
                 } catch (e: Exception) {
-                    Log.e("SharedViewModel", "Falla iniciando consulta directa: ${e.localizedMessage}")
-                    showSnackbar("No se pudo enviar el mensaje. Verifica tu conexión.")
+                    handleChatDraftError(e, "No se pudo enviar el mensaje. Verifica tu conexión.")
                 } finally {
                     hideLoading()
                 }
@@ -1457,7 +1479,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 }
                 repository.sendMessage(targetId, message)
             } catch (e: Exception) {
-                Log.e("SharedViewModel", "Falla enviar mensaje: ${e.localizedMessage}")
+                handleChatDraftError(e, "No se pudo enviar el mensaje. Inténtalo de nuevo.")
             }
         }
     }
@@ -1488,8 +1510,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 }
                 repository.sendImageMessage(targetId, imageBytes)
             } catch (e: Exception) {
-                Log.e("SharedViewModel", "Falla enviar imagen: ${e.localizedMessage}")
-                showSnackbar("No se pudo enviar la imagen. Puede que la solicitud ya esté cerrada.")
+                handleChatDraftError(e, "No se pudo enviar la imagen. Puede que la solicitud ya esté cerrada.")
             } finally {
                 hideLoading()
             }
