@@ -1119,8 +1119,13 @@ fun ClientDashboardScreen(
     }
 
     if (showRatingDialog && ratingJobId.isNotEmpty()) {
+        val ratingProfessionalName = allJobs
+            .firstOrNull { it.id == ratingJobId }
+            ?.professionalName
+            .orEmpty()
         RatingDialog(
             jobId = ratingJobId,
+            professionalName = ratingProfessionalName,
             onDismiss = {
                 showRatingDialog = false
                 ratingJobId = ""
@@ -4157,13 +4162,15 @@ fun JobPostForm(
 @Composable
 fun RatingDialog(
     jobId: String,
+    professionalName: String = "",
     onDismiss: () -> Unit,
     onSubmit: (rating: Int, review: String) -> Unit
 ) {
     // Mismo diseño homologado de calificación que el resto de pantallas.
     GalibuRatingSheet(
         title = "Calificar al profesional",
-        targetName = "el profesional",
+        targetRole = "profesional",
+        targetName = professionalName,
         onDismissRequest = onDismiss,
         onSubmit = onSubmit
     )

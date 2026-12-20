@@ -48,7 +48,7 @@ import com.galibu.core.ui.theme.PolishGrayText
  *
  * Mantiene el mismo diseño en todas las pantallas: título según quién recibe
  * la calificación ("Calificar al cliente" / "Calificar al profesional"),
- * texto "Comparte tu experiencia con <nombre>." y botón "Finalizar y
+ * texto "Comparte tu experiencia con el <rol> <nombre>." y botón "Finalizar y
  * calificar servicio". El comentario es opcional; las estrellas obligatorias.
  *
  * Siempre se puede cerrar (toque fuera, arrastre o atrás): si se cierra sin
@@ -56,7 +56,8 @@ import com.galibu.core.ui.theme.PolishGrayText
  * para no abrir otra ventana de diálogo sobre la hoja.
  *
  * @param title Título de la hoja (quién recibe la calificación).
- * @param targetName Nombre de la persona calificada.
+ * @param targetRole Rol de quien recibe la calificación: "profesional" o "cliente".
+ * @param targetName Nombre de la persona calificada (puede venir vacío).
  * @param onDismissRequest Toque fuera, arrastre o atrás.
  * @param onSubmit Entrega la calificación (1..5) y el comentario ya recortado.
  */
@@ -64,6 +65,7 @@ import com.galibu.core.ui.theme.PolishGrayText
 @Composable
 fun GalibuRatingSheet(
     title: String,
+    targetRole: String,
     targetName: String,
     onDismissRequest: () -> Unit,
     onSubmit: (rating: Int, comment: String) -> Unit
@@ -91,8 +93,9 @@ fun GalibuRatingSheet(
                 color = PolishDark
             )
             Spacer(modifier = Modifier.height(8.dp))
+            val ratingTarget = remember(targetRole, targetName) { ratingTargetText(targetRole, targetName) }
             Text(
-                text = "Comparte tu experiencia con ${targetName.ifBlank { "el usuario" }}.",
+                text = "Comparte tu experiencia con $ratingTarget.",
                 color = PolishGrayText,
                 style = MaterialTheme.typography.bodyMedium
             )
@@ -153,4 +156,11 @@ fun GalibuRatingSheet(
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
+}
+
+/** "el profesional Ana" / "el cliente Luis"; sin nombre válido, solo el rol. */
+internal fun ratingTargetText(role: String, name: String): String {
+    val cleanRole = role.trim().ifBlank { "usuario" }
+    val cleanName = name.trim().let { if (it.equals("el $cleanRole", ignoreCase = true)) "" else it }
+    return if (cleanName.isBlank()) "el $cleanRole" else "el $cleanRole $cleanName"
 }

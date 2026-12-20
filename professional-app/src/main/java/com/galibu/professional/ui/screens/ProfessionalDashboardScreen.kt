@@ -2204,7 +2204,8 @@ fun ProfessionalDashboardScreen(
         val clientName = ratingJob.clientName
         GalibuRatingSheet(
             title = "Calificar al cliente",
-            targetName = clientName.ifBlank { "el cliente" },
+            targetRole = "cliente",
+            targetName = clientName,
             onDismissRequest = { selectedJobForRating = null },
             onSubmit = { rating, comment ->
                 viewModel.submitRating(
@@ -3120,7 +3121,8 @@ fun ProfessionalDashboardScreen(
         val ratingJob = selectedJobForProfileDetails!!
         GalibuRatingSheet(
             title = "Calificar al cliente",
-            targetName = ratingJob.clientName.ifBlank { "el cliente" },
+            targetRole = "cliente",
+            targetName = ratingJob.clientName,
             onDismissRequest = { showProRatingSheet = false },
             onSubmit = { rating, comment ->
                 viewModel.submitRating(

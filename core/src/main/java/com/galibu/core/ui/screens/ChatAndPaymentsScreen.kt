@@ -1259,13 +1259,15 @@ fun ChatAndPaymentsScreen(
 
     // Calificación del servicio: hoja homologada en todas las pantallas.
     if (showReviewDialog) {
-        val targetName = if (activeRole == "CLIENT") {
-            resolvedPeerName ?: job?.professionalName ?: "el profesional"
+        val isClientRating = activeRole == "CLIENT"
+        val targetName = if (isClientRating) {
+            resolvedPeerName ?: job?.professionalName.orEmpty()
         } else {
-            job?.clientName ?: "el cliente"
+            job?.clientName.orEmpty()
         }
         GalibuRatingSheet(
-            title = if (activeRole == "CLIENT") "Calificar al profesional" else "Calificar al cliente",
+            title = if (isClientRating) "Calificar al profesional" else "Calificar al cliente",
+            targetRole = if (isClientRating) "profesional" else "cliente",
             targetName = targetName,
             onDismissRequest = { showReviewDialog = false },
             onSubmit = { rating, comment ->
