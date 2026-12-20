@@ -1321,6 +1321,16 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                     "Usaste tus 3 servicios gratis. Activa Bues Pro para seguir tomando trabajos."
                 }
             )
+            return
+        }
+        if (http?.code() == 409) {
+            // La solicitud o la conversación ya se cerró (p. ej. el otro
+            // participante finalizó). Refrescar para bloquear el chat ya mismo.
+            refreshSelectedJob()
+            showWarning(
+                detail.ifBlank { "Esta conversación está cerrada. No se pueden enviar más mensajes." },
+                title = "Conversación cerrada"
+            )
         } else {
             showSnackbar(if (detail.isNotBlank()) "No se pudo enviar el mensaje: $detail" else fallback)
         }
@@ -1428,6 +1438,17 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
             try {
                 repository.sendChatMessageToServer(jobId, text)
                 repository.deleteChatMessageById(local.id)
+            } catch (e: retrofit2.HttpException) {
+                // 4xx de negocio (p. ej. 409 conversación cerrada): el mensaje
+                // no se reintenta para siempre; se descarta el pendiente y se
+                // muestra el motivo real del backend.
+                if (e.code() in listOf(400, 402, 403, 404, 409, 410, 422)) {
+                    repository.deleteChatMessageById(local.id)
+                    handleChatDraftError(e, "No se pudo enviar el mensaje.")
+                } else {
+                    Log.e("SharedViewModel", "Falla enviar mensaje (queda pendiente): ${e.localizedMessage}")
+                    showSnackbar("Sin conexión: tu mensaje se enviará cuando vuelva la conexión.")
+                }
             } catch (e: Exception) {
                 Log.e("SharedViewModel", "Falla enviar mensaje (queda pendiente): ${e.localizedMessage}")
                 showSnackbar("Sin conexión: tu mensaje se enviará cuando vuelva la conexión.")
@@ -1447,6 +1468,23 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 try {
                     repository.sendChatMessageToServer(msg.jobId, msg.text)
                     repository.deleteChatMessageById(msg.id)
+                } catch (e: retrofit2.HttpException) {
+                    if (e.code() in listOf(400, 402, 403, 404, 409, 410, 422)) {
+                        // Error definitivo: no dejar el mensaje pendiente para siempre.
+                        repository.deleteChatMessageById(msg.id)
+                        if (e.code() == 409) {
+                            runCatching { repository.refreshJobDetails(msg.jobId) }
+                            if (msg.jobId == _selectedJobId.value) {
+                                val detail = repository.backendErrorMessage(e).orEmpty()
+                                showWarning(
+                                    detail.ifBlank { "Esta conversación está cerrada. No se pueden enviar más mensajes." },
+                                    title = "Conversación cerrada"
+                                )
+                            }
+                        }
+                    } else {
+                        Log.e("SharedViewModel", "Reintento de mensaje pendiente falló: ${e.localizedMessage}")
+                    }
                 } catch (e: Exception) {
                     Log.e("SharedViewModel", "Reintento de mensaje pendiente falló: ${e.localizedMessage}")
                 }

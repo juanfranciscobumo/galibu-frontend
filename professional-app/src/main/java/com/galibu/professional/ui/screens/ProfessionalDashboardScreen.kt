@@ -622,6 +622,9 @@ fun ProfessionalDashboardScreen(
     var selectedJobForProfileDetails by remember { mutableStateOf<ProDisplayJob?>(null) }
     var isLoadingClientProfile by remember { mutableStateOf(false) }
     var showProRatingSheet by remember { mutableStateOf(false) }
+    // Confirmación explícita antes de cerrar el servicio: la calificación es
+    // opcional, pero finalizar nunca debe ocurrir solo por abrir o cerrar una hoja.
+    var showProFinalizeConfirm by remember { mutableStateOf(false) }
     var clientRatings by remember { mutableStateOf<List<RatingDto>>(emptyList()) }
     var showClientRatingsHistory by remember { mutableStateOf(false) }
     // Diálogo de código de verificación para iniciar el servicio.
@@ -634,6 +637,7 @@ fun ProfessionalDashboardScreen(
         selectedJobForProfileDetails = null
         selectedClientIdForProfile = null
         showProRatingSheet = false
+        showProFinalizeConfirm = false
         selectedJobForRating = null
     }
 
@@ -2758,7 +2762,7 @@ fun ProfessionalDashboardScreen(
                                     Spacer(modifier = Modifier.height(12.dp))
                                     Button(
                                         onClick = {
-                                            showProRatingSheet = true
+                                            showProFinalizeConfirm = true
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
                                         shape = RoundedCornerShape(14.dp),
@@ -3057,59 +3061,61 @@ fun ProfessionalDashboardScreen(
 }
 }
 }
-    // Calificación del profesional al cliente: se abre al finalizar el servicio.
-    // La calificación es opcional: si el profesional cierra la hoja sin
-    // calificar, el servicio se finaliza igual y podrá calificar más tarde.
+    // Finalizar servicio: confirmación explícita. Solo este botón cierra el
+    // trabajo; abrir o cerrar la hoja de calificación después no cambia el estado.
+    if (showProFinalizeConfirm && selectedJobForProfileDetails != null) {
+        val jobToFinish = selectedJobForProfileDetails!!
+        GalibuAlertDialog(
+            title = "Finalizar servicio",
+            message = "¿Confirmas que terminaste el servicio de ${jobToFinish.title.ifBlank { "labor técnica" }}? " +
+                "El trabajo quedará como finalizado y podrás calificar al cliente (opcional).",
+            type = GalibuAlertType.WARNING,
+            confirmText = "Finalizar servicio",
+            dismissText = "Cancelar",
+            confirmColor = Color(0xFFEF4444),
+            onConfirm = {
+                showProFinalizeConfirm = false
+                val jobId = jobToFinish.id
+                viewModel.finishService(jobId, null, null) {
+                    scope.launch {
+                        val snap = try {
+                            viewModel.repository.getJobSnapshot(jobId)
+                        } catch (e: Exception) {
+                            null
+                        }
+                        selectedJobForProfileDetails = selectedJobForProfileDetails?.copy(
+                            status = snap?.status ?: "COMPLETED",
+                            proRatingOfClient = snap?.proRatingOfClient
+                                ?: selectedJobForProfileDetails?.proRatingOfClient,
+                            clientRatingOfPro = snap?.clientRatingOfPro
+                                ?: selectedJobForProfileDetails?.clientRatingOfPro
+                        )
+                        showProRatingSheet = true
+                    }
+                }
+            },
+            onDismissRequest = { showProFinalizeConfirm = false }
+        )
+    }
+
+    // Calificación del profesional al cliente: se ofrece después de finalizar.
+    // La calificación es opcional; cerrar la hoja sin calificar no cambia el estado.
     if (showProRatingSheet && selectedJobForProfileDetails != null) {
         val ratingJob = selectedJobForProfileDetails!!
         GalibuRatingSheet(
             title = "Calificar al cliente",
             targetName = ratingJob.clientName.ifBlank { "el cliente" },
-            onDismissRequest = {
-                showProRatingSheet = false
-                if (ratingJob.status != "COMPLETED") {
-                    viewModel.finishService(ratingJob.id, null, null) {
-                        scope.launch {
-                            val snap = try {
-                                viewModel.repository.getJobSnapshot(ratingJob.id)
-                            } catch (e: Exception) {
-                                null
-                            }
-                            if (snap != null) {
-                                selectedJobForProfileDetails = selectedJobForProfileDetails?.copy(
-                                    status = snap.status,
-                                    proRatingOfClient = snap.proRatingOfClient,
-                                    clientRatingOfPro = snap.clientRatingOfPro
-                                )
-                            }
-                            viewModel.showAlert(
-                                "Aviso",
-                                "Servicio finalizado. Puedes calificar al cliente más tarde."
-                            )
-                        }
-                    }
-                }
-            },
+            onDismissRequest = { showProRatingSheet = false },
             onSubmit = { rating, comment ->
-                // Calificado: cerrar la hoja y volver al menú Inicio.
-                val jobId = ratingJob.id
-                if (ratingJob.status == "COMPLETED") {
-                    // El cliente ya cerró el servicio: solo se registra la
-                    // calificación del profesional (no se vuelve a finalizar).
-                    viewModel.submitRating(
-                        jobId,
-                        rating.toFloat(),
-                        comment,
-                        isClientRating = false,
-                        onSuccess = {
-                            viewModel.showSnackbar("¡Servicio completado! Gracias por calificar.")
-                        }
-                    )
-                } else {
-                    viewModel.finishService(jobId, rating, comment) {
-                        viewModel.showSnackbar("¡Servicio completado! Gracias por calificar.")
+                viewModel.submitRating(
+                    jobId = ratingJob.id,
+                    rating = rating.toFloat(),
+                    review = comment,
+                    isClientRating = false,
+                    onSuccess = {
+                        viewModel.showSnackbar("Calificaste a ${ratingJob.clientName.ifBlank { "el cliente" }} con $rating estrellas. ¡Gracias!")
                     }
-                }
+                )
                 returnToInicioAfterRating()
             }
         )
