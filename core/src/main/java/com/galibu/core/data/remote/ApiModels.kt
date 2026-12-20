@@ -231,6 +231,8 @@ data class SubscriptionDto(
     val plan: String = "FREE",
     val status: String = "NONE",
     val expiresAt: Long? = null,
+    /** Inicio del periodo pagado vigente; permite pintar el avance de Bues Pro. */
+    val periodStart: Long? = null,
     val active: Boolean = false,
     val canWork: Boolean = false,
     val freeServicesTotal: Int = 3,

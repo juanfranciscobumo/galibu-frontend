@@ -1260,6 +1260,16 @@ fun ProfessionalDashboardScreen(
                     val usedFree = sub?.freeServicesUsed ?: localAcceptCount
                     val remaining = sub?.freeServicesRemaining
                         ?: if (sub != null) (totalFree - usedFree).coerceAtLeast(0) else null
+                    // Barra del plan: servicios gratis usados o avance del periodo
+                    // Pro. El color pasa de verde a naranja y luego a rojo.
+                    val planBarFraction = if (planActive) {
+                        com.galibu.core.ui.utils.PlanProgress.proElapsedFraction(
+                            System.currentTimeMillis(), sub?.expiresAt, sub?.periodStart
+                        )
+                    } else if (remaining == null) 0f else {
+                        com.galibu.core.ui.utils.PlanProgress.freeUsedFraction(usedFree, totalFree)
+                    }
+                    val planBarColor = com.galibu.core.ui.utils.PlanProgress.colorFor(planBarFraction)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1305,12 +1315,21 @@ fun ProfessionalDashboardScreen(
                                     )
                                     .padding(24.dp)
                             ) {
-                                Text(
-                                    text = if (planActive) "Bues Pro activo" else "Plan gratuito",
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(9.dp)
+                                            .clip(CircleShape)
+                                            .background(planBarColor)
+                                    )
+                                    Spacer(modifier = Modifier.width(7.dp))
+                                    Text(
+                                        text = if (planActive) "Bues Pro activo" else "Plan gratuito",
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = if (planActive) {
@@ -1337,18 +1356,15 @@ fun ProfessionalDashboardScreen(
                                     color = Color.White.copy(alpha = 0.9f),
                                     fontSize = 12.sp
                                 )
-                                if (!planActive) {
+                                if (planActive || remaining != null) {
                                     Spacer(modifier = Modifier.height(14.dp))
                                     LinearProgressIndicator(
-                                        progress = {
-                                            if (remaining == null) 0f
-                                            else usedFree.toFloat() / totalFree.coerceAtLeast(1)
-                                        },
+                                        progress = { planBarFraction },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(8.dp)
                                             .clip(RoundedCornerShape(4.dp)),
-                                        color = Color.White,
+                                        color = planBarColor,
                                         trackColor = Color.White.copy(alpha = 0.25f)
                                     )
                                 }
