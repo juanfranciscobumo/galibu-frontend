@@ -476,30 +476,30 @@ fun ChatAndPaymentsScreen(
                         fontWeight = FontWeight.Medium
                     )
                 }
-            }
 
-            Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.height(2.dp))
 
-            // Presencia del otro usuario: punto + palabra, sin título extra.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.testTag("user_presence")
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(if (peerOnline) PolishGreen else Color.Gray)
-                        .testTag("user_presence_dot")
-                )
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = if (peerOnline) "Conectado" else "Desconectado",
-                    color = if (peerOnline) PolishGreen else PolishGrayText,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
+                // Presencia del otro usuario: debajo del estado de la solicitud.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.testTag("user_presence")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(if (peerOnline) PolishGreen else Color.Gray)
+                            .testTag("user_presence_dot")
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = if (peerOnline) "Conectado" else "Desconectado",
+                        color = if (peerOnline) PolishGreen else PolishGrayText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
             }
         }
 
