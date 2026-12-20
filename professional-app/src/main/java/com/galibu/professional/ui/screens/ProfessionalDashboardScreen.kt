@@ -3253,12 +3253,17 @@ fun JobRequestItem(
         job.budgetMin
     }
 
-    val statusColor = getStatusColor(job.status)
-    val statusText = getStatusText(job.status)
+    val normalized = job.status.uppercase()
+    // Servicio cerrado pero el profesional aún no ha calificado al cliente:
+    // igual que en la app cliente, el estado visible es "Por calificar".
+    val pendingMyRating = normalized in listOf(
+        "COMPLETED", "COMPLETADO", "PENDING_RATING", "PENDIENTE_CALIFICACION"
+    ) && job.proRatingOfClient == null
+    val statusColor = if (pendingMyRating) Color(0xFFD97706) else getStatusColor(job.status)
+    val statusText = if (pendingMyRating) "Por calificar" else getStatusText(job.status)
     val cardPrice = job.suggestedPrice?.takeIf { it > 0 }
         ?: if (job.isDirectHire || (job.source ?: "PUBLISH") == "DIRECTORY") finalPriceVal.takeIf { it > 0 } else null
 
-    val normalized = job.status.uppercase()
     val isOpenAvailable = normalized == "OPEN"
     val isAssignedToMe = normalized in listOf(
         "NEGOTIATING", "NEGOCIANDO", "ACCEPTED", "ACEPTADO", "IN_PROGRESS", "EN_PROGRESO"
@@ -3590,16 +3595,16 @@ fun AcceptedServiceYellowBanner(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // "Completado" badge pill
+                // El cliente todavía no ha calificado: mismo estado que ve en su app.
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFF1F5F9))
+                        .background(Color(0xFFFFFBEB))
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
-                        text = "Completado",
-                        color = Color(0xFF475569),
+                        text = "Por calificar",
+                        color = Color(0xFFD97706),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
