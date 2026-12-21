@@ -333,6 +333,23 @@ private fun getGreeting(): String {
     }
 }
 
+/** Texto de antigüedad para la tarjeta de un profesional postulado. */
+fun formatApplicationAge(timestamp: Long): String {
+    val ts = timestamp.normalizedEpochMs()
+    val diff = (System.currentTimeMillis() - ts).coerceAtLeast(0)
+    val minutes = diff / TimeUnit.MINUTES.toMillis(1)
+    val hours = diff / TimeUnit.HOURS.toMillis(1)
+    val days = diff / TimeUnit.DAYS.toMillis(1)
+    return when {
+        minutes < 1 -> "Se postuló hace un momento"
+        minutes < 60 -> "Se postuló hace $minutes min"
+        hours == 1L -> "Se postuló hace 1 hora"
+        hours < 24 -> "Se postuló hace $hours horas"
+        days == 1L -> "Se postuló hace 1 día"
+        else -> "Se postuló hace $days días"
+    }
+}
+
 fun formatTimestamp(timestamp: Long): String {
     val ts = timestamp.normalizedEpochMs()
     val now = System.currentTimeMillis()
@@ -7777,6 +7794,30 @@ fun ClientJobDetailScreen(
             emptyList()
         }
     }
+    // Perfiles y calificaciones de quienes se postularon a esta solicitud.
+    var applicantProfiles by remember { mutableStateOf<Map<String, UserProfile>>(emptyMap()) }
+    var applicantRatings by remember { mutableStateOf<Map<String, List<RatingDto>>>(emptyMap()) }
+    LaunchedEffect(applications.map { it.id }) {
+        val profiles = mutableMapOf<String, UserProfile>()
+        val ratings = mutableMapOf<String, List<RatingDto>>()
+        applications.forEach { application ->
+            val professionalId = application.professionalId
+            if (!professionalId.isNullOrBlank()) {
+                try {
+                    viewModel.repository.getUserById(professionalId)?.let { profiles[application.id] = it }
+                } catch (e: Exception) {
+                    // Sin perfil disponible se usa el nombre de la postulación.
+                }
+                ratings[application.id] = try {
+                    viewModel.repository.getUserRatings(professionalId)
+                } catch (e: Exception) {
+                    emptyList()
+                }
+            }
+        }
+        applicantProfiles = profiles
+        applicantRatings = ratings
+    }
     val presenceUserId = when {
         job.clientId == currentUser?.id -> job.professionalId
         job.professionalId == currentUser?.id -> job.clientId
@@ -7830,9 +7871,9 @@ fun ClientJobDetailScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Tarjeta de la contraparte: profesional si ya tomó el servicio o es
-        // consulta directa; si no, cliente dueño de la solicitud. Misma info
-        // que "Solicitud de servicio" en el perfil profesional.
+        // Solo en consulta directa se muestra la tarjeta del profesional.
+        // En solicitudes publicadas, la información aparece en cada postulación.
+        if (job.isDirectChat()) {
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(16.dp),
@@ -7982,6 +8023,7 @@ fun ClientJobDetailScreen(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+        }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -8107,94 +8149,239 @@ fun ClientJobDetailScreen(
             )
         }
 
-        // La consulta directa ya muestra al profesional en la tarjeta superior y
-        // tiene la barra inferior "Chat con …": no repetir foto ni nombre aquí.
+        // Solicitudes publicadas: sin profesional asignado no se muestra la
+        // tarjeta de perfil; aquí aparece cada profesional que se postuló.
         if (!job.isDirectChat() && job.parentJobId == null) {
-        // Solo las solicitudes publicadas (sin padre) muestran la lista de
-        // profesionales postulados. Las solicitudes ya contratadas/en curso
-        // tienen su chat en la barra inferior, así que aquí no se muestra la
-        // lista ni el botón "Ir al chat".
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-            text = if (applications.isEmpty()) "Profesionales interesados"
-            else if (applications.size == 1) "1 profesional postulado"
-            else "${applications.size} profesionales postulados",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = PolishDark
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "Habla con cada profesional y acepta al que prefieras desde el chat.",
-            fontSize = 12.sp,
-            color = PolishGrayText
-        )
-
-        if (applications.isEmpty()) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(20.dp))
             Text(
-                text = "Aún no hay profesionales postulados.",
-                fontSize = 12.sp,
-                color = PolishGrayText
+                text = "Profesionales postulados (${applications.size})",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = PolishDark
             )
-        } else {
-            Spacer(modifier = Modifier.height(12.dp))
-            applications.forEach { application ->
-                Card(
+
+            if (applications.isEmpty()) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 10.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = PolishBg),
-                    border = BorderStroke(1.dp, PolishBorder)
+                        .padding(vertical = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Row(
+                    Box(
+                        modifier = Modifier
+                            .size(96.dp)
+                            .clip(CircleShape)
+                            .background(PolishBlue.copy(alpha = 0.10f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            tint = PolishBlue,
+                            modifier = Modifier.size(52.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "Aún no hay profesionales postulados",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PolishDark,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Cuando alguien se postule para este trabajo, verás su información aquí.",
+                        fontSize = 13.sp,
+                        color = PolishGrayText,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.height(12.dp))
+                applications.forEach { application ->
+                    val applicantProfile = applicantProfiles[application.id]
+                    val applicantReviews = applicantRatings[application.id].orEmpty()
+                    val applicantName = applicantProfile?.name?.takeIf { it.isNotBlank() }
+                        ?: application.professionalName
+                        ?: "Profesional"
+                    val applicantPhoto = applicantProfile?.profilePhotoUrl?.takeIf { it.isNotBlank() }
+                    val nameParts = applicantName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+                    val firstNameLine = if (nameParts.size >= 4) {
+                        nameParts.take(2).joinToString(" ")
+                    } else {
+                        nameParts.firstOrNull() ?: applicantName
+                    }
+                    val lastNameLine = when {
+                        nameParts.size >= 4 -> nameParts.drop(2).joinToString(" ")
+                        nameParts.size >= 2 -> nameParts.drop(1).joinToString(" ")
+                        else -> ""
+                    }
+                    val applicantAvg = if (applicantReviews.isNotEmpty()) {
+                        applicantReviews.map { it.stars }.average().toFloat()
+                    } else {
+                        applicantProfile?.rating ?: 0f
+                    }
+                    val applicantLocation = listOfNotNull(
+                        applicantProfile?.municipality?.takeIf { it.isNotBlank() },
+                        applicantProfile?.department?.takeIf { it.isNotBlank() }
+                    ).distinct().joinToString(", ")
+
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onOpenChat(application.id) }
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(bottom = 12.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, PolishBorder)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(PolishBlue.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = (application.professionalName ?: "P").trim().take(1).uppercase(),
-                                color = PolishBlue,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = application.professionalName ?: "Profesional",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PolishDark
-                            )
-                            Text(
-                                text = formatTimestamp(application.createdAt),
-                                fontSize = 12.sp,
-                                color = PolishGrayText
-                            )
-                        }
-                        Box {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(PolishGreen.copy(alpha = 0.14f))
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        tint = PolishGreen,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = "Postulado",
+                                        color = PolishGreen,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.Top) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(64.dp)
+                                        .clip(CircleShape)
+                                        .border(3.dp, PolishBlue, CircleShape)
+                                        .background(PolishIce),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (applicantPhoto != null) {
+                                        ZoomableImageUrl(
+                                            url = applicantPhoto,
+                                            contentDescription = applicantName,
+                                            modifier = Modifier.fillMaxSize(),
+                                            viewerStyle = ImageViewerStyle.PROFILE
+                                        )
+                                    } else {
+                                        Text(
+                                            text = applicantName.trim().take(1).uppercase(),
+                                            color = PolishBlue,
+                                            fontSize = 22.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = firstNameLine,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PolishDark,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = lastNameLine,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PolishDark,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Default.Star,
+                                            contentDescription = null,
+                                            tint = Color(0xFFF59E0B),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = String.format(Locale.US, "%.1f", applicantAvg),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = PolishDark
+                                        )
+                                        Text(
+                                            text = if (applicantReviews.isNotEmpty()) " · ${applicantReviews.size} reseñas" else " · Sin reseñas",
+                                            fontSize = 13.sp,
+                                            color = PolishGrayText
+                                        )
+                                    }
+                                    if (applicantLocation.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.LocationOn,
+                                                contentDescription = null,
+                                                tint = PolishGrayText,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = applicantLocation,
+                                                fontSize = 13.sp,
+                                                color = PolishGrayText,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Default.AccessTime,
+                                            contentDescription = null,
+                                            tint = PolishGrayText,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = formatApplicationAge(application.createdAt),
+                                            fontSize = 13.sp,
+                                            color = PolishGrayText
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            HorizontalDivider(color = PolishBorder)
+                            Spacer(modifier = Modifier.height(12.dp))
                             val appUnread = unreadCounts[application.id] ?: 0
                             Button(
                                 onClick = { onOpenChat(application.id) },
                                 colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
                                 shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    Icons.Default.Chat,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Chat", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "Chat con el profesional",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                                 if (appUnread > 0) {
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Box(
@@ -8219,7 +8406,6 @@ fun ClientJobDetailScreen(
                 }
             }
         }
-        }  // end else (non-direct)
 
         if (job.status.uppercase() in listOf("PENDING_RATING", "PENDIENTE_CALIFICACION", "COMPLETED", "COMPLETADO") &&
             job.clientRatingOfPro == null
