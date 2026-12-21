@@ -7871,10 +7871,12 @@ fun ClientJobDetailScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Consulta directa o solicitud ya contratada: mostrar al profesional.
-        // Mientras la solicitud sigue abierta, la información aparece en cada
-        // postulación (bloque de abajo).
-        if (job.isDirectChat() || (!job.professionalId.isNullOrBlank() && job.parentJobId == null)) {
+        // Consulta directa o solicitud/postulación ya aceptada: mostrar al
+        // profesional. La postulación aceptada es hija de la solicitud y tiene
+        // professionalId propio, aunque el padre siga sin él.
+        val showAssignedProfessionalCard = !job.professionalId.isNullOrBlank() &&
+            jobStatus !in listOf("OPEN", "ABIERTA", "NEGOTIATING", "NEGOCIANDO", "ASSIGNED")
+        if (job.isDirectChat() || showAssignedProfessionalCard) {
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(16.dp),
