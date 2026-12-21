@@ -2356,7 +2356,8 @@ fun ProfessionalRowCard(
                     )
                     if (professional.serviceCount > 0) {
                         Text(
-                            text = " (${professional.serviceCount})",
+                            text = if (professional.serviceCount == 1) " (1 reseña)"
+                            else " (${professional.serviceCount} reseñas)",
                             fontSize = 12.sp,
                             color = PolishGrayText
                         )
@@ -6839,7 +6840,8 @@ fun ProfessionalGridCard(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "(${professional.serviceCount})",
+                    text = if (professional.serviceCount == 1) "(1 reseña)"
+                    else "(${professional.serviceCount} reseñas)",
                     fontSize = 12.sp,
                     color = PolishGrayText
                 )
