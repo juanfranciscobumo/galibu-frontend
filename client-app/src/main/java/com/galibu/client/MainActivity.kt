@@ -95,10 +95,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // No permitir capturas/pantallazos ni vista previa de tareas con datos sensibles.
-        window.setFlags(
-            android.view.WindowManager.LayoutParams.FLAG_SECURE,
-            android.view.WindowManager.LayoutParams.FLAG_SECURE
+        // Capturas: se respeta la preferencia del perfil (permitidas por defecto).
+        com.galibu.core.ui.utils.ScreenshotPolicy.apply(
+            this,
+            com.galibu.core.ui.utils.ScreenshotPolicy.isAllowed(this)
         )
         enableEdgeToEdge()
         ApiConfig.baseUrl = BuildConfig.API_URL
