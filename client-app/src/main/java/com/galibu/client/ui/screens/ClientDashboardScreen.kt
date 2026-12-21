@@ -8074,58 +8074,9 @@ fun ClientJobDetailScreen(
             )
         }
 
-        if (job.isDirectChat()) {
-            // Consulta directa: mostrar la foto del profesional y el chat.
-            Spacer(modifier = Modifier.height(20.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (professionalPhotoUrl != null) {
-                    ZoomableImageUrl(
-                        url = professionalPhotoUrl,
-                        contentDescription = job.professionalName ?: "Profesional",
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .border(2.dp, PolishBlue, CircleShape),
-                        contentScale = ContentScale.Crop,
-                        viewerStyle = ImageViewerStyle.PROFILE
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(PolishIce),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = (job.professionalName ?: "P").trim().take(1).uppercase(),
-                            color = PolishBlue,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = job.professionalName ?: "Profesional",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PolishDark
-                    )
-                    Text(
-                        text = job.category,
-                        fontSize = 13.sp,
-                        color = PolishGrayText
-                    )
-                }
-            }
-            // La consulta directa ya tiene la barra inferior "Chat con …" y la
-            // hoja embebida; no se duplica con un botón "Ir al chat".
-        } else if (job.parentJobId == null) {
+        // La consulta directa ya muestra al profesional en la tarjeta superior y
+        // tiene la barra inferior "Chat con …": no repetir foto ni nombre aquí.
+        if (!job.isDirectChat() && job.parentJobId == null) {
         // Solo las solicitudes publicadas (sin padre) muestran la lista de
         // profesionales postulados. Las solicitudes ya contratadas/en curso
         // tienen su chat en la barra inferior, así que aquí no se muestra la
