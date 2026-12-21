@@ -2890,20 +2890,43 @@ fun ProfessionalDetailScreen(
                 }
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    val nameParts = professional.name.trim().split(Regex("\\\\s+")).filter { it.isNotBlank() }
-                    val displayName = when {
-                        nameParts.size >= 4 -> "${nameParts.take(2).joinToString(" ")}\\n${nameParts.drop(2).joinToString(" ")}"
-                        nameParts.size == 3 -> "${nameParts.first()}\\n${nameParts.drop(1).joinToString(" ")}"
-                        else -> professional.name
+                    val nameParts = professional.name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+                    val firstNameLine = if (nameParts.size >= 4) {
+                        nameParts.take(2).joinToString(" ")
+                    } else {
+                        nameParts.firstOrNull() ?: professional.name
+                    }
+                    val lastNameLine = when {
+                        nameParts.size >= 4 -> nameParts.drop(2).joinToString(" ")
+                        nameParts.size >= 2 -> nameParts.drop(1).joinToString(" ")
+                        else -> ""
                     }
                     Text(
-                        text = displayName,
+                        text = firstNameLine,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = PolishDark,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = lastNameLine,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PolishDark,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = "Ver reseñas",
+                            tint = PolishGrayText,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -2926,14 +2949,6 @@ fun ProfessionalDetailScreen(
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.Default.ChevronRight,
-                    contentDescription = "Ver reseñas",
-                    tint = PolishGrayText,
-                    modifier = Modifier.size(24.dp)
-                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -7874,14 +7889,43 @@ fun ClientJobDetailScreen(
                 }
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
+                    val nameParts = cardName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+                    val firstNameLine = if (nameParts.size >= 4) {
+                        nameParts.take(2).joinToString(" ")
+                    } else {
+                        nameParts.firstOrNull() ?: cardName
+                    }
+                    val lastNameLine = when {
+                        nameParts.size >= 4 -> nameParts.drop(2).joinToString(" ")
+                        nameParts.size >= 2 -> nameParts.drop(1).joinToString(" ")
+                        else -> ""
+                    }
                     Text(
-                        text = cardName,
+                        text = firstNameLine,
                         color = PolishDark,
-                        fontSize = 17.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = lastNameLine,
+                            color = PolishDark,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = "Ver reseñas",
+                            tint = PolishGrayText,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                     Spacer(modifier = Modifier.height(4.dp))
                     val cardAvg = if (detailCardRatings.isNotEmpty()) {
                         detailCardRatings.map { it.stars }.average().toFloat()
@@ -7906,21 +7950,6 @@ fun ClientJobDetailScreen(
                             text = if (detailCardRatings.isNotEmpty()) " · ${detailCardRatings.size} reseñas" else " · Sin reseñas",
                             color = PolishGrayText,
                             fontSize = 14.sp
-                        )
-                    }
-                    val lastReview = detailCardRatings
-                        .filter { !it.comment.isNullOrBlank() }
-                        .maxByOrNull { it.createdAt }
-                        ?.comment
-                        ?.trim()
-                    if (!lastReview.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "“$lastReview”",
-                            color = PolishGrayText,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
@@ -7948,13 +7977,6 @@ fun ClientJobDetailScreen(
                             )
                         }
                     }
-
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = PolishGrayText,
-                        modifier = Modifier.size(24.dp)
-                    )
                 }
             }
         }
