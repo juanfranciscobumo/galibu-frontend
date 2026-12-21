@@ -7736,14 +7736,28 @@ fun ClientJobDetailScreen(
     var chatTargetId by remember(job.id) { mutableStateOf(job.id) }
     var detailChatExpanded by remember(job.id) { mutableStateOf(false) }
     val currentUser by viewModel.currentUser.collectAsState()
-    // Calificaciones del cliente para la tarjeta de perfil del detalle.
-    var detailClientRatings by remember { mutableStateOf<List<RatingDto>>(emptyList()) }
-    LaunchedEffect(currentUser?.id) {
-        val uid = currentUser?.id ?: return@LaunchedEffect
-        try {
-            detailClientRatings = viewModel.repository.getUserRatings(uid)
+    // La tarjeta del detalle muestra al profesional si ya tomó el servicio o
+    // es una consulta directa; sin profesional asignado, muestra el cliente.
+    val showProfessionalCard = job.isDirectChat() || !job.professionalId.isNullOrBlank()
+    val cardUserId = if (showProfessionalCard) job.professionalId else currentUser?.id
+    var detailCardProfile by remember { mutableStateOf<UserProfile?>(null) }
+    var detailCardRatings by remember { mutableStateOf<List<RatingDto>>(emptyList()) }
+    LaunchedEffect(cardUserId) {
+        val uid = cardUserId
+        if (uid.isNullOrBlank()) {
+            detailCardProfile = null
+            detailCardRatings = emptyList()
+            return@LaunchedEffect
+        }
+        detailCardProfile = try {
+            viewModel.repository.getUserById(uid)
         } catch (e: Exception) {
-            detailClientRatings = emptyList()
+            null
+        }
+        detailCardRatings = try {
+            viewModel.repository.getUserRatings(uid)
+        } catch (e: Exception) {
+            emptyList()
         }
     }
     val presenceUserId = when {
@@ -7799,8 +7813,9 @@ fun ClientJobDetailScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Tarjeta del cliente: misma información que el profesional ve en
-        // "Solicitud de servicio" (foto, nombre, calificación, reseña y ubicación).
+        // Tarjeta de la contraparte: profesional si ya tomó el servicio o es
+        // consulta directa; si no, cliente dueño de la solicitud. Misma info
+        // que "Solicitud de servicio" en el perfil profesional.
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(16.dp),
@@ -7812,9 +7827,23 @@ fun ClientJobDetailScreen(
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val clientName = currentUser?.name?.takeIf { it.isNotBlank() } ?: "Cliente"
-                val clientPhoto = currentUser?.profilePhotoUrl?.takeIf { it.isNotBlank() }
-                val initials = clientName.trim().split(" ").take(2).map { it.take(1) }.joinToString("").uppercase()
+                val cardName = if (showProfessionalCard) {
+                    job.professionalName?.takeIf { it.isNotBlank() }
+                        ?: detailCardProfile?.name?.takeIf { it.isNotBlank() }
+                        ?: "Profesional"
+                } else {
+                    detailCardProfile?.name?.takeIf { it.isNotBlank() }
+                        ?: currentUser?.name?.takeIf { it.isNotBlank() }
+                        ?: "Cliente"
+                }
+                val cardPhoto = if (showProfessionalCard) {
+                    professionalPhotoUrl?.takeIf { it.isNotBlank() }
+                        ?: detailCardProfile?.profilePhotoUrl?.takeIf { it.isNotBlank() }
+                } else {
+                    detailCardProfile?.profilePhotoUrl?.takeIf { it.isNotBlank() }
+                        ?: currentUser?.profilePhotoUrl?.takeIf { it.isNotBlank() }
+                }
+                val initials = cardName.trim().split(" ").take(2).map { it.take(1) }.joinToString("").uppercase()
                 Box(
                     modifier = Modifier
                         .size(64.dp)
@@ -7823,9 +7852,9 @@ fun ClientJobDetailScreen(
                         .background(PolishIce),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (clientPhoto != null) {
+                    if (cardPhoto != null) {
                         ZoomableImageUrl(
-                            url = clientPhoto,
+                            url = cardPhoto,
                             contentDescription = "Foto de perfil",
                             modifier = Modifier.fillMaxSize(),
                             viewerStyle = ImageViewerStyle.PROFILE
@@ -7842,7 +7871,7 @@ fun ClientJobDetailScreen(
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = clientName,
+                        text = cardName,
                         color = PolishDark,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
@@ -7850,10 +7879,10 @@ fun ClientJobDetailScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    val clientAvg = if (detailClientRatings.isNotEmpty()) {
-                        detailClientRatings.map { it.stars }.average().toFloat()
+                    val cardAvg = if (detailCardRatings.isNotEmpty()) {
+                        detailCardRatings.map { it.stars }.average().toFloat()
                     } else {
-                        currentUser?.rating ?: 0f
+                        detailCardProfile?.rating ?: currentUser?.rating ?: 0f
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -7864,18 +7893,18 @@ fun ClientJobDetailScreen(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = String.format(Locale.US, "%.1f", clientAvg),
+                            text = String.format(Locale.US, "%.1f", cardAvg),
                             color = PolishDark,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (detailClientRatings.isNotEmpty()) " · ${detailClientRatings.size} reseñas" else " · Sin reseñas",
+                            text = if (detailCardRatings.isNotEmpty()) " · ${detailCardRatings.size} reseñas" else " · Sin reseñas",
                             color = PolishGrayText,
                             fontSize = 14.sp
                         )
                     }
-                    val lastReview = detailClientRatings
+                    val lastReview = detailCardRatings
                         .filter { !it.comment.isNullOrBlank() }
                         .maxByOrNull { it.createdAt }
                         ?.comment
@@ -7891,11 +7920,13 @@ fun ClientJobDetailScreen(
                         )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
-                    val clientLocation = listOfNotNull(
-                        currentUser?.municipality?.takeIf { it.isNotBlank() },
-                        currentUser?.department?.takeIf { it.isNotBlank() }
+                    val cardLocation = listOfNotNull(
+                        detailCardProfile?.municipality?.takeIf { it.isNotBlank() }
+                            ?: if (!showProfessionalCard) currentUser?.municipality?.takeIf { it.isNotBlank() } else null,
+                        detailCardProfile?.department?.takeIf { it.isNotBlank() }
+                            ?: if (!showProfessionalCard) currentUser?.department?.takeIf { it.isNotBlank() } else null
                     ).distinct().joinToString(", ")
-                    if (clientLocation.isNotBlank()) {
+                    if (cardLocation.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.LocationOn,
@@ -7905,7 +7936,7 @@ fun ClientJobDetailScreen(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = clientLocation,
+                                text = cardLocation,
                                 color = PolishGrayText,
                                 fontSize = 14.sp,
                                 maxLines = 1,
