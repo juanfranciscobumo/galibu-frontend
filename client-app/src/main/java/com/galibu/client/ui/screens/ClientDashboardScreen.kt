@@ -7812,21 +7812,14 @@ fun ClientJobDetailScreen(
                         color = PolishGrayText
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // La categoría ya se muestra en el encabezado; aquí solo el presupuesto.
+                if (job.budgetMin > 0) {
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = job.category,
+                        text = "Presupuesto: $${java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(job.budgetMin)}",
                         fontSize = 12.sp,
-                        color = PolishBlue,
-                        fontWeight = FontWeight.SemiBold
+                        color = PolishGrayText
                     )
-                    if (job.budgetMin > 0) {
-                        Text(
-                            text = "Presupuesto: $${java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(job.budgetMin)}",
-                            fontSize = 12.sp,
-                            color = PolishGrayText
-                        )
-                    }
                 }
                 if (job.address.isNotBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -7988,16 +7981,16 @@ fun ClientJobDetailScreen(
             fontSize = 12.sp,
             color = PolishGrayText
         )
-        Spacer(modifier = Modifier.height(12.dp))
 
         if (applications.isEmpty()) {
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Aun no hay profesionales postulados.",
-                fontSize = 14.sp,
-                color = PolishGrayText,
-                modifier = Modifier.padding(vertical = 12.dp)
+                text = "Aún no hay profesionales postulados.",
+                fontSize = 12.sp,
+                color = PolishGrayText
             )
         } else {
+            Spacer(modifier = Modifier.height(12.dp))
             applications.forEach { application ->
                 Card(
                     modifier = Modifier
@@ -8079,7 +8072,6 @@ fun ClientJobDetailScreen(
         }
         }  // end else (non-direct)
 
-        Spacer(modifier = Modifier.height(16.dp))
         if (job.status.uppercase() in listOf("PENDING_RATING", "PENDIENTE_CALIFICACION", "COMPLETED", "COMPLETADO") &&
             job.clientRatingOfPro == null
         ) {
