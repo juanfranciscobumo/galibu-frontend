@@ -67,6 +67,20 @@ object AppGraph {
     val activeBannerNotification = MutableStateFlow<AppNotification?>(null)
 
     /**
+     * La app está en primer plano. Lo actualiza la Activity principal y lo usa
+     * FCM para no mostrar push del sistema ni banner mientras el usuario está
+     * leyendo el chat (los mensajes se ven directamente en la conversación).
+     */
+    @Volatile
+    private var appInForeground = false
+
+    fun setAppForeground(value: Boolean) {
+        appInForeground = value
+    }
+
+    fun isAppForeground(): Boolean = appInForeground
+
+    /**
      * Se emite al recibir un push FCM. Sirve para refrescar al instante la UI
      * (antes el push solo dejaba un flag que se consumía al recomponer, así que
      * la lista podía tardar hasta el siguiente sondeo de 60 s).

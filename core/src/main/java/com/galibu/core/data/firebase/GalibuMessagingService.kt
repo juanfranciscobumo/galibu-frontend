@@ -54,13 +54,23 @@ class GalibuMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(remoteMessage)
 
         val jobId = remoteMessage.data["jobId"]
+        val kind = remoteMessage.data["kind"]
 
         // En primer plano el sistema no dibuja la notificación solo: la mostramos.
         val title = remoteMessage.notification?.title ?: remoteMessage.data["title"] ?: "Bues App"
         val body = remoteMessage.notification?.body ?: remoteMessage.data["body"] ?: ""
+        // Los mensajes de chat no van a la campanita: se leen en la conversación.
+        // Con la app abierta tampoco se muestra la notificación del sistema.
+        // El título se comprueba también para versiones anteriores del backend
+        // que aún no envían el campo `kind`.
+        val isChat = kind == "CHAT" || title == "Nuevo mensaje"
         if (title.isNotBlank() || body.isNotBlank()) {
-            showLocalNotification(title, body, jobId)
-            persistInAppNotification(title, body, jobId)
+            if (!isChat || !AppGraph.isAppForeground()) {
+                showLocalNotification(title, body, jobId)
+            }
+            if (!isChat) {
+                persistInAppNotification(title, body, jobId)
+            }
         }
 
         // Respaldo: al reabrir la pantalla de solicitudes también se refresca.
