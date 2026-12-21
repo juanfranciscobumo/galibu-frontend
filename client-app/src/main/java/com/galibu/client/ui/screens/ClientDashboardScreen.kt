@@ -7871,9 +7871,10 @@ fun ClientJobDetailScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Solo en consulta directa se muestra la tarjeta del profesional.
-        // En solicitudes publicadas, la información aparece en cada postulación.
-        if (job.isDirectChat()) {
+        // Consulta directa o solicitud ya contratada: mostrar al profesional.
+        // Mientras la solicitud sigue abierta, la información aparece en cada
+        // postulación (bloque de abajo).
+        if (job.isDirectChat() || (!job.professionalId.isNullOrBlank() && job.parentJobId == null)) {
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(16.dp),
@@ -8149,9 +8150,10 @@ fun ClientJobDetailScreen(
             )
         }
 
-        // Solicitudes publicadas: sin profesional asignado no se muestra la
-        // tarjeta de perfil; aquí aparece cada profesional que se postuló.
-        if (!job.isDirectChat() && job.parentJobId == null) {
+        // Solicitudes publicadas aún sin profesional asignado: aquí aparece
+        // cada profesional que se postuló. Al contratar, la tarjeta superior
+        // pasa a mostrar al profesional y esta lista ya no aplica.
+        if (!job.isDirectChat() && job.parentJobId == null && job.professionalId.isNullOrBlank()) {
             Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = "Profesionales postulados (${applications.size})",
