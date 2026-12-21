@@ -7734,6 +7734,16 @@ fun ClientJobDetailScreen(
     var chatTargetId by remember(job.id) { mutableStateOf(job.id) }
     var detailChatExpanded by remember(job.id) { mutableStateOf(false) }
     val currentUser by viewModel.currentUser.collectAsState()
+    // Calificaciones del cliente para la tarjeta de perfil del detalle.
+    var detailClientRatings by remember { mutableStateOf<List<RatingDto>>(emptyList()) }
+    LaunchedEffect(currentUser?.id) {
+        val uid = currentUser?.id ?: return@LaunchedEffect
+        try {
+            detailClientRatings = viewModel.repository.getUserRatings(uid)
+        } catch (e: Exception) {
+            detailClientRatings = emptyList()
+        }
+    }
     val presenceUserId = when {
         job.clientId == currentUser?.id -> job.professionalId
         job.professionalId == currentUser?.id -> job.clientId
@@ -7783,6 +7793,126 @@ fun ClientJobDetailScreen(
                 fontWeight = FontWeight.Bold,
                 color = PolishDark
             )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Tarjeta del cliente: misma información que el profesional ve en
+        // "Solicitud de servicio" (foto, nombre, calificación, reseña y ubicación).
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val clientName = currentUser?.name?.takeIf { it.isNotBlank() } ?: "Cliente"
+                val clientPhoto = currentUser?.profilePhotoUrl?.takeIf { it.isNotBlank() }
+                val initials = clientName.trim().split(" ").take(2).map { it.take(1) }.joinToString("").uppercase()
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .border(3.dp, PolishBlue, CircleShape)
+                        .background(PolishIce),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (clientPhoto != null) {
+                        ZoomableImageUrl(
+                            url = clientPhoto,
+                            contentDescription = "Foto de perfil",
+                            modifier = Modifier.fillMaxSize(),
+                            viewerStyle = ImageViewerStyle.PROFILE
+                        )
+                    } else {
+                        Text(
+                            text = initials.ifEmpty { "U" },
+                            color = PolishBlue,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = clientName,
+                        color = PolishDark,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    val clientAvg = if (detailClientRatings.isNotEmpty()) {
+                        detailClientRatings.map { it.stars }.average().toFloat()
+                    } else {
+                        currentUser?.rating ?: 0f
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = null,
+                            tint = Color(0xFFF59E0B),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = String.format(Locale.US, "%.1f", clientAvg),
+                            color = PolishDark,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (detailClientRatings.isNotEmpty()) " · ${detailClientRatings.size} reseñas" else " · Sin reseñas",
+                            color = PolishGrayText,
+                            fontSize = 14.sp
+                        )
+                    }
+                    val lastReview = detailClientRatings
+                        .filter { !it.comment.isNullOrBlank() }
+                        .maxByOrNull { it.createdAt }
+                        ?.comment
+                        ?.trim()
+                    if (!lastReview.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "“$lastReview”",
+                            color = PolishGrayText,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    val clientLocation = listOfNotNull(
+                        currentUser?.municipality?.takeIf { it.isNotBlank() },
+                        currentUser?.department?.takeIf { it.isNotBlank() }
+                    ).distinct().joinToString(", ")
+                    if (clientLocation.isNotBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = PolishGrayText,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = clientLocation,
+                                color = PolishGrayText,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
