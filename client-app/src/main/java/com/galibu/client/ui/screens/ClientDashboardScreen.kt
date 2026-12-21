@@ -2855,7 +2855,8 @@ fun ProfessionalDetailScreen(
                             contentDescription = professional.name,
                             modifier = Modifier
                                 .size(96.dp)
-                                .clip(CircleShape),
+                                .clip(CircleShape)
+                                .border(3.dp, PolishBlue, CircleShape),
                             viewerStyle = ImageViewerStyle.PROFILE
                         )
                     } else {
@@ -2863,7 +2864,8 @@ fun ProfessionalDetailScreen(
                             modifier = Modifier
                                 .size(96.dp)
                                 .clip(CircleShape)
-                                .background(PolishIce),
+                                .background(PolishIce)
+                                .border(3.dp, PolishBlue, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
