@@ -8167,21 +8167,6 @@ fun ClientJobDetailScreen(
                         .padding(vertical = 32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(96.dp)
-                            .clip(CircleShape)
-                            .background(PolishBlue.copy(alpha = 0.10f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = null,
-                            tint = PolishBlue,
-                            modifier = Modifier.size(52.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = "Aún no hay profesionales postulados",
                         fontSize = 17.sp,
