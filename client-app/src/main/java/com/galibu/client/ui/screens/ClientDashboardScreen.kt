@@ -7702,6 +7702,7 @@ fun ProfessionalBottomActions(
         }
     }
 }
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClientJobDetailScreen(
     job: JobRequest,
@@ -7735,6 +7736,7 @@ fun ClientJobDetailScreen(
 
     var chatTargetId by remember(job.id) { mutableStateOf(job.id) }
     var detailChatExpanded by remember(job.id) { mutableStateOf(false) }
+    var showDetailRatingsSheet by remember { mutableStateOf(false) }
     val currentUser by viewModel.currentUser.collectAsState()
     // La tarjeta del detalle muestra al profesional si ya tomó el servicio o
     // es una consulta directa; sin profesional asignado, muestra el cliente.
@@ -7819,7 +7821,9 @@ fun ClientJobDetailScreen(
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { showDetailRatingsSheet = true }
         ) {
             Row(
                 modifier = Modifier
@@ -7944,6 +7948,13 @@ fun ClientJobDetailScreen(
                             )
                         }
                     }
+
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = PolishGrayText,
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
             }
         }
@@ -8384,6 +8395,105 @@ fun ClientJobDetailScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    // Misma hoja de calificaciones y reseñas que el detalle del profesional.
+    if (showDetailRatingsSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showDetailRatingsSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Color.White
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { showDetailRatingsSheet = false },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Volver",
+                            tint = PolishDark,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "Calificaciones y reseñas",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PolishDark
+                        )
+                        Text(
+                            text = if (showProfessionalCard) {
+                                job.professionalName?.takeIf { it.isNotBlank() } ?: "Profesional"
+                            } else {
+                                currentUser?.name?.takeIf { it.isNotBlank() } ?: "Cliente"
+                            },
+                            color = PolishGrayText,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                if (detailCardRatings.isEmpty()) {
+                    Text(
+                        text = "Aún no tiene reseñas.",
+                        color = PolishGrayText,
+                        fontSize = 14.sp
+                    )
+                } else {
+                    val dateFmt = remember { java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale("es", "CO")) }
+                    detailCardRatings.forEach { rating ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = PolishBg),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    (1..5).forEach { i ->
+                                        Icon(
+                                            imageVector = Icons.Default.Star,
+                                            contentDescription = null,
+                                            tint = if (i <= rating.stars) Color(0xFFF59E0B) else PolishBorder,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = dateFmt.format(java.util.Date(rating.createdAt.normalizedEpochMs())),
+                                        fontSize = 11.sp,
+                                        color = PolishGrayText
+                                    )
+                                }
+                                if (!rating.comment.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = "\"${rating.comment}\"",
+                                        fontSize = 13.sp,
+                                        color = PolishDark
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
