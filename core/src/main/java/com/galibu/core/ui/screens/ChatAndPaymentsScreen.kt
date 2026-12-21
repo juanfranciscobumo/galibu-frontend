@@ -368,10 +368,8 @@ fun ChatAndPaymentsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
-                .then(
-                    if (embedded) Modifier
-                    else Modifier.windowInsetsPadding(WindowInsets.statusBars)
-                )
+                // El Scaffold anfitrión ya aplica los insets de sistema: añadirlos
+                // aquí otra vez duplicaba el espacio superior e inferior.
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1081,10 +1079,8 @@ fun ChatAndPaymentsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.White)
-                .then(
-                    if (embedded) Modifier
-                    else Modifier.windowInsetsPadding(WindowInsets.navigationBars)
-                )
+                // Sin inset extra: el Scaffold anfitrión ya reserva la barra de
+                // navegación y la fila de envío debe quedar pegada al borde útil.
                 .border(width = 1.dp, color = SurfaceMuted)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
