@@ -107,6 +107,7 @@ fun ChatAndPaymentsScreen(
     var showImageSourceDialog by remember { mutableStateOf(false) }
     var showHireDialog by remember { mutableStateOf(false) }
     var showHireConfirm by remember { mutableStateOf(false) }
+    var showClientCancelConfirm by remember { mutableStateOf(false) }
     var showRejectConfirm by remember { mutableStateOf(false) }
     var showRejectConsultConfirm by remember { mutableStateOf(false) }
     var hirePriceInput by remember { mutableStateOf("") }
@@ -1009,11 +1010,7 @@ fun ChatAndPaymentsScreen(
             )
         if (clientCanCancel) {
             OutlinedButton(
-                onClick = {
-                    job?.id?.let { id ->
-                        viewModel.cancelJob(id, "Cancelada por el cliente") { handleBack() }
-                    }
-                },
+                onClick = { showClientCancelConfirm = true },
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
                 border = BorderStroke(1.dp, ErrorRed),
                 shape = RoundedCornerShape(Radius.Md),
@@ -1509,6 +1506,25 @@ fun ChatAndPaymentsScreen(
                 job?.id?.let { viewModel.clientAcceptJob(it) }
             },
             onDismissRequest = { showHireConfirm = false }
+        )
+    }
+
+    if (showClientCancelConfirm) {
+        GalibuAlertDialog(
+            title = "Cancelar solicitud",
+            message = "¿Deseas cancelar esta solicitud? Se cerrará la conversación y, si tiene " +
+                "postulaciones activas, también se cancelarán y se notificará a los profesionales.",
+            type = GalibuAlertType.WARNING,
+            confirmText = "Sí, cancelar",
+            dismissText = "No, mantener",
+            confirmColor = ErrorRed,
+            onConfirm = {
+                showClientCancelConfirm = false
+                job?.id?.let { id ->
+                    viewModel.cancelJob(id, "Cancelada por el cliente") { handleBack() }
+                }
+            },
+            onDismissRequest = { showClientCancelConfirm = false }
         )
     }
 

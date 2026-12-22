@@ -4190,7 +4190,7 @@ fun CancelJobDialog(
         shape = RoundedCornerShape(16.dp),
         title = {
             Text(
-                text = "Cancelar trabajo",
+                text = "Cancelar solicitud",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = PolishDark
@@ -4201,7 +4201,9 @@ fun CancelJobDialog(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "¿Estás seguro de que deseas cancelar este trabajo?",
+                    text = "¿Estás seguro de que deseas cancelar esta solicitud? Si tiene " +
+                        "postulaciones activas, también se cancelarán y se notificará a los " +
+                        "profesionales.",
                     fontSize = 14.sp,
                     color = PolishGrayText
                 )
