@@ -7875,7 +7875,7 @@ fun ClientJobDetailScreen(
         // profesional. La postulación aceptada es hija de la solicitud y tiene
         // professionalId propio, aunque el padre siga sin él.
         val showAssignedProfessionalCard = !job.professionalId.isNullOrBlank() &&
-            jobStatus !in listOf("OPEN", "ABIERTA", "NEGOTIATING", "NEGOCIANDO", "ASSIGNED")
+            jobStatus !in listOf("OPEN", "ABIERTA")
         if (job.isDirectChat() || showAssignedProfessionalCard) {
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
