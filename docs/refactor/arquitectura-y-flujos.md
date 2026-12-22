@@ -36,8 +36,10 @@ Caddy (TLS) ──► galibu-backend (Spring Boot)
 
 ### 2.1 Flujo de precio (aclarado por negocio)
 - **No existe flujo de oferta/contraoferta** ni precio propuesto.
-- El presupuesto publicado (`budgetMin` / `suggestedPrice`) es solo una
-  **referencia** y se muestra como “Presupuesto de referencia”.
+- El monto que el cliente ingresa al crear la solicitud (`budgetMin` /
+  `suggestedPrice`) y la tarifa que cobra el profesional (`proHourlyRate`)
+  son **opcionales**: son una base/referencia, **no el precio real**. Si no se
+  ingresan, la UI muestra “Precio a convenir”.
 - El profesional y el cliente **acuerdan precio y detalles por el chat**.
 - La postulación del profesional se crea cuando envía su **primer mensaje**
   en el chat abierto con “Contactar”. No hay formulario de propuesta.
@@ -132,6 +134,20 @@ cliente muestre su tarjeta (foto, nombre, reseñas) igual que en contratación
 directa. Al cancelar una postulación `ACCEPTED`, el padre vuelve a `OPEN` y se
 limpia el profesional.
 
+**Cancelación (regla confirmada):** cancelar la solicitud padre cancela
+todas sus postulaciones hijas activas (`NEGOTIATING`, `ACCEPTED` e
+`IN_PROGRESS`), deja en cada una `completionReview = "La solicitud fue
+cancelada"`, publica mensaje de sistema en cada chat y notifica a cada
+profesional. Los hijos se bloquean con `findByIdForUpdate` durante la
+cancelación. Una consulta directa (sin `parentJobId`) no tiene hijas.
+
+**¿Cuándo una solicitud tiene hijas?** Solo las solicitudes publicadas
+(`OPEN`) que reciben postulaciones: cada profesional que envía su primer
+mensaje crea un job hijo `app_*` con `parentJobId` apuntando al padre. Una
+solicitud con 3 postulantes tiene 1 padre y 3 hijos, cada uno con su propio
+chat. Al elegir a uno, el padre queda `ASSIGNED` y las demás hijas se cancelan
+(la elegida pasa a `ACCEPTED`).
+
 ## 4. Flujo directo (consulta/contratación directa)
 
 ```mermaid
@@ -198,22 +214,29 @@ postulaciones ni consuman dos veces el código.
 
 Requieren decisión de negocio o trabajo posterior; no se cambiaron para no
 inventar reglas:
-1. **Cancelar solicitud padre** hoy cancela también hijos `IN_PROGRESS`; falta
-   definir si debe bloquearse o requerir confirmación.
-2. **Estados legacy** y uso de String en `Job.status`: evaluar enum/migración y
+1. **Estados legacy** y uso de String en `Job.status`: evaluar enum/migración y
    retirar alias antiguos.
-3. **Precio pactado**: si negocio algún día quiere registrar el monto acordado
+2. **Precio pactado**: si negocio algún día quiere registrar el monto acordado
    (sin flujo de oferta/contraoferta), definir campo/migración; hoy no se
    persiste.
-4. **Campos residuales** `counterOffer*`/`finalPrice` y referencias antiguas en
+3. **Campos residuales** `counterOffer*`/`finalPrice` y referencias antiguas en
    README/API: limpiar cuando se apruebe migración.
-5. **Rate limit en memoria** (`startServiceAttempts`, rate limit de solicitudes,
+4. **Rate limit en memoria** (`startServiceAttempts`, rate limit de solicitudes,
    monitor): se reinicia con el proceso y no se comparte entre instancias.
-6. **Hilos `chat_*`**: omiten el control de duplicados de solicitudes porque no
+5. **Hilos `chat_*`**: omiten el control de duplicados de solicitudes porque no
    son solicitudes de servicio; validar que cualquier nuevo origen de solicitud
    directa use los prefijos/validaciones correctas.
-7. **Validación en dispositivo físico** de los flujos de tarjeta, código de un
+6. **Validación en dispositivo físico** de los flujos de tarjeta, código de un
    solo uso, aceptación de postulación y chat.
-8. **Operación**: cierre del puerto 8080 cuando HTTPS esté adoptado en todos
+7. **Operación**: cierre del puerto 8080 cuando HTTPS esté adoptado en todos
    los dispositivos; purga del dump en historial Git + rotación de secretos
    (requiere decisión y force-push).
+
+## 9. Reglas confirmadas por negocio
+
+- Precio: no hay oferta/contraoferta; montos de solicitud y tarifa del
+  profesional son opcionales y solo referencia; el precio real se acuerda por
+  chat y no se persiste.
+- Cancelación: cancelar una solicitud padre **sí** cancela todas sus hijas
+  activas, incluidas las que están `IN_PROGRESS` (cubierto por el test
+  `cancelParentCancelsAllActiveChildApplicationsIncludingInProgress`).
