@@ -37,7 +37,7 @@ Abrir `docs/mockups/index.html` en un navegador para ver la galería completa.
 | # | Archivo | Escenario |
 |---|---------|-----------|
 | 13 | `13-profesional-solicitudes-disponibles.svg` | Listado de solicitudes disponibles. |
-| 14 | `14-profesional-detalle-solicitud.svg` | Detalle de solicitud: precio ofertado por el cliente y acuerdo por chat. |
+| 14 | `14-profesional-detalle-solicitud.svg` | Detalle de solicitud: presupuesto de referencia y acuerdo por chat. |
 | 15 | `15-profesional-chat-borrador-postulacion.svg` | Chat en borrador: el primer mensaje envía la postulación. |
 | 16 | `16-profesional-postulacion-enviada.svg` | Postulación enviada a la espera de que el cliente elija. |
 | 17 | `17-profesional-consulta-directa-recibida.svg` | Consulta directa recibida; aceptar o rechazar desde el chat. |

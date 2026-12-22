@@ -1214,7 +1214,7 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    /** Re-baja el detalle del job seleccionado (precio/contraofertas) sin tocar listeners. */
+    /** Re-baja el detalle del job seleccionado (estado/datos actualizados) sin tocar listeners. */
     fun refreshSelectedJob() {
         val jobId = _selectedJobId.value ?: return
         viewModelScope.launch {

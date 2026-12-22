@@ -53,7 +53,7 @@ import com.galibu.core.ui.theme.PolishGreen
  * - [category]: badge de categoría en la fila superior (se omite si es null).
  * - [priceText]: línea de precio en verde (se omite si es null).
  * - [infoContent]: fila inferior de información adicional (rating + nombre del
- *   cliente en el home profesional, número de ofertas en el cliente).
+ *   cliente en el home profesional, número de postulaciones en el cliente).
  */
 @Composable
 fun RequestSummaryCard(

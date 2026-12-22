@@ -116,8 +116,8 @@ class GalibuRepository(
         if (!old.status.equals(new.status, ignoreCase = true)) {
             return when {
                 isPro && new.status == "ACCEPTED" ->
-                    "¡Oferta aceptada! 🎉" to
-                        "$clientName aceptó tu oferta en '$title'. Coordina el inicio por chat."
+                    "¡Solicitud aceptada! 🎉" to
+                        "$clientName aceptó tu solicitud en '$title'. Coordina el inicio por chat."
                 isClient && new.status == "IN_PROGRESS" ->
                     "¡Servicio iniciado! 🚀" to
                         "$proName inició el trabajo de '$title'. Puedes chatear para coordinar."
@@ -126,7 +126,7 @@ class GalibuRepository(
                         "$proName terminó '$title'. Califícalo para completar el cierre."
                 isPro && new.status == "COMPLETED" ->
                     "¡Servicio completado! 🏆" to
-                        "El servicio '$title' quedó completado. Revisa tu calificación y pago."
+                        "El servicio '$title' quedó completado. Revisa tu calificación."
                 else -> null
             }
         }
@@ -385,7 +385,7 @@ class GalibuRepository(
                         if (existingLocal == null) {
                             val notification = AppNotification(
                                 userId = currentUserId,
-                                title = "¡Nueva propuesta de contratación! 🛠️",
+                                title = "¡Nueva solicitud de servicio! 🛠️",
                                 body = "${job.clientName} te ha enviado una solicitud de servicio directo de ${job.category}.",
                                 timestamp = System.currentTimeMillis(),
                                 isRead = false
@@ -914,7 +914,7 @@ class GalibuRepository(
             val welcomeNotification = AppNotification(
                 userId = synced.id,
                 title = "¡Te damos la bienvenida a Bues App!",
-                body = "Gracias por registrarte de forma segura en Bues App. Aquí puedes solicitar servicios técnicos de confianza, recibir cotizaciones transparentes y realizar pagos ágiles con soporte garantizado.",
+                body = "Gracias por registrarte de forma segura en Bues App. Aquí puedes solicitar servicios técnicos de confianza, recibir postulaciones de profesionales y acordar el precio por el chat con soporte garantizado.",
                 timestamp = System.currentTimeMillis(),
                 isRead = false
             )
@@ -1312,7 +1312,7 @@ class GalibuRepository(
         if (!job.professionalId.isNullOrEmpty()) {
             val notification = AppNotification(
                 userId = job.professionalId,
-                title = "¡Nueva propuesta de contratación! 🛠️",
+                title = "¡Nueva solicitud de servicio! 🛠️",
                 body = "${job.clientName} te ha enviado una solicitud de servicio directo de ${job.category}.",
                 timestamp = System.currentTimeMillis(),
                 isRead = false
@@ -1333,9 +1333,8 @@ class GalibuRepository(
     /**
      * Resolves which job thread backs a chat with a professional:
      * 1. Si el profesional ya está asignado a la solicitud, se reutiliza ese job.
-     * 2. Si el cliente contacta a un profesional que solo envió una oferta, se abre
-     *    un hilo privado por (solicitud, profesional): el hilo público de la
-     *    solicitud lo comparten todos los ofertantes y no sirve para negociar.
+     * 2. Si el cliente contacta a un profesional que se postuló, reutiliza el job
+     *    hijo (postulación) con su hilo de chat propio.
      * 3. Si no hay job explícito, reutiliza el trabajo activo más reciente con ese pro.
      * 4. Si no existe, crea un hilo de consulta directo (oculto de "solicitudes").
      * Con [direct] = true (chat abierto desde el directorio de profesionales) se
@@ -1422,55 +1421,6 @@ class GalibuRepository(
         }
     }
 
-    /**
-     * Hilo privado para negociar una oferta. El id es determinístico para
-     * reutilizar el mismo chat cuando el cliente vuelve a tocar "Contactar".
-     */
-    private suspend fun openNegotiationChat(
-        job: JobRequest,
-        proId: String,
-        proName: String,
-        proSpecialty: String
-    ): String? {
-        val chatJobId = "chat_" + UUID.nameUUIDFromBytes("$proId|${job.id}".toByteArray())
-            .toString().replace("-", "")
-        val existing = try { jobRequestDao.getJobByIdSync(chatJobId) } catch (e: Exception) { null }
-        if (existing != null) return existing.id
-        val user = _currentUser.value
-        val created = try {
-            apiService.createJob(
-                CreateJobDto(
-                    id = chatJobId,
-                    category = "Consulta",
-                    title = "Consulta sobre ${job.category.ifBlank { proSpecialty }}",
-                    description = "Chat privado para acordar el precio de una oferta.",
-                    budgetMin = 0.0,
-                    address = job.address.ifBlank { user?.address ?: "Ubicación del cliente" },
-                    department = job.department ?: user?.department ?: "Bogotá D.C.",
-                    municipality = job.municipality ?: user?.municipality ?: "Bogotá",
-                    professionalId = proId,
-                    professionalName = proName,
-                    source = "PUBLISH"
-                )
-            )
-        } catch (e: HttpException) {
-            // Puede existir ya en el backend aunque todavía no esté en Room.
-            try { apiService.getJob(chatJobId) } catch (e2: Exception) { null }
-        } catch (e: Exception) {
-            Log.e("GalibuRepository", "No se pudo abrir el chat de negociación: ${e.localizedMessage}")
-            AppTelemetry.error("chat", "No se pudo abrir el chat de negociación", e)
-            null
-        }
-        if (created != null) {
-            try { insertJobSafe(created) } catch (e: Exception) {
-                Log.e("GalibuRepository", "Error guardando chat de negociación: ${e.localizedMessage}")
-            }
-            AppTelemetry.event("chat.start", mapOf("jobId" to created.id, "offer" to job.id))
-            return created.id
-        }
-        return null
-    }
-
     suspend fun createJobRequest(category: String, title: String, description: String, budget: Double, address: String, department: String = "Bogotá D.C.", municipality: String = "Bogotá", suggestedPrice: Double? = null, professionalId: String? = null, professionalName: String? = null, source: String = "PUBLISH", photos: List<String>? = null, context: Context? = null) = withContext(Dispatchers.IO) {
         RequestTrace.withTransaction {
             val user = _currentUser.value ?: return@withTransaction
@@ -1531,62 +1481,7 @@ class GalibuRepository(
         }
     }
 
-    /**
-     * Direct hire used by the client marketplace: reuses an active job with the same
-     * professional or creates a NEGOTIATING direct-hire job. Returns the job id.
-     */
-    suspend fun hireProfessional(
-        proId: String,
-        proName: String,
-        proSpecialty: String,
-        hourlyRate: Double?,
-        proBaseHourlyRate: Double? = null
-    ): String? = withContext(Dispatchers.IO) {
-        RequestTrace.withTransaction {
-            val user = _currentUser.value ?: return@withTransaction null
-            try {
-                val existing = apiService.jobs(clientId = user.id, professionalId = proId, status = null)
-                    .firstOrNull { it.status == "NEGOTIATING" || it.status == "OPEN" }
-                if (existing != null) {
-                    insertJobSafe(existing)
-                    AppTelemetry.event("job.hire", mapOf("jobId" to existing.id, "reused" to "true"))
-                    return@withTransaction existing.id
-                }
-                // Sin presupuesto (0) la solicitud queda "precio a convenir" y el
-                // profesional cotiza; la tarifa de su perfil solo es referencia.
-                val rate = hourlyRate?.takeIf { it > 0 } ?: 0.0
-                val proProfile = getUserById(proId)
-                val baseHourlyRate = proBaseHourlyRate?.takeIf { it > 0 } ?: proProfile?.hourlyRate
-                val created = apiService.createJob(
-                    CreateJobDto(
-                        category = proSpecialty,
-                        title = "Contratación de $proSpecialty",
-                        description = if (rate > 0) {
-                            "Solicitud de servicio directo con el profesional $proName. Presupuesto propuesto: $${rate} COP."
-                        } else {
-                            "Solicitud de servicio directo con el profesional $proName. Precio a convenir."
-                        },
-                        budgetMin = rate,
-                        address = user.address ?: "Calle 100 # 15-22",
-                        department = user.department ?: "Bogotá D.C.",
-                        municipality = user.municipality ?: "Bogotá",
-                        professionalId = proId,
-                        professionalName = proName,
-                        proHourlyRate = baseHourlyRate
-                    )
-                )
-                insertJobSafe(created)
-                AppTelemetry.event("job.hire", mapOf("jobId" to created.id, "category" to proSpecialty))
-                return@withTransaction created.id
-            } catch (e: Exception) {
-                Log.e("GalibuRepository", "hireProfessional falló: ${e.localizedMessage}")
-                AppTelemetry.error("jobs", "No se pudo contratar al profesional", e)
-                throw e
-            }
-        }
-    }
-
-    // --- Price Bids & Negotiations ---
+    // --- Postulaciones y contratación ---
 
     /**
      * Envía una postulación a una solicitud publicada. El backend devuelve el

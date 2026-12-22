@@ -550,7 +550,7 @@ fun ActivateClientScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     val benefits = listOf(
                         "Publicar solicitudes de servicio",
-                        "Recibir y negociar propuestas de profesionales",
+                        "Recibir postulaciones y acordar el precio por chat",
                         "Contratar directo desde la lista de profesionales",
                         "Chatear, calificar y llevar historial de tus trabajos"
                     )

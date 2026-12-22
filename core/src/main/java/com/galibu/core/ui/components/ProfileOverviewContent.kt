@@ -369,7 +369,7 @@ fun ProfileOverviewContent(
             GalibuAlertDialog(
                 title = "Cambiar de modo",
                 message = if (isProfessional) {
-                    "Al cambiar a modo cliente, dejarás de ver las solicitudes de profesionales y no podrás ofertar servicios. ¿Deseas continuar?"
+                    "Al cambiar a modo cliente, dejarás de ver las solicitudes de profesionales y no podrás postularte a servicios. ¿Deseas continuar?"
                 } else {
                     "Al cambiar a modo profesional, dejarás de ver las solicitudes de clientes y no podrás contratar servicios. ¿Deseas continuar?"
                 },

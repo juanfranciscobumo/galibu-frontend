@@ -223,8 +223,25 @@ fun Long.normalizedEpochMs(): Long =
 fun JobRequest.lastActivityAt(): Long =
     (updatedAt.takeIf { it > 0 } ?: createdAt).normalizedEpochMs()
 
-/** Valor del servicio para sumar ingresos: precio final o, si falta, el presupuesto. */
+/**
+ * Valor de referencia del servicio para estadísticas: precio final o, si falta,
+ * el presupuesto publicado. No es el precio real (ese se acuerda por chat y no
+ * se persiste).
+ */
 fun JobRequest.serviceAmount(): Double = finalPrice ?: budgetMin
+
+/**
+ * Código de verificación que puede mostrar la UI del cliente: solo con
+ * profesional asignado y contratación aceptada (`ACCEPTED` en la postulación,
+ * `ASSIGNED` en la solicitud padre). El backend ya lo oculta en el resto de
+ * casos; esta comprobación evita exponer un valor viejo de la caché Room.
+ */
+fun JobRequest.visibleVerificationCode(): String? {
+    val normalized = status.uppercase()
+    if (professionalId.isNullOrBlank()) return null
+    if (normalized != "ACCEPTED" && normalized != "ASSIGNED") return null
+    return verificationCode?.takeIf { it.isNotBlank() }
+}
 
 /** Colores y textos de estado, compartidos entre cliente y profesional. */
 fun getStatusColor(status: String): Color {

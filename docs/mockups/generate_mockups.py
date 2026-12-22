@@ -517,7 +517,7 @@ c.text(30, y + 48, "Fuga en el tubo bajo el lavaplatos, sale agua al abrir la ll
 c.text(30, y + 86, "Hace 2 horas", 11, 400, GRAY)
 c.text(30, y + 114, "Calle 24 # 15-40, Envigado", 11, 400, GRAY)
 c.text(30, y + 144, "$ 150.000 COP", 16, 700, DARK)
-c.text(186, y + 144, "Precio ofertado por el cliente", 11, 400, GRAY)
+c.text(186, y + 144, "Presupuesto de referencia", 11, 400, GRAY)
 y += 178
 c.rect(16, y, 358, 78, 14, "#E9F7EF")
 c.text(30, y + 24, "Solicitud disponible", 13, 700, GREEN)

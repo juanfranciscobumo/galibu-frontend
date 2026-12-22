@@ -111,6 +111,6 @@ class SyncJobsSnapshotTest : BaseRepositoryTest() {
         callSyncJobsSnapshot(jobs, false, "pro_1")
 
         val notifList = fakeNotificationDao.getNotificationsForUserFlow("pro_1").first()
-        assertTrue(notifList.any { it.title.contains("contrataci") })
+        assertTrue(notifList.any { it.title.contains("solicitud") })
     }
 }

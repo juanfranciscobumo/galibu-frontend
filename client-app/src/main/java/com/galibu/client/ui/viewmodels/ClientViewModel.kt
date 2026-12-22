@@ -20,7 +20,7 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
 
     /** Push del sistema ante aceptar/iniciar/finalizar/calificar (abre el detalle). */
     override fun dispatchEventPush(notif: com.galibu.core.data.model.AppNotification) {
-        // Push de ofertas eliminadas; se ignora.
+        // Push del flujo legado de ofertas; se ignora.
     }
 
     fun createJobRequest(category: String, title: String, description: String, budget: Double, address: String, department: String = "Bogotá D.C.", municipality: String = "Bogotá", suggestedPrice: Double? = null,
@@ -134,38 +134,6 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
                 hideLoading()
                 Log.e("ClientViewModel", "Error iniciando chat: ${e.localizedMessage}")
                 showSnackbar("No se pudo iniciar el chat. Inténtalo de nuevo.")
-            } finally {
-                hideLoading()
-            }
-        }
-    }
-
-    fun hireProfessional(proId: String, proName: String, proSpecialty: String, hourlyRate: Double?, proBaseHourlyRate: Double? = null, onResult: (String) -> Unit) {
-        viewModelScope.launch {
-            try {
-                showLoading("Enviando solicitud de contratación...")
-                val jobId = repository.hireProfessional(proId, proName, proSpecialty, hourlyRate, proBaseHourlyRate)
-                hideLoading()
-                if (jobId != null) {
-                    onResult(jobId)
-                } else {
-                    showSnackbar("No se pudo enviar la solicitud de contratación. Inténtalo de nuevo.")
-                }
-            } catch (e: retrofit2.HttpException) {
-                hideLoading()
-                Log.e("ClientViewModel", "Contratación rechazada (${e.code()}): ${e.localizedMessage}")
-                showError(
-                    repository.backendErrorMessage(e)
-                        ?: "No se pudo enviar la solicitud de contratación. Inténtalo de nuevo."
-                )
-            } catch (e: java.io.IOException) {
-                hideLoading()
-                Log.e("ClientViewModel", "Contratación sin conexión: ${e.localizedMessage}")
-                showError("Sin conexión: no se pudo enviar la solicitud de contratación.")
-            } catch (e: Exception) {
-                hideLoading()
-                Log.e("ClientViewModel", "Error al contratar profesional: ${e.localizedMessage}")
-                showError("No se pudo enviar la solicitud de contratación. Inténtalo de nuevo.")
             } finally {
                 hideLoading()
             }

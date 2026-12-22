@@ -47,7 +47,10 @@ Caddy (TLS) ──► galibu-backend (Spring Boot)
   profesional”).
 - El backend no persiste el precio finalmente acordado. Los campos
   `counterOffer*` / `finalPrice` son residuales y no se escriben; `bids` se
-  eliminó en `V25`.
+  eliminó en `V25`. El frontend ya no muestra tarjeta de “Acordar precio”,
+  hoja de presupuesto propuesto, diálogo de contraoferta ni montos fijos
+  (`20000.0`); toda cifra visible se rotula como presupuesto de referencia o
+  “Precio a convenir”.
 
 ### 2.2 Estados
 Estados canónicos actuales (String en `Job.status`):
@@ -219,8 +222,9 @@ inventar reglas:
 2. **Precio pactado**: si negocio algún día quiere registrar el monto acordado
    (sin flujo de oferta/contraoferta), definir campo/migración; hoy no se
    persiste.
-3. **Campos residuales** `counterOffer*`/`finalPrice` y referencias antiguas en
-   README/API: limpiar cuando se apruebe migración.
+3. **Campos residuales** `counterOffer*`/`finalPrice` en modelo/BD y API:
+   el frontend ya no los usa ni muestra flujos de oferta/contraoferta; limpiar
+   en backend y migración cuando se apruebe.
 4. **Rate limit en memoria** (`startServiceAttempts`, rate limit de solicitudes,
    monitor): se reinicia con el proceso y no se comparte entre instancias.
 5. **Hilos `chat_*`**: omiten el control de duplicados de solicitudes porque no

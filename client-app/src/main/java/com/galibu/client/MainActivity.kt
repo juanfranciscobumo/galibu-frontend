@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
         // El repositorio solo conoce un callback; la Activity decide cómo se
         // muestra la push del sistema. Se registra una vez por proceso.
         com.galibu.core.data.AppGraph.eventPushHandler = { notif ->
-            // Las push de ofertas ya no existen; se ignoran.
+            // Las push de ofertas del flujo legado ya no existen; se ignoran.
         }
 
         setContent {
@@ -369,7 +369,7 @@ class MainActivity : ComponentActivity() {
                                                     proViewModel.markJobNotificationsAsRead(jobId)
                                                     currentRoute = "CHAT"
                                                 },
-                                                emptyMessage = "Aquí se grabarán tus alertas push de ofertas, inicios, finalizaciones y recargas de saldo en tiempo real."
+                                                emptyMessage = "Aquí se grabarán tus alertas push de solicitudes, inicios, finalizaciones y recargas de saldo en tiempo real."
                                             )
                                         }
                                     } else {
@@ -438,16 +438,6 @@ class MainActivity : ComponentActivity() {
                                                     chatIsDirectConsult = false
                                                     returnToInicioSignal = returnToInicioSignal + 1
                                                     currentRoute = "CLIENT_DASHBOARD"
-                                                },
-                                                onHireProfessional = { jobId, price ->
-                                                    val j = viewModel.selectedJob.value
-                                                    if (j != null) {
-                                                        viewModel.hireProfessional(j.professionalId ?: "", j.professionalName ?: "", j.category, price, j.proHourlyRate) { newJobId ->
-                                                            if (newJobId != null) {
-                                                                viewModel.selectJob(newJobId)
-                                                            }
-                                                        }
-                                                    }
                                                 }
                                             )
                                             "NOTIFICATIONS_HISTORY" -> NotificationsAndHistoryScreen(
@@ -459,7 +449,7 @@ class MainActivity : ComponentActivity() {
                                                     viewModel.markJobNotificationsAsRead(jobId)
                                                     currentRoute = "CHAT"
                                                 },
-                                                emptyMessage = "Aquí se grabarán tus alertas push de presupuestos, verificaciones y pagos en tiempo real."
+                                                emptyMessage = "Aquí se grabarán tus alertas push de solicitudes, verificaciones y pagos en tiempo real."
                                             )
                                         }
                                     }

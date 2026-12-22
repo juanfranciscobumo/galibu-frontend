@@ -221,6 +221,7 @@ import com.galibu.core.data.model.canSwitchToProfessional
 import com.galibu.core.data.model.isDirectChat
 import com.galibu.core.data.model.isWithinLastTwoWeeks
 import com.galibu.core.data.model.normalizedEpochMs
+import com.galibu.core.data.model.visibleVerificationCode
 import com.galibu.core.data.SyncScope
 import com.galibu.core.data.AppGraph
 import com.galibu.core.ui.components.CategoryBadge
@@ -743,7 +744,7 @@ fun ClientDashboardScreen(
         myActiveChatIds.sumOf { unreadCounts[it] ?: 0 }
     }
 
-    // Permiso de notificaciones del sistema (Android 13+) para las push de ofertas.
+    // Permiso de notificaciones del sistema (Android 13+) para las push de solicitudes y chat.
     val pushPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { }
@@ -945,7 +946,7 @@ fun ClientDashboardScreen(
             0 -> if (inicioCoachmark.shouldShow.value) listOf(
                 CoachmarkStep.simple(
                     title = "Publica tu primer trabajo",
-                    body = "Pulsa el botón «+» para crear una solicitud y recibir cotizaciones de profesionales cercanos.",
+                    body = "Pulsa el botón «+» para crear una solicitud y recibir postulaciones de profesionales cercanos.",
                     actionLabel = "Siguiente"
                 ),
                 CoachmarkStep.simple(
@@ -1037,11 +1038,11 @@ fun ClientDashboardScreen(
                     professionalName = pro.name,
                     source = "DIRECTORY",
                     onSuccess = {
-                        viewModel.showSuccess("Solicitud de cotización enviada")
+                        viewModel.showSuccess("Solicitud enviada")
                         showProfessionalDetail = false
                     },
                     onError = { msg ->
-                        viewModel.showAlert("No se pudo contratar", msg, true)
+                        viewModel.showAlert("No se pudo enviar la solicitud", msg, true)
                     }
                 )
             },
@@ -1394,7 +1395,7 @@ fun MensajesTab(
     val allMessages by viewModel.allChatMessages.collectAsState()
 
     // Conversaciones: solicitudes activas con profesional asignado, hilos directos
-    // de chat, o solicitudes con mensajes (el pro puede escribir antes de ofertar).
+    // de chat, o solicitudes con mensajes (el pro puede escribir antes de postularse).
     val jobsWithMessages = remember(allMessages) { allMessages.map { it.jobId }.toSet() }
     val chatJobs = remember(clientJobs, currentUserId, jobsWithMessages, unreadCounts) {
         clientJobs.filter { job ->
@@ -2189,7 +2190,7 @@ fun HomeJobRequestCard(
             title = job.title.ifEmpty { job.category },
             description = job.description,
             priceText = cardPrice?.let {
-                "Presupuesto: $${java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(it.toLong())} COP"
+                "Presupuesto de referencia: $${java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(it.toLong())} COP"
             } ?: "Precio a convenir",
             address = job.address.ifEmpty { "${job.municipality ?: ""}, ${job.department ?: ""}" },
             onClick = onClick,
@@ -2496,11 +2497,12 @@ fun JobRequestCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                if (job.finalPrice != null || job.budgetMin != null) {
+                val referenceAmount = job.budgetMin.takeIf { it > 0 }
+                if (referenceAmount != null) {
                     Text(
-                        text = formatCurrency(job.finalPrice ?: job.budgetMin!!),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = "Presupuesto de referencia: ${formatCurrency(referenceAmount)}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
                         color = PolishBlue
                     )
                 }
@@ -3101,7 +3103,7 @@ fun ProfessionalDetailScreen(
                     )
                 }
                 Text(
-                    text = "Tarifa base del profesional",
+                    text = "Tarifa de referencia del profesional",
                     color = PolishGrayText,
                     fontSize = 12.sp
                 )
@@ -3277,7 +3279,7 @@ fun ProfessionalDetailScreen(
         }
     }
 
-    // Hoja de oferta al dar tap en Contratar.
+    // Hoja para solicitar servicio a un profesional (presupuesto opcional de referencia).
     if (showOfferSheet) {
         ModalBottomSheet(
             onDismissRequest = {
@@ -3308,7 +3310,7 @@ fun ProfessionalDetailScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "Presupuesto estimado (opcional)",
+                    text = "Presupuesto de referencia (opcional)",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     color = PolishDark
@@ -3331,7 +3333,7 @@ fun ProfessionalDetailScreen(
                             )
                         } else {
                             Text(
-                                text = "Déjalo vacío si prefieres que el profesional te cotice.",
+                                text = "Es solo una base; el precio real se acuerda por el chat.",
                                 color = PolishGrayText
                             )
                         }
@@ -4069,7 +4071,7 @@ fun JobPostForm(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    text = "Presupuesto estimado (opcional)",
+                    text = "Presupuesto de referencia (opcional)",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     color = PolishDark
@@ -4093,7 +4095,7 @@ fun JobPostForm(
                             )
                         } else {
                             Text(
-                                text = "Déjalo vacío si prefieres recibir cotizaciones y acordar el precio con el profesional.",
+                                text = "Es solo una base; el precio real se acuerda por el chat con el profesional.",
                                 color = PolishGrayText
                             )
                         }
@@ -5233,12 +5235,12 @@ fun JobDetailCard(
             ) {
                 Column {
                     Text(
-                        text = "Presupuesto",
+                        text = "Presupuesto de referencia",
                         fontSize = 12.sp,
                         color = PolishGrayText
                     )
                     Text(
-                        text = formatCurrency(job.finalPrice ?: job.budgetMin ?: 0.0),
+                        text = job.budgetMin.takeIf { it > 0 }?.let { formatCurrency(it) } ?: "Precio a convenir",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = PolishBlue
@@ -5321,7 +5323,7 @@ fun JobDetailCard(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "Ver ofertas")
+                            Text(text = "Ver postulaciones")
                         }
                         OutlinedButton(
                             onClick = onCancel,
@@ -5484,10 +5486,11 @@ fun JobDetailCard(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (job.status.uppercase() == "CANCELLED" && job.counterOfferAmount != null) {
+                    val cancelReason = job.completionReview?.takeIf { it.isNotBlank() }
+                    if (cancelReason != null) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Razón: ${job.completionReview ?: "No especificada"}",
+                            text = "Razón: $cancelReason",
                             fontSize = 13.sp,
                             color = PolishGrayText,
                             textAlign = TextAlign.Center,
@@ -5512,41 +5515,6 @@ fun JobDetailCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(text = "Chat")
-                        }
-                    }
-                    if (job.counterOfferAmount != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFFFF3E0)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    Icons.Default.Money,
-                                    contentDescription = null,
-                                    tint = Color(0xFFFF9800),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
-                                    Text(
-                                        text = "Contraoferta de ${job.counterOfferSender ?: "el profesional"}",
-                                        fontSize = 13.sp,
-                                        color = Color(0xFFE65100),
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    val coAmount = job.counterOfferAmount ?: 0.0
-                                    Text(
-                                        text = formatCurrency(coAmount),
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFE65100)
-                                    )
-                                }
-                            }
                         }
                     }
                 }
@@ -5839,16 +5807,6 @@ fun CompletedJobsSection(
                             fontSize = 13.sp,
                             color = PolishGrayText
                         )
-                        val fp = job.finalPrice
-                        if (fp != null) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = formatCurrency(fp),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PolishGreen
-                            )
-                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -6053,145 +6011,6 @@ fun ChatBubble(
             }
         }
     }
-}
-
-@Composable
-fun CounterOfferDialog(
-    currentAmount: Double?,
-    onDismiss: () -> Unit,
-    onAccept: () -> Unit,
-    onReject: () -> Unit,
-    onCounterOffer: (Double) -> Unit
-) {
-    var counterAmount by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = PolishCard,
-        shape = RoundedCornerShape(16.dp),
-        title = {
-            Text(
-                text = "Contraoferta",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = PolishDark
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                if (currentAmount != null) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = PolishIce
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.Money,
-                                contentDescription = null,
-                                tint = PolishBlue,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text(
-                                    text = "Monto propuesto",
-                                    fontSize = 12.sp,
-                                    color = PolishGrayText
-                                )
-                                Text(
-                                    text = formatCurrency(currentAmount),
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = PolishBlue
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = "Tu contraoferta",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = PolishDark
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                OutlinedTextField(
-                    value = counterAmount,
-                    onValueChange = { newValue ->
-                        if (newValue.all { it.isDigit() || it == '.' }) {
-                            counterAmount = newValue
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Monto en COP") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = PolishBlue,
-                        unfocusedBorderColor = PolishBorder
-                    )
-                )
-            }
-        },
-        confirmButton = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = {
-                        val amount = counterAmount.toDoubleOrNull()
-                        if (amount != null && amount > 0) {
-                            onCounterOffer(amount)
-                        }
-                    },
-                    enabled = (counterAmount.toDoubleOrNull() ?: 0.0) > 0,
-                    colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = "Enviar",
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        },
-        dismissButton = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onReject,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE53935)),
-                    border = ButtonDefaults.outlinedButtonBorder.copy(
-                        brush = androidx.compose.ui.graphics.SolidColor(Color(0xFFE53935))
-                    )
-                ) {
-                    Text(text = "Rechazar")
-                }
-                OutlinedButton(
-                    onClick = onAccept,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PolishGreen),
-                    border = ButtonDefaults.outlinedButtonBorder.copy(
-                        brush = androidx.compose.ui.graphics.SolidColor(PolishGreen)
-                    )
-                ) {
-                    Text(text = "Aceptar")
-                }
-            }
-        }
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -6430,16 +6249,6 @@ fun JobHistoryItem(
                         fontSize = 11.sp,
                         color = statusColor,
                         fontWeight = FontWeight.Medium
-                    )
-                }
-                val fp2 = job.finalPrice
-                if (fp2 != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = formatCurrency(fp2),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PolishDark
                     )
                 }
             }
@@ -7515,7 +7324,7 @@ fun ProfessionalPricingSection(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Tarifa por hora",
+                    text = "Tarifa de referencia",
                     fontSize = 14.sp,
                     color = PolishGrayText
                 )
@@ -7939,7 +7748,7 @@ fun ClientJobDetailScreen(
                 if (job.budgetMin > 0) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Presupuesto: $${java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(job.budgetMin)}",
+                        text = "Presupuesto de referencia: $${java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(job.budgetMin)}",
                         fontSize = 12.sp,
                         color = PolishGrayText
                     )
@@ -7968,8 +7777,9 @@ fun ClientJobDetailScreen(
                         )
                     }
                 }
-                // Código de verificación para iniciar el servicio (solo lo ve el cliente).
-                val verificationCode = job.verificationCode
+                // Código de verificación para iniciar el servicio (solo lo ve el
+                // cliente con profesional asignado y contratación aceptada).
+                val verificationCode = job.visibleVerificationCode()
                 if (!verificationCode.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {

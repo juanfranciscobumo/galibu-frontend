@@ -66,14 +66,14 @@ import com.galibu.core.ui.theme.PolishGreen
 /**
  * Pantalla de chat y pagos compartida entre el modo cliente y el modo profesional.
  * Solo difieren en la resolución del nombre del contraparte cuando aún no hay
- * profesional asignado (lógica del cliente con bids) y en textos de fallback.
+ * profesional asignado y en textos de fallback. El precio y los detalles se
+ * acuerdan por el chat; el monto de la solicitud es solo una referencia.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatAndPaymentsScreen(
     viewModel: SharedViewModel,
     onBack: () -> Unit,
-    onHireProfessional: (String, Double) -> Unit = { _, _ -> },
     /** Chat de consulta abierto desde el directorio: sin acciones de contratación. */
     isDirectConsult: Boolean = false,
     /** Dentro de una hoja inferior: sin inset de barra de estado y con botón para minimizar. */
@@ -105,12 +105,10 @@ fun ChatAndPaymentsScreen(
     androidx.activity.compose.BackHandler { handleBack() }
     val context = LocalContext.current
     var showImageSourceDialog by remember { mutableStateOf(false) }
-    var showHireDialog by remember { mutableStateOf(false) }
     var showHireConfirm by remember { mutableStateOf(false) }
     var showClientCancelConfirm by remember { mutableStateOf(false) }
     var showRejectConfirm by remember { mutableStateOf(false) }
     var showRejectConsultConfirm by remember { mutableStateOf(false) }
-    var hirePriceInput by remember { mutableStateOf("") }
     val pickerScope = rememberCoroutineScope()
     val imagePickerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.GetContent()
@@ -198,7 +196,7 @@ fun ChatAndPaymentsScreen(
     val messages by viewModel.messages.collectAsState()
     val isPartnerTyping by viewModel.isPartnerTyping.collectAsState()
 
-    // Nombre del remitente tomado de los mensajes (cubre pre-oferta sin bid ni asignado).
+    // Nombre del remitente tomado de los mensajes (cubre el chat antes de asignar profesional).
     val peerNameFromMessages = remember(messages, currentUser) {
         messages.filter { it.senderId != currentUser?.id }
             .maxByOrNull { it.timestamp }?.senderName?.takeIf { it.isNotBlank() }
@@ -724,16 +722,15 @@ fun ChatAndPaymentsScreen(
             }
         }
 
-        // Tarjeta "Acordar precio": cualquier participante puede proponer o
-        // actualizar el precio sin salir del chat. El backend crea/actualiza la
-        // oferta y publica el mensaje de sistema.
+        // Presupuesto de referencia: el monto publicado es opcional y solo una
+        // base; el precio real se acuerda en el chat y no se propone ni se
+        // persiste desde la app.
         val chatJobStatus = job?.status?.uppercase()
-        val canAgreePrice = !isDirectConsult && !isChatLocked && jobId != null &&
-            job?.professionalId?.isNotBlank() == true &&
-            (chatJobStatus == "OPEN" || chatJobStatus == "NEGOTIATING") &&
-             !job?.parentJobId.isNullOrBlank()
-        if (canAgreePrice) {
-            val referencePrice = job?.finalPrice ?: job?.budgetMin ?: 0.0
+        val showReferencePriceCard = !isDirectConsult && !isChatLocked && job != null &&
+            !job?.professionalId.isNullOrBlank() &&
+            chatJobStatus in listOf("OPEN", "NEGOTIATING", "ACCEPTED")
+        if (showReferencePriceCard) {
+            val referencePrice = job?.budgetMin?.takeIf { it > 0 }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -753,16 +750,16 @@ fun ChatAndPaymentsScreen(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Acordar precio",
+                        text = "Presupuesto de referencia",
                         color = PolishBlue,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (referencePrice > 0) {
-                            "Referencia actual: $${NumberFormat.getNumberInstance(Locale.US).format(referencePrice)} COP"
+                        text = if (referencePrice != null) {
+                            "$${NumberFormat.getNumberInstance(Locale.US).format(referencePrice)} COP · Es solo una base; acuerden el precio real por el chat."
                         } else {
-                            "Aún no hay un precio acordado"
+                            "Precio a convenir · Acuerden el precio y los detalles por el chat."
                         },
                         color = PolishGrayText,
                         style = MaterialTheme.typography.labelMedium
@@ -848,9 +845,8 @@ fun ChatAndPaymentsScreen(
             }
         } else {
         Column(modifier = Modifier.fillMaxWidth().background(Color.White)) {
-            // Contratar profesional: el cliente contrata desde el chat. Si es una
-            // postulación recibida, la acepta (y se cierran las demás); si es una
-            // consulta directa, crea la solicitud con el presupuesto propuesto.
+            // Contratar profesional: el cliente acepta la postulación desde el
+            // chat después de acordar precio y detalles por la conversación.
             val isClientMode = activeRole.equals("CLIENT", ignoreCase = true)
             val isApplication = !job?.parentJobId.isNullOrBlank()
             val canHireInChat = !isDirectConsult && isClientMode &&
@@ -859,14 +855,7 @@ fun ChatAndPaymentsScreen(
                 (job?.status?.uppercase() ?: "") in listOf("OPEN", "NEGOTIATING", "NEGOCIANDO")
             if (canHireInChat) {
                 Button(
-                    onClick = {
-                        if (isApplication) {
-                            showHireConfirm = true
-                        } else {
-                            hirePriceInput = ""
-                            showHireDialog = true
-                        }
-                    },
+                    onClick = { showHireConfirm = true },
                     colors = ButtonDefaults.buttonColors(containerColor = PolishGreen),
                     shape = RoundedCornerShape(Radius.Md),
                     modifier = Modifier
@@ -1154,7 +1143,7 @@ fun ChatAndPaymentsScreen(
     // Confirmación de finalización. El pago se acuerda por fuera de la app:
     // aquí solo se cierra el trabajo y se habilita la calificación.
     if (showPaymentSheet) {
-        val finalPaymentValue = job?.finalPrice ?: job?.budgetMin ?: 20000.0
+        val referenceAmount = job?.budgetMin?.takeIf { it > 0 }
         ModalBottomSheet(
             onDismissRequest = { if (!isPayingState) showPaymentSheet = false },
             containerColor = CardSurface
@@ -1180,18 +1169,26 @@ fun ChatAndPaymentsScreen(
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
 
-                    HorizontalDivider(color = Color.Gray.copy(alpha = 0.1f))
+                    if (referenceAmount != null) {
+                        HorizontalDivider(color = Color.Gray.copy(alpha = 0.1f))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Monto convenido:", style = MaterialTheme.typography.bodyMedium, color = LightGray)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Presupuesto de referencia:", style = MaterialTheme.typography.bodyMedium, color = LightGray)
+                            Text(
+                                "$${NumberFormat.getNumberInstance(Locale.US).format(referenceAmount)} COP",
+                                color = PolishGreen,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
                         Text(
-                            "$${NumberFormat.getNumberInstance(Locale.US).format(finalPaymentValue)} COP",
-                            color = PolishGreen,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Black
+                            "Es solo una base; el precio real fue el que acordaron por el chat.",
+                            color = LightGray,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 4.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(16.dp))
@@ -1275,7 +1272,6 @@ fun ChatAndPaymentsScreen(
 
     // Professional Dialog to Confirm Finalizing & Requesting Payment
     if (showProFinalizeConfirm) {
-        val finalPaymentValue = job?.finalPrice ?: job?.budgetMin ?: 20000.0
         ModalBottomSheet(
             onDismissRequest = { if (!isSavingState) showProFinalizeConfirm = false },
             containerColor = CardSurface
@@ -1302,8 +1298,7 @@ fun ChatAndPaymentsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "Al finalizar, el trabajo quedará como completado y podrás calificar al cliente. " +
-                            "Recuerda que el pago de $${NumberFormat.getNumberInstance(Locale.US).format(finalPaymentValue)} COP " +
-                            "se acuerda directamente con el cliente (efectivo, Nequi o transferencia).",
+                            "Recuerda que el pago se acuerda directamente con el cliente (efectivo, Nequi o transferencia).",
                         color = LightGray,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -1437,55 +1432,6 @@ fun ChatAndPaymentsScreen(
                     enabled = startServiceVerificationCode.length == 6
                 ) {
                     Text("Iniciar servicio", fontWeight = FontWeight.Bold)
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-        }
-    }
-
-    if (showHireDialog) {
-        ModalBottomSheet(
-            onDismissRequest = { showHireDialog = false },
-            containerColor = CardSurface
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    text = "Contratar profesional",
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = OffWhite
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text("Presupuesto propuesto (opcional). Déjalo vacío si prefieres que el profesional cotice.")
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = hirePriceInput,
-                    onValueChange = { hirePriceInput = it.filter { c -> c.isDigit() } },
-                    placeholder = { Text("Ej: 80000") },
-                    prefix = { Text("$ ") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = { showHireDialog = false }) { Text("Cancelar") }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = {
-                        val price = hirePriceInput.toDoubleOrNull() ?: 0.0
-                        val j = job
-                        if (j != null) {
-                            onHireProfessional(j.id, price)
-                        }
-                        showHireDialog = false
-                        hirePriceInput = ""
-                    }) { Text("Contratar profesional") }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }

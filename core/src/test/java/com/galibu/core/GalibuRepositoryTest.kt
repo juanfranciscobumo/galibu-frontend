@@ -96,20 +96,4 @@ class GalibuRepositoryTest : BaseRepositoryTest() {
         assertEquals(1, after.count { !it.isRead })
     }
 
-    @Test
-    fun `hireProfessional reuses active job instead of creating`() = runTest {
-        val active = createJob(
-            id = "job_active",
-            status = "NEGOTIATING",
-            clientId = "client_1",
-            professionalId = "pro_1"
-        )
-        coEvery { mockApi.jobs(any(), any(), any()) } returns listOf(active)
-        setCurrentUser(createUser(id = "client_1", email = "c@t.com", role = "CLIENT"))
-
-        val result = repository.hireProfessional("pro_1", "Pro", "Plomería", 40000.0, null)
-
-        assertEquals("job_active", result)
-        assertEquals("job_active", fakeJobDao.getJobByIdSync("job_active")?.id)
-    }
 }

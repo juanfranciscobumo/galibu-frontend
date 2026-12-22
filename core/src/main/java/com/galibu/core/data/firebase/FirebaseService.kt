@@ -29,7 +29,7 @@ suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { cont ->
  *  - Auth: recuperación de contraseña ("¿Olvidaste tu contraseña?") y cierre de sesión.
  *  - FCM: notificaciones push.
  *
- * El resto de la aplicación (perfiles, solicitudes, ofertas, chat y notificaciones)
+ * El resto de la aplicación (perfiles, solicitudes, postulaciones, chat y notificaciones)
  * usa el backend propio.
  */
 class FirebaseService(private val apiService: ApiService? = null) {
