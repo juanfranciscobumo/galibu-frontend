@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+  <rect width="390" height="844" fill="#F8FAFC"/>
+  <text x="20" y="24" font-size="12" font-weight="700" fill="#0F172A" text-anchor="start">9:41</text>
+  <rect x="300" y="22" width="3" height="4" rx="1" fill="#0F172A"/>
+  <rect x="305" y="20" width="3" height="6" rx="1" fill="#0F172A"/>
+  <rect x="310" y="18" width="3" height="8" rx="1" fill="#0F172A"/>
+  <rect x="315" y="16" width="3" height="10" rx="1" fill="#0F172A"/>
+  <circle cx="330" cy="21" r="6" fill="none" stroke="#0F172A" stroke-width="1.4"/>
+  <rect x="342" y="15" width="22" height="11" rx="3" fill="none" stroke="#0F172A" stroke-width="1.4"/>
+  <rect x="345" y="18" width="14" height="5" rx="1" fill="#0F172A"/>
+  <rect x="365" y="18" width="2" height="5" rx="1" fill="#0F172A"/>
+  <path d="M26 44 l-7 7 l7 7" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="44" y="56" font-size="20" font-weight="700" fill="#0F172A" text-anchor="start">Detalle de la solicitud</text>
+  <rect x="16" y="78" width="358" height="104" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <circle cx="56" cy="118" r="28" fill="#E0E7FF" stroke="#0066FF" stroke-width="3"/>
+  <text x="56" y="125.28" font-size="17.36" font-weight="700" fill="#0066FF" text-anchor="middle">AR</text>
+  <text x="96" y="107" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start">Andrés</text>
+  <text x="96" y="127" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start">Ramírez</text>
+  <text x="356" y="127" font-size="24" font-weight="700" fill="#64748B" text-anchor="end">›</text>
+  <text x="96" y="148" font-size="14" font-weight="700" fill="#F59E0B" text-anchor="start">★</text>
+  <text x="112" y="148" font-size="13" font-weight="700" fill="#0F172A" text-anchor="start">4.8</text>
+  <text x="140" y="148" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">· 12 reseñas</text>
+  <circle cx="102" cy="160" r="3" fill="#0066FF"/>
+  <text x="112" y="164" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Envigado, Antioquia</text>
+  <rect x="16" y="196" width="358" height="146" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="30" y="224" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start">Instalación de grifería</text>
+  <text x="30" y="248" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Cambio de grifería de cocina por una monomando nueva.</text>
+  <text x="30" y="274" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Presupuesto: $120.000</text>
+  <text x="30" y="292" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Carrera 43 # 52-10, Envigado</text>
+  <rect x="30" y="302" width="164" height="22" rx="11" fill="#D97706"/>
+  <text x="112.0" y="317" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">Pendiente de aceptación</text>
+  <rect x="16" y="356" width="358" height="54" rx="12" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
+  <text x="30" y="378" font-size="12" font-weight="700" fill="#D97706" text-anchor="start">Sin código todavía</text>
+  <text x="30" y="396" font-size="11" font-weight="400" fill="#64748B" text-anchor="start">El profesional aún no ha aceptado la solicitud.</text>
+  <rect x="16" y="446" width="358" height="44" rx="12" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.5"/>
+  <text x="195.0" y="473.0" font-size="14" font-weight="700" fill="#DC2626" text-anchor="middle">Cancelar solicitud</text>
+  <rect x="12" y="770" width="366" height="56" rx="18" fill="#0066FF"/>
+  <circle cx="42" cy="798" r="18" fill="#FFFFFF"/>
+  <circle cx="42" cy="798" r="18" fill="#FFFFFF"/>
+  <circle cx="42" cy="798" r="17" fill="#FFFFFF"/>
+  <text x="42" y="803" font-size="11" font-weight="700" fill="#0066FF" text-anchor="middle">AR</text>
+  <text x="70" y="794" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="start">Chat con Andrés Ramírez</text>
+  <text x="70" y="810" font-size="10" font-weight="400" fill="#E5EDFF" text-anchor="start">Toca para abrir la conversación</text>
+  <circle cx="350" cy="798" r="16" fill="#FFFFFF"/>
+  <text x="350" y="803" font-size="16" font-weight="700" fill="#0066FF" text-anchor="middle">↑</text>
+</svg>

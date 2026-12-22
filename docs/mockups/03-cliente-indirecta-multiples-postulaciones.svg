@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+  <rect width="390" height="844" fill="#F8FAFC"/>
+  <text x="20" y="24" font-size="12" font-weight="700" fill="#0F172A" text-anchor="start">9:41</text>
+  <rect x="300" y="22" width="3" height="4" rx="1" fill="#0F172A"/>
+  <rect x="305" y="20" width="3" height="6" rx="1" fill="#0F172A"/>
+  <rect x="310" y="18" width="3" height="8" rx="1" fill="#0F172A"/>
+  <rect x="315" y="16" width="3" height="10" rx="1" fill="#0F172A"/>
+  <circle cx="330" cy="21" r="6" fill="none" stroke="#0F172A" stroke-width="1.4"/>
+  <rect x="342" y="15" width="22" height="11" rx="3" fill="none" stroke="#0F172A" stroke-width="1.4"/>
+  <rect x="345" y="18" width="14" height="5" rx="1" fill="#0F172A"/>
+  <rect x="365" y="18" width="2" height="5" rx="1" fill="#0F172A"/>
+  <path d="M26 44 l-7 7 l7 7" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="44" y="56" font-size="20" font-weight="700" fill="#0F172A" text-anchor="start">Detalle de la solicitud</text>
+  <rect x="16" y="78" width="358" height="166" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="30" y="106" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start">Arreglo de fuga en la cocina</text>
+  <circle cx="36" cy="124" r="4" fill="#22C55E"/>
+  <text x="46" y="128" font-size="11" font-weight="400" fill="#64748B" text-anchor="start">En línea</text>
+  <text x="30" y="150" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Fuga en el tubo bajo el lavaplatos, sale agua al abrir la llave.</text>
+  <text x="30" y="176" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Presupuesto: $150.000</text>
+  <text x="30" y="194" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Calle 24 # 15-40, Envigado</text>
+  <rect x="30" y="204" width="62" height="22" rx="11" fill="#64748B"/>
+  <text x="61.0" y="219" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">Abierta</text>
+  <text x="16" y="276" font-size="15" font-weight="700" fill="#0F172A" text-anchor="start">Profesionales postulados (3)</text>
+  <rect x="16" y="290" width="358" height="211" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <rect x="28" y="302" width="91" height="22" rx="10" fill="#D1FAE5"/>
+  <text x="42" y="317" font-size="12" font-weight="700" fill="#10B981" text-anchor="start">✓</text>
+  <text x="56" y="316" font-size="11" font-weight="700" fill="#10B981" text-anchor="start">Postulado</text>
+  <circle cx="56" cy="360" r="28" fill="#E0E7FF" stroke="#0066FF" stroke-width="3"/>
+  <text x="56" y="367.28" font-size="17.36" font-weight="700" fill="#0066FF" text-anchor="middle">AR</text>
+  <text x="96" y="349" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start">Andrés</text>
+  <text x="96" y="369" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start">Ramírez</text>
+  <text x="96" y="390" font-size="14" font-weight="700" fill="#F59E0B" text-anchor="start">★</text>
+  <text x="112" y="390" font-size="13" font-weight="700" fill="#0F172A" text-anchor="start">4.8</text>
+  <text x="140" y="390" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">· 12 reseñas</text>
+  <circle cx="102" cy="402" r="3" fill="#0066FF"/>
+  <text x="112" y="406" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Envigado, Antioquia</text>
+  <circle cx="102" cy="420" r="5" fill="none" stroke="#64748B" stroke-width="1.4"/>
+  <line x1="102" y1="417" x2="102" y2="420" stroke="#64748B" stroke-width="1.2"/>
+  <line x1="102" y1="420" x2="104" y2="421" stroke="#64748B" stroke-width="1.2"/>
+  <text x="112" y="424" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Hace 2 horas</text>
+  <line x1="28" y1="442" x2="362" y2="442" stroke="#E2E8F0" stroke-width="1"/>
+  <rect x="32" y="452" width="326" height="34" rx="12" fill="#0066FF"/>
+  <text x="195.0" y="474.0" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">Chat con el profesional</text>
+  <rect x="16" y="513" width="358" height="211" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <rect x="28" y="525" width="91" height="22" rx="10" fill="#D1FAE5"/>
+  <text x="42" y="540" font-size="12" font-weight="700" fill="#10B981" text-anchor="start">✓</text>
+  <text x="56" y="539" font-size="11" font-weight="700" fill="#10B981" text-anchor="start">Postulado</text>
+  <circle cx="56" cy="583" r="28" fill="#E0E7FF" stroke="#0066FF" stroke-width="3"/>
+  <text x="56" y="590.28" font-size="17.36" font-weight="700" fill="#0066FF" text-anchor="middle">LG</text>
+  <text x="96" y="572" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start">Laura</text>
+  <text x="96" y="592" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start">Gómez</text>
+  <text x="96" y="613" font-size="14" font-weight="700" fill="#F59E0B" text-anchor="start">★</text>
+  <text x="112" y="613" font-size="13" font-weight="700" fill="#0F172A" text-anchor="start">4.6</text>
+  <text x="140" y="613" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">· 8 reseñas</text>
+  <circle cx="102" cy="625" r="3" fill="#0066FF"/>
+  <text x="112" y="629" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Medellín, Antioquia</text>
+  <circle cx="102" cy="643" r="5" fill="none" stroke="#64748B" stroke-width="1.4"/>
+  <line x1="102" y1="640" x2="102" y2="643" stroke="#64748B" stroke-width="1.2"/>
+  <line x1="102" y1="643" x2="104" y2="644" stroke="#64748B" stroke-width="1.2"/>
+  <text x="112" y="647" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Hace 5 horas</text>
+  <line x1="28" y1="665" x2="362" y2="665" stroke="#E2E8F0" stroke-width="1"/>
+  <rect x="32" y="675" width="326" height="34" rx="12" fill="#0066FF"/>
+  <text x="195.0" y="697.0" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">Chat con el profesional</text>
+  <rect x="16" y="736" width="358" height="211" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <rect x="28" y="748" width="91" height="22" rx="10" fill="#D1FAE5"/>
+  <text x="42" y="763" font-size="12" font-weight="700" fill="#10B981" text-anchor="start">✓</text>
+  <text x="56" y="762" font-size="11" font-weight="700" fill="#10B981" text-anchor="start">Postulado</text>
+  <circle cx="56" cy="806" r="28" fill="#E0E7FF" stroke="#0066FF" stroke-width="3"/>
+  <text x="56" y="813.28" font-size="17.36" font-weight="700" fill="#0066FF" text-anchor="middle">CP</text>
+  <text x="96" y="795" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start">Carlos</text>
+  <text x="96" y="815" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start">Pérez</text>
+  <text x="96" y="836" font-size="14" font-weight="700" fill="#F59E0B" text-anchor="start">★</text>
+  <text x="112" y="836" font-size="13" font-weight="700" fill="#0F172A" text-anchor="start">5.0</text>
+  <text x="140" y="836" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">· 3 reseñas</text>
+  <circle cx="102" cy="848" r="3" fill="#0066FF"/>
+  <text x="112" y="852" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Sabaneta, Antioquia</text>
+  <circle cx="102" cy="866" r="5" fill="none" stroke="#64748B" stroke-width="1.4"/>
+  <line x1="102" y1="863" x2="102" y2="866" stroke="#64748B" stroke-width="1.2"/>
+  <line x1="102" y1="866" x2="104" y2="867" stroke="#64748B" stroke-width="1.2"/>
+  <text x="112" y="870" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Hace 1 día</text>
+  <line x1="28" y1="888" x2="362" y2="888" stroke="#E2E8F0" stroke-width="1"/>
+  <rect x="32" y="898" width="326" height="34" rx="12" fill="#0066FF"/>
+  <text x="195.0" y="920.0" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">Chat con el profesional</text>
+</svg>
