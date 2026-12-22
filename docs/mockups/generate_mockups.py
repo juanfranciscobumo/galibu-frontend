@@ -261,6 +261,48 @@ def save(name, canvas):
     print("wrote", path.name)
 
 
+def chat_top(c, name, subtitle="En línea", initials="AR"):
+    c.add(f'<path d="M26 44 l-7 7 l7 7" fill="none" stroke="{DARK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>')
+    c.circle(64, 54, 18, ICE, BLUE, 2)
+    c.text(64, 59, initials, 12, 700, BLUE, "middle")
+    c.text(90, 50, name, 16, 700, DARK)
+    c.text(90, 66, subtitle, 11, 400, GRAY)
+    c.line(0, 84, W, 84, BORDER, 1)
+    return 98
+
+
+def bubble(c, y, lines, mine=False):
+    fs = 12
+    w = max(len(l) for l in lines) * fs * 0.55 + 26
+    w = min(w, 300)
+    h = 16 + len(lines) * 17
+    x = W - 16 - w if mine else 16
+    if mine:
+        c.rect(x, y, w, h, 14, BLUE)
+        fg = WHITE
+    else:
+        c.rect(x, y, w, h, 14, WHITE, BORDER, 1)
+        fg = DARK
+    for i, line in enumerate(lines):
+        c.text(x + 12, y + 22 + i * 17, line, fs, 400, fg)
+    return y + h + 8
+
+
+def system_note(c, y, lines):
+    for line in lines:
+        c.text(W / 2, y + 12, line, 11, 400, GRAY, "middle")
+        y += 16
+    return y + 6
+
+
+def chat_input(c, placeholder="Escribe un mensaje..."):
+    y = H - 68
+    c.rect(12, y, 316, 46, 23, WHITE, BORDER, 1)
+    c.text(28, y + 28, placeholder, 12, 400, GRAY)
+    c.circle(352, y + 23, 20, BLUE)
+    c.text(352, y + 28, "↑", 16, 700, WHITE, "middle")
+
+
 # ---------------------------------------------------------------- CLIENTE 01-03
 def client_indirect(name, applicants, photos=True):
     c = Canvas()
@@ -300,27 +342,23 @@ client_indirect("03-cliente-indirecta-multiples-postulaciones.svg", [
     ("CP", "Carlos", "Pérez", "5.0", 3, "Sabaneta, Antioquia", "Hace 1 día"),
 ], photos=False)
 
-# 04 Detalle de propuesta y precio
+# 04 Chat: acuerdo de precio y contratación
 c = Canvas()
 status_bar(c)
-y = header(c, "Propuesta del profesional")
-y = person_card(c, y, name1="Andrés", name2="Ramírez", initials="AR", rating="4.8",
-                        reviews=12, location="Envigado, Antioquia", chevron=True) + 14
-c.rect(16, y, 358, 178, 16, WHITE, BORDER, 1)
-c.text(30, y + 26, "Presupuesto de referencia", 12, 400, GRAY)
-c.text(360, y + 26, "$150.000", 13, 700, DARK, "end")
-c.line(30, y + 40, 360, y + 40)
-c.text(30, y + 64, "Precio propuesto", 12, 700, BLUE)
-c.rect(270, y + 46, 90, 26, 13, ICE)
-c.text(315, y + 63, "$180.000", 13, 700, BLUE, "middle")
-c.text(30, y + 94, "Incluye desplazamiento y materiales básicos.", 12, 400, GRAY)
-c.text(30, y + 116, "Disponible hoy en la tarde.", 12, 400, GRAY)
-c.text(30, y + 156, "Andrés Ramírez · Hace 2 horas", 11, 400, GRAY)
-y += 178 + 20
-button(c, y, "Aceptar propuesta")
-button(c, y + 54, "Chat con el profesional", outlined=True)
-button(c, y + 108, "Rechazar postulación", outlined=True, stroke=RED)
-save("04-cliente-detalle-propuesta-precio.svg", c)
+y = chat_top(c, "Andrés Ramírez", "En línea", "AR")
+c.rect(16, y, 358, 40, 12, "#F0F7FF", BORDER, 1)
+c.text(28, y + 17, "Arreglo de fuga en la cocina", 11, 700, DARK)
+c.text(28, y + 32, "Presupuesto de referencia: $150.000", 11, 400, GRAY)
+y += 58
+y = system_note(c, y, ["Andrés Ramírez envió su postulación.",
+                       "Pueden acordar el precio y los detalles por el chat."])
+y = bubble(c, y, ["Hola Laura, puedo hacerlo hoy.", "¿Te sirve en $160.000 con materiales?"])
+y = bubble(c, y, ["Perfecto, ¿incluye desplazamiento?"], mine=True)
+y = bubble(c, y, ["Sí, incluye desplazamiento.", "Quedo atento."])
+button(c, H - 190, "Contratar profesional", fill=GREEN)
+button(c, H - 136, "Rechazar profesional", outlined=True, stroke=RED)
+chat_input(c)
+save("04-cliente-chat-acordar-y-contratar.svg", c)
 
 # 05 Directa enviada
 for fname, status_text, status_bg, note in [
@@ -473,82 +511,80 @@ status_bar(c)
 y = header(c, "Solicitud de servicio", "Plomería")
 y = person_card(c, y, name1="Laura", name2="Gómez", initials="LG", rating="4.9",
                         reviews=5, location="Rionegro, Antioquia", online=True, chevron=True) + 14
-c.rect(16, y, 358, 170, 16, "#F0F7FF", BORDER, 1)
+c.rect(16, y, 358, 164, 16, "#F0F7FF", BORDER, 1)
 c.text(30, y + 26, "Plomería", 17, 700, DARK)
 c.text(30, y + 48, "Fuga en el tubo bajo el lavaplatos, sale agua al abrir la llave.", 12, 400, GRAY)
 c.text(30, y + 86, "Hace 2 horas", 11, 400, GRAY)
 c.text(30, y + 114, "Calle 24 # 15-40, Envigado", 11, 400, GRAY)
-c.text(30, y + 142, "Presupuesto de referencia: $150.000", 12, 700, GREEN)
-y += 184
-button(c, y, "Enviar propuesta")
-button(c, y + 54, "Chat con el cliente", outlined=True)
+c.text(30, y + 144, "$ 150.000 COP", 16, 700, DARK)
+c.text(186, y + 144, "Precio ofertado por el cliente", 11, 400, GRAY)
+y += 178
+c.rect(16, y, 358, 78, 14, "#E9F7EF")
+c.text(30, y + 24, "Solicitud disponible", 13, 700, GREEN)
+c.text(30, y + 44, "Conversa con el cliente y acuerda el precio por el chat.", 11, 400, GRAY)
+c.text(30, y + 60, "Tu solicitud se envía al escribir el primer mensaje.", 11, 400, GRAY)
+chat_bar(c, "Chat con Laura Gómez", "Toca para abrir la conversación", initials="LG")
 save("14-profesional-detalle-solicitud.svg", c)
 
-# 15 Enviar propuesta económica
+# 15 Chat en borrador: el primer mensaje envía la postulación
 c = Canvas()
 status_bar(c)
-y = header(c, "Enviar propuesta")
-c.rect(16, y, 358, 92, 16, WHITE, BORDER, 1)
-c.text(30, y + 24, "Arreglo de fuga en la cocina", 14, 700, DARK)
-c.text(30, y + 44, "Cliente: Laura Gómez", 11, 400, GRAY)
-c.text(30, y + 66, "Presupuesto de referencia", 11, 400, GRAY)
-c.text(360, y + 66, "$150.000", 13, 700, DARK, "end")
-y += 108
-c.text(16, y + 16, "Tu precio propuesto", 12, 700, DARK)
-c.rect(16, y + 24, 358, 50, 12, WHITE, BLUE, 1.5)
-c.text(30, y + 56, "$ 180.000", 16, 700, DARK)
-y += 90
-c.text(16, y + 16, "Mensaje (opcional)", 12, 700, DARK)
-c.rect(16, y + 24, 358, 90, 12, WHITE, BORDER, 1)
-c.text(30, y + 46, "Incluye desplazamiento y materiales básicos.", 12, 400, DARK)
-c.text(30, y + 64, "Disponible hoy en la tarde.", 12, 400, DARK)
-y += 130
-c.text(16, y + 4, "El cliente verá tu precio y podrá aceptarlo desde el chat.", 11, 400, GRAY)
-button(c, y + 24, "Enviar propuesta")
-save("15-profesional-enviar-propuesta.svg", c)
+y = chat_top(c, "Laura Gómez", "Cliente", "LG")
+c.rect(16, y + 4, 358, 70, 12, "#E0E7FF", None, 1)
+c.text(28, y + 24, "Aún no has enviado tu postulación.", 11, 700, BLUE)
+c.text(28, y + 42, "Tu solicitud se envía al escribir el primer mensaje.", 11, 400, DARK)
+c.text(28, y + 58, "Así solo contactas a los clientes que te interesan.", 11, 400, GRAY)
+y += 92
+y = system_note(c, y, ["Acuerda el precio y los detalles por el chat."])
+chat_input(c, "Escribe tu primer mensaje...")
+save("15-profesional-chat-borrador-postulacion.svg", c)
 
-# 16 Propuesta enviada
+# 16 Postulación enviada (detalle del profesional)
 c = Canvas()
 status_bar(c)
-y = header(c, "Propuesta enviada")
-c.rect(16, y + 10, 358, 250, 16, WHITE, BORDER, 1)
-c.circle(W / 2, y + 56, 30, "#D1FAE5")
-c.text(W / 2, y + 66, "✓", 28, 700, GREEN, "middle")
-c.text(W / 2, y + 112, "Propuesta enviada", 18, 700, DARK, "middle")
-c.text(W / 2, y + 134, "Tu precio propuesto: $180.000", 13, 700, BLUE, "middle")
-c.text(W / 2, y + 156, "El cliente decidirá si acepta.", 12, 400, GRAY, "middle")
-button(c, y + 184, "Chat con el cliente", outlined=True, x=40, w=310, h=42)
-y += 280
-button(c, y, "Ver mis solicitudes")
-save("16-profesional-propuesta-enviada.svg", c)
-
-# 17 Contratación directa recibida
-c = Canvas()
-status_bar(c)
-y = header(c, "Solicitud de servicio", "Instalación de grifería")
+y = header(c, "Solicitud de servicio", "Arreglo de fuga en la cocina")
 y = person_card(c, y, name1="Laura", name2="Gómez", initials="LG", rating="4.9",
                         reviews=5, location="Rionegro, Antioquia", online=True, chevron=True) + 14
-y = job_card(c, y, title="Instalación de grifería",
-             desc="Cambio de grifería de cocina por una monomando nueva.",
-             budget="Presupuesto de referencia: $120.000",
-             address="Carrera 43 # 52-10, Envigado",
+y = job_card(c, y, title="Arreglo de fuga en la cocina",
+             desc="Fuga en el tubo bajo el lavaplatos, sale agua al abrir la llave.",
+             budget="Presupuesto de referencia: $150.000",
+             address="Calle 24 # 15-40, Envigado",
              status_text="En negociación", status_bg=PURPLE) + 14
-c.rect(16, y, 358, 64, 12, "#FFFBEB", "#FDE68A", 1)
-c.text(30, y + 24, "Laura te contrató directamente", 13, 700, DARK_AMBER)
-c.text(30, y + 44, "Acepta para acordar el inicio del servicio.", 11, 400, GRAY)
-y += 82
-button(c, y, "Aceptar contratación", fill=GREEN)
-button(c, y + 54, "Rechazar", outlined=True, stroke=RED)
-save("17-profesional-contratacion-directa-recibida.svg", c)
+c.rect(16, y, 358, 92, 14, "#FFFBEB", "#FDE68A", 1)
+c.text(30, y + 24, "Postulación enviada", 14, 700, DARK_AMBER)
+c.text(30, y + 44, "Acuerda el precio y los detalles por el chat.", 11, 400, GRAY)
+c.text(30, y + 60, "El cliente elegirá al profesional y podrás iniciar", 11, 400, GRAY)
+c.text(30, y + 76, "el servicio cuando te acepte.", 11, 400, GRAY)
+chat_bar(c, "Chat con Laura Gómez", "Toca para abrir la conversación", initials="LG")
+save("16-profesional-postulacion-enviada.svg", c)
 
-# 18 Aceptar o rechazar contratación
+# 17 Consulta directa recibida (chat con el cliente)
+c = Canvas()
+status_bar(c)
+y = chat_top(c, "Laura Gómez", "Cliente", "LG")
+c.rect(16, y, 358, 40, 12, "#F0F7FF", BORDER, 1)
+c.text(28, y + 17, "Instalación de grifería", 11, 700, DARK)
+c.text(28, y + 32, "Presupuesto de referencia: $120.000", 11, 400, GRAY)
+y += 58
+y = system_note(c, y, ["Laura Gómez te contactó directamente.",
+                       "Pueden acordar el precio y los detalles por el chat."])
+y = bubble(c, y, ["Hola Andrés, necesito instalar", "una grifería nueva en la cocina."])
+y = bubble(c, y, ["Hola Laura, claro que sí.", "¿Te sirve hoy en la tarde?"], mine=True)
+y = bubble(c, y, ["Perfecto, ¿en cuánto queda?"])
+button(c, H - 190, "Aceptar solicitud", fill=GREEN)
+button(c, H - 136, "Rechazar solicitud", outlined=True, stroke=RED)
+chat_input(c)
+save("17-profesional-consulta-directa-recibida.svg", c)
+
+# 18 Diálogo para rechazar una solicitud directa
 c = Canvas()
 status_bar(c)
 header(c, "Solicitud de servicio", "Instalación de grifería")
-dialog(c, 230, 290, "¿Aceptar la contratación?",
-       ["Al aceptar, el cliente podrá compartirte el", "código de verificación para iniciar el servicio."],
-       "Aceptar", "Rechazar", primary_fill=GREEN)
-save("18-profesional-aceptar-rechazar-contratacion.svg", c)
+dialog(c, 230, 290, "Rechazar solicitud",
+       ["¿Deseas rechazar esta consulta?", "La conversación se cerrará y el cliente",
+        "será notificado."],
+       "Rechazar", "Cancelar", primary_fill=RED)
+save("18-profesional-rechazar-solicitud-dialogo.svg", c)
 
 # 19 Servicio aceptado
 c = Canvas()
@@ -563,24 +599,30 @@ y = job_card(c, y, title="Arreglo de fuga en la cocina",
              status_text="Aceptada", status_bg=GREEN) + 14
 c.rect(16, y, 358, 64, 12, ICE)
 c.text(30, y + 24, "Servicio aceptado", 13, 700, BLUE)
-c.text(30, y + 44, "Pide el código al cliente cuando llegues al lugar.", 11, 400, GRAY)
+c.text(30, y + 44, "El cliente aceptó tu oferta. Inicia el servicio cuando llegues.", 11, 400, GRAY)
 y += 80
 button(c, y, "Iniciar servicio")
 chat_bar(c, "Chat con Laura Gómez", "Toca para abrir la conversación", initials="LG")
 save("19-profesional-servicio-aceptado.svg", c)
 
-# 20 Introducir código
+# 20 Introducir código (hoja inferior real de la app)
 c = Canvas()
 status_bar(c)
 header(c, "Solicitud de servicio", "Arreglo de fuga en la cocina")
-dialog(c, 190, 360, "Iniciar servicio",
-       ["Ingresa el código de verificación", "que te dio el cliente."],
-       "Iniciar", "Cancelar", primary_fill=BLUE)
-for i, d in enumerate("482913"):
-    bx = 62 + i * 46
-    c.rect(bx, 366, 40, 48, 10, WHITE, BLUE, 1.5)
-    c.text(bx + 20, 397, d, 20, 700, DARK, "middle")
-save("20-profesional-introducir-codigo.svg", c)
+dim = Canvas()
+dim.parts = list(c.parts)
+dim.rect(0, 0, W, H, 0, "#0F172A", None, 1, 0.35)
+top = 420
+dim.add(f'<path d="M0 {top+20} Q0 {top} 20 {top} H370 Q390 {top} 390 {top+20} V{H} H0 Z" fill="{WHITE}"/>')
+dim.rect(W / 2 - 21, top + 8, 42, 4, 2, BORDER)
+dim.text(20, top + 48, "Iniciar servicio", 20, 700, DARK)
+dim.text(20, top + 76, "Ingresa el código de verificación de 6 dígitos", 13, 400, GRAY)
+dim.text(20, top + 94, "que el cliente te compartió.", 13, 400, GRAY)
+dim.rect(20, top + 112, 350, 56, 12, WHITE, BLUE, 1.5)
+dim.text(34, top + 146, "482913", 18, 700, DARK)
+button(dim, top + 188, "Iniciar", x=20, w=350)
+dim.text(W / 2, top + 270, "Cancelar", 13, 400, GRAY, "middle")
+save("20-profesional-introducir-codigo.svg", dim)
 
 # 21 Servicio en curso
 c = Canvas()
@@ -594,8 +636,8 @@ y = job_card(c, y, title="Arreglo de fuga en la cocina",
              address="Calle 24 # 15-40, Envigado",
              status_text="En progreso", status_bg=BLUE) + 14
 c.rect(16, y, 358, 64, 12, ICE)
-c.text(30, y + 24, "Servicio en curso", 13, 700, BLUE)
-c.text(30, y + 44, "El cliente ya compartió el código de inicio.", 11, 400, GRAY)
+c.text(30, y + 24, "Servicio en progreso", 13, 700, BLUE)
+c.text(30, y + 44, "Finaliza el servicio cuando termines el trabajo.", 11, 400, GRAY)
 y += 80
 button(c, y, "Finalizar servicio")
 chat_bar(c, "Chat con Laura Gómez", "Toca para abrir la conversación", initials="LG")
@@ -605,9 +647,9 @@ save("21-profesional-servicio-en-curso.svg", c)
 c = Canvas()
 status_bar(c)
 header(c, "Solicitud de servicio", "Arreglo de fuga en la cocina")
-dialog(c, 230, 290, "¿Finalizar el servicio?",
-       ["Al finalizar podrás calificar al cliente y", "el servicio quedará terminado."],
-       "Finalizar", "Cancelar", primary_fill=BLUE)
+dialog(c, 230, 300, "Finalizar servicio",
+       ["¿Confirmas que terminaste el servicio de", "'Arreglo de fuga en la cocina'?"],
+       "Finalizar servicio", "Cancelar", primary_fill=BLUE)
 save("22-profesional-finalizar-servicio.svg", c)
 
 # 23 Calificar cliente

@@ -11,7 +11,7 @@
   <rect x="365" y="18" width="2" height="5" rx="1" fill="#0F172A"/>
   <path d="M26 44 l-7 7 l7 7" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="44" y="56" font-size="20" font-weight="700" fill="#0F172A" text-anchor="start">Solicitud de servicio</text>
-  <text x="44" y="74" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Instalación de grifería</text>
+  <text x="44" y="74" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Arreglo de fuga en la cocina</text>
   <rect x="16" y="92" width="358" height="104" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
   <circle cx="56" cy="132" r="28" fill="#E0E7FF" stroke="#0066FF" stroke-width="3"/>
   <text x="56" y="139.28" font-size="17.36" font-weight="700" fill="#0066FF" text-anchor="middle">LG</text>
@@ -25,17 +25,24 @@
   <circle cx="102" cy="174" r="3" fill="#0066FF"/>
   <text x="112" y="178" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Rionegro, Antioquia</text>
   <rect x="16" y="210" width="358" height="146" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="30" y="238" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start">Instalación de grifería</text>
-  <text x="30" y="262" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Cambio de grifería de cocina por una monomando nueva.</text>
-  <text x="30" y="288" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Presupuesto de referencia: $120.000</text>
-  <text x="30" y="306" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Carrera 43 # 52-10, Envigado</text>
+  <text x="30" y="238" font-size="17" font-weight="700" fill="#0F172A" text-anchor="start">Arreglo de fuga en la cocina</text>
+  <text x="30" y="262" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Fuga en el tubo bajo el lavaplatos, sale agua al abrir la llave.</text>
+  <text x="30" y="288" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Presupuesto de referencia: $150.000</text>
+  <text x="30" y="306" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Calle 24 # 15-40, Envigado</text>
   <rect x="30" y="316" width="107" height="22" rx="11" fill="#7C3AED"/>
   <text x="83.5" y="331" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">En negociación</text>
-  <rect x="16" y="370" width="358" height="64" rx="12" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
-  <text x="30" y="394" font-size="13" font-weight="700" fill="#D97706" text-anchor="start">Laura te contrató directamente</text>
-  <text x="30" y="414" font-size="11" font-weight="400" fill="#64748B" text-anchor="start">Acepta para acordar el inicio del servicio.</text>
-  <rect x="16" y="452" width="358" height="44" rx="12" fill="#10B981"/>
-  <text x="195.0" y="479.0" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">Aceptar contratación</text>
-  <rect x="16" y="506" width="358" height="44" rx="12" fill="#FFFFFF" stroke="#DC2626" stroke-width="1.5"/>
-  <text x="195.0" y="533.0" font-size="14" font-weight="700" fill="#DC2626" text-anchor="middle">Rechazar</text>
+  <rect x="16" y="370" width="358" height="92" rx="14" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
+  <text x="30" y="394" font-size="14" font-weight="700" fill="#D97706" text-anchor="start">Postulación enviada</text>
+  <text x="30" y="414" font-size="11" font-weight="400" fill="#64748B" text-anchor="start">Acuerda el precio y los detalles por el chat.</text>
+  <text x="30" y="430" font-size="11" font-weight="400" fill="#64748B" text-anchor="start">El cliente elegirá al profesional y podrás iniciar</text>
+  <text x="30" y="446" font-size="11" font-weight="400" fill="#64748B" text-anchor="start">el servicio cuando te acepte.</text>
+  <rect x="12" y="770" width="366" height="56" rx="18" fill="#0066FF"/>
+  <circle cx="42" cy="798" r="18" fill="#FFFFFF"/>
+  <circle cx="42" cy="798" r="18" fill="#FFFFFF"/>
+  <circle cx="42" cy="798" r="17" fill="#FFFFFF"/>
+  <text x="42" y="803" font-size="11" font-weight="700" fill="#0066FF" text-anchor="middle">LG</text>
+  <text x="70" y="794" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="start">Chat con Laura Gómez</text>
+  <text x="70" y="810" font-size="10" font-weight="400" fill="#E5EDFF" text-anchor="start">Toca para abrir la conversación</text>
+  <circle cx="350" cy="798" r="16" fill="#FFFFFF"/>
+  <text x="350" y="803" font-size="16" font-weight="700" fill="#0066FF" text-anchor="middle">↑</text>
 </svg>

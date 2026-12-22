@@ -13,12 +13,12 @@
   <text x="44" y="56" font-size="20" font-weight="700" fill="#0F172A" text-anchor="start">Solicitud de servicio</text>
   <text x="44" y="74" font-size="12" font-weight="400" fill="#64748B" text-anchor="start">Arreglo de fuga en la cocina</text>
   <rect x="0" y="0" width="390" height="844" rx="0" fill="#0F172A" fill-opacity="0.4"/>
-  <rect x="24" y="230" width="342" height="290" rx="20" fill="#FFFFFF"/>
-  <text x="195.0" y="268" font-size="18" font-weight="700" fill="#0F172A" text-anchor="middle">¿Finalizar el servicio?</text>
-  <text x="195.0" y="294" font-size="12" font-weight="400" fill="#64748B" text-anchor="middle">Al finalizar podrás calificar al cliente y</text>
-  <text x="195.0" y="312" font-size="12" font-weight="400" fill="#64748B" text-anchor="middle">el servicio quedará terminado.</text>
-  <rect x="40" y="412" width="310" height="42" rx="12" fill="#0066FF"/>
-  <text x="195.0" y="438.0" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">Finalizar</text>
-  <rect x="40" y="464" width="310" height="42" rx="12" fill="#FFFFFF" stroke="#64748B" stroke-width="1.5"/>
-  <text x="195.0" y="490.0" font-size="13" font-weight="700" fill="#64748B" text-anchor="middle">Cancelar</text>
+  <rect x="24" y="230" width="342" height="300" rx="20" fill="#FFFFFF"/>
+  <text x="195.0" y="268" font-size="18" font-weight="700" fill="#0F172A" text-anchor="middle">Finalizar servicio</text>
+  <text x="195.0" y="294" font-size="12" font-weight="400" fill="#64748B" text-anchor="middle">¿Confirmas que terminaste el servicio de</text>
+  <text x="195.0" y="312" font-size="12" font-weight="400" fill="#64748B" text-anchor="middle">&#x27;Arreglo de fuga en la cocina&#x27;?</text>
+  <rect x="40" y="422" width="310" height="42" rx="12" fill="#0066FF"/>
+  <text x="195.0" y="448.0" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">Finalizar servicio</text>
+  <rect x="40" y="474" width="310" height="42" rx="12" fill="#FFFFFF" stroke="#64748B" stroke-width="1.5"/>
+  <text x="195.0" y="500.0" font-size="13" font-weight="700" fill="#64748B" text-anchor="middle">Cancelar</text>
 </svg>

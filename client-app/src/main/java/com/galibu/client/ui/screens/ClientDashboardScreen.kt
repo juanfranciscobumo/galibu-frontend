@@ -7772,9 +7772,14 @@ fun ClientJobDetailScreen(
     var detailChatExpanded by remember(job.id) { mutableStateOf(false) }
     var showDetailRatingsSheet by remember { mutableStateOf(false) }
     val currentUser by viewModel.currentUser.collectAsState()
-    // La tarjeta del detalle muestra al profesional si ya tomó el servicio o
-    // es una consulta directa; sin profesional asignado, muestra el cliente.
-    val showProfessionalCard = job.isDirectChat() || !job.professionalId.isNullOrBlank()
+    // La tarjeta del detalle muestra al profesional si ya tomó el servicio
+    // (estado distinto de OPEN) o es una consulta directa; sin profesional
+    // asignado y con la solicitud abierta, muestra al cliente. Única regla de
+    // visibilidad compartida por la tarjeta, la carga de reseñas y la hoja.
+    val showProfessionalCard = job.isDirectChat() || (
+        !job.professionalId.isNullOrBlank() &&
+            jobStatus !in listOf("OPEN", "ABIERTA")
+    )
     val cardUserId = if (showProfessionalCard) job.professionalId else currentUser?.id
     var detailCardProfile by remember { mutableStateOf<UserProfile?>(null) }
     var detailCardRatings by remember { mutableStateOf<List<RatingDto>>(emptyList()) }
@@ -7874,11 +7879,8 @@ fun ClientJobDetailScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         // Consulta directa o solicitud/postulación ya aceptada: mostrar al
-        // profesional. La postulación aceptada es hija de la solicitud y tiene
-        // professionalId propio, aunque el padre siga sin él.
-        val showAssignedProfessionalCard = !job.professionalId.isNullOrBlank() &&
-            jobStatus !in listOf("OPEN", "ABIERTA")
-        if (job.isDirectChat() || showAssignedProfessionalCard) {
+        // profesional usando la misma regla de visibilidad del resto del detalle.
+        if (showProfessionalCard) {
             val assignedName = job.professionalName?.takeIf { it.isNotBlank() }
                 ?: detailCardProfile?.name?.takeIf { it.isNotBlank() }
                 ?: "Profesional"

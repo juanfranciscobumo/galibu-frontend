@@ -32,8 +32,8 @@
   <rect x="30" y="316" width="88" height="22" rx="11" fill="#0066FF"/>
   <text x="74.0" y="331" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle">En progreso</text>
   <rect x="16" y="370" width="358" height="64" rx="12" fill="#E0E7FF"/>
-  <text x="30" y="394" font-size="13" font-weight="700" fill="#0066FF" text-anchor="start">Servicio en curso</text>
-  <text x="30" y="414" font-size="11" font-weight="400" fill="#64748B" text-anchor="start">El cliente ya compartió el código de inicio.</text>
+  <text x="30" y="394" font-size="13" font-weight="700" fill="#0066FF" text-anchor="start">Servicio en progreso</text>
+  <text x="30" y="414" font-size="11" font-weight="400" fill="#64748B" text-anchor="start">Finaliza el servicio cuando termines el trabajo.</text>
   <rect x="16" y="450" width="358" height="44" rx="12" fill="#0066FF"/>
   <text x="195.0" y="477.0" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">Finalizar servicio</text>
   <rect x="12" y="770" width="366" height="56" rx="18" fill="#0066FF"/>
