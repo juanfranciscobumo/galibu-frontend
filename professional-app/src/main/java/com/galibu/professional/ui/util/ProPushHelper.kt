@@ -26,7 +26,7 @@ object ProPushHelper {
             context = context,
             channelId = EVENT_CHANNEL_ID,
             channelName = "Eventos del servicio",
-            channelDescription = "Ofertas aceptadas, inicios y finalizaciones de servicio",
+            channelDescription = "Solicitudes aceptadas, inicios y finalizaciones de servicio",
             title = title,
             body = body,
             tag = tag,

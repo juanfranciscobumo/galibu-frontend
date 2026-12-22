@@ -137,8 +137,6 @@ data class ProDisplayJob(
     val distance: String = "",
     val clientRating: String = "",
     val isDirectHire: Boolean = false,
-    val counterOfferAmount: Double? = null,
-    val counterOfferSender: String? = null,
     val proHourlyRate: Double? = null,
     val status: String = "NEGOTIATING",
     val suggestedPrice: Double? = null,
@@ -308,7 +306,7 @@ fun ProfessionalDashboardScreen(
     val scope = rememberCoroutineScope()
     var showNotificationsDialog by rememberSaveable { mutableStateOf(false) }
 
-    // Re-chequeo periódico de mis solicitudes: detecta oferta aceptada,
+    // Re-chequeo periódico de mis solicitudes: detecta postulación aceptada,
     // cliente que finaliza/califica y servicio completado (campanita + push).
     // Permiso de notificaciones del sistema (Android 13+) para las push de eventos.
     val pushPermissionLauncher = rememberLauncherForActivityResult(
@@ -359,8 +357,8 @@ fun ProfessionalDashboardScreen(
     CoachmarkOverlay(
         steps = when (selectedTab) {
             "Inicio" -> if (inicioCoachmark.shouldShow.value) listOf(
-                CoachmarkStep.simple("Mis trabajos disponibles", "Aquí ves las solicitudes de clientes que coinciden con tu categoría y ubicación. Toca una para ver el detalle y hacer una oferta."),
-                CoachmarkStep.simple("Solicitar servicio", "Desde el detalle de un cliente puedes enviarle tu oferta y empezar a conversar por chat.")
+                CoachmarkStep.simple("Mis trabajos disponibles", "Aquí ves las solicitudes de clientes que coinciden con tu categoría y ubicación. Toca una para ver el detalle y postularte."),
+                CoachmarkStep.simple("Solicitar servicio", "Desde el detalle de un cliente puedes contactarlo y postularte. El precio y los detalles se acuerdan por el chat.")
             ) else emptyList()
             "Mensajes" -> if (mensajesCoachmark.shouldShow.value) listOf(
                 CoachmarkStep.simple("Tus conversaciones", "Aquí ves todos tus chats con clientes. Toca uno para abrirlo y responder.")
@@ -598,8 +596,6 @@ fun ProfessionalDashboardScreen(
                 distance = distText,
                 clientRating = crText,
                 isDirectHire = (job.source ?: "") == "DIRECTORY",
-                counterOfferAmount = job.counterOfferAmount,
-                counterOfferSender = job.counterOfferSender,
                 proHourlyRate = job.proHourlyRate ?: currentUser?.hourlyRate,
                 suggestedPrice = job.suggestedPrice,
                 createdAt = job.createdAt,
@@ -865,7 +861,7 @@ fun ProfessionalDashboardScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Sin categoría y datos básicos no puedes ofertar ni recibir solicitudes.",
+                                        text = "Sin categoría y datos básicos no puedes postularte ni recibir solicitudes.",
                                         fontSize = 12.sp,
                                         color = Color(0xFFB45309)
                                     )
@@ -1241,9 +1237,9 @@ fun ProfessionalDashboardScreen(
                             set(java.util.Calendar.MILLISECOND, 0)
                         }.timeInMillis
                     }
-                    // finalPrice nunca lo escribe el backend hoy: serviceAmount()
-                    // usa el mismo criterio que el resto de la app (precio final
-                    // o, en su defecto, el presupuesto del servicio).
+                    // finalPrice nunca lo escribe el backend: serviceAmount() usa
+                    // el presupuesto de referencia, no el precio real acordado por
+                    // chat. Por eso las tarjetas se rotulan como presupuesto.
                     // "Este mes" por última actividad del job: createdAt marcaba el
                     // mes en que se pidió, no en el que se completó.
                     val monthEarnings = myCompleted
@@ -1433,7 +1429,7 @@ fun ProfessionalDashboardScreen(
                                         fontSize = 14.sp
                                     )
                                     Text(
-                                        text = "Este mes",
+                                        text = "Presupuesto del mes",
                                         color = proTextSec,
                                         fontSize = 11.sp
                                     )
@@ -1466,7 +1462,7 @@ fun ProfessionalDashboardScreen(
                                         fontSize = 14.sp
                                     )
                                     Text(
-                                        text = "Ingresos",
+                                        text = "Presupuesto total",
                                         color = proTextSec,
                                         fontSize = 11.sp
                                     )
@@ -1572,7 +1568,7 @@ fun ProfessionalDashboardScreen(
                 "Mensajes" -> {
                     // --- MENSAJES VIEW ---
                     // Solo solicitudes activas: las cerradas no generan conversación.
-                    // Incluye jobs donde escribí aunque aún no me asignen (pre-oferta).
+                    // Incluye jobs donde escribí aunque aún no me asignen (postulación/consulta).
                     val activeChatJobs = remember(allJobs, activeChatJobIds) {
                         allJobs.filter { it.id in activeChatJobIds }
                     }
@@ -2534,7 +2530,7 @@ fun ProfessionalDashboardScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                     }
 
-                    // Precio de mi oferta + Contactar (homologado sheet cliente)
+                    // Presupuesto de referencia + Contactar (homologado sheet cliente)
                     selectedJobForProfileDetails?.let { detailPrice ->
                         val livePriceJob = allJobs.find { it.id == detailPrice.id }
                         Row(
@@ -2543,7 +2539,6 @@ fun ProfessionalDashboardScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 val detailOffered = (livePriceJob?.suggestedPrice ?: detailPrice.suggestedPrice)?.takeIf { it > 0 }
-                                    ?: (livePriceJob?.counterOfferAmount ?: detailPrice.counterOfferAmount)?.takeIf { it > 0 }
                                     ?: (livePriceJob?.budgetMin ?: detailPrice.budgetMin).takeIf { it > 0 }
                                 detailOffered?.let { offered ->
                                     Text(
@@ -2553,7 +2548,7 @@ fun ProfessionalDashboardScreen(
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                     Text(
-                                        text = "Precio ofertado por el cliente",
+                                        text = "Presupuesto de referencia",
                                         color = proTextSec,
                                         fontSize = 13.sp
                                     )
@@ -2584,7 +2579,7 @@ fun ProfessionalDashboardScreen(
                             else -> realJob?.status ?: detail.status
                         }
                         // Igual con los campos de negociación: la copia se queda vieja
-                        // cuando el cliente responde o cuando yo contraoferto.
+                        // cuando el cliente responde o cambia el estado.
                         val isApplication = !(realJob?.parentJobId ?: detail.parentJobId).isNullOrBlank()
                         if (detailStatus == "NEGOTIATING" && assignedToMe && isApplication) {
                             // Postulación enviada: el cliente aún no la elige.
@@ -2625,14 +2620,20 @@ fun ProfessionalDashboardScreen(
                                         .padding(16.dp)
                                 ) {
                                     Text(
-                                        text = if (detailStatus == "NEGOTIATING") "Servicio en negociación" else "Servicio aceptado",
+                                        text = if (detailStatus == "NEGOTIATING") "Consulta directa" else "Servicio aceptado",
                                         color = proGreenStyle,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = if (detailStatus == "NEGOTIATING") "Acordaron el precio por el chat. Inicia el servicio cuando llegues." else "El cliente aceptó tu oferta. Inicia el servicio cuando llegues.",
+                                        text = if (detailStatus == "NEGOTIATING") {
+                                            "Acepta la solicitud desde el chat para poder iniciar el servicio."
+                                        } else if (isApplication) {
+                                            "El cliente aceptó tu postulación. Inicia el servicio cuando llegues."
+                                        } else {
+                                            "Aceptaste la solicitud. Inicia el servicio cuando llegues."
+                                        },
                                         color = proTextSec,
                                         fontSize = 12.sp
                                     )
@@ -2770,7 +2771,7 @@ fun ProfessionalDashboardScreen(
                                 }
                             }
                         } else {
-                        // Sin ofertas: el precio y los detalles se acuerdan por el chat.
+                        // Sin presupuesto: el precio y los detalles se acuerdan por el chat.
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Color(0xFFE9F7EF)),
                             shape = RoundedCornerShape(16.dp),
@@ -3081,7 +3082,7 @@ fun ProfessionalDashboardScreen(
                         viewModel.showSnackbar("Esta solicitud ya no está disponible.")
                     }
                 },
-                emptyMessage = "Aquí se grabarán tus alertas push de ofertas, inicios, finalizaciones y pagos en tiempo real."
+                emptyMessage = "Aquí se grabarán tus alertas push de solicitudes, inicios, finalizaciones y pagos en tiempo real."
             )
         }
     }
@@ -3099,12 +3100,6 @@ fun JobRequestItem(
     unreadCount: Int = 0,
     presenceContent: (@Composable () -> Unit)? = null
 ) {
-    val finalPriceVal = if (job.isDirectHire) {
-        job.counterOfferAmount ?: job.budgetMin
-    } else {
-        job.budgetMin
-    }
-
     val normalized = job.status.uppercase()
     // Servicio cerrado pero el profesional aún no ha calificado al cliente:
     // igual que en la app cliente, el estado visible es "Por calificar".
@@ -3114,7 +3109,7 @@ fun JobRequestItem(
     val statusColor = if (pendingMyRating) Color(0xFFD97706) else getStatusColor(job.status)
     val statusText = if (pendingMyRating) "Por calificar" else getStatusText(job.status)
     val cardPrice = job.suggestedPrice?.takeIf { it > 0 }
-        ?: if (job.isDirectHire || (job.source ?: "PUBLISH") == "DIRECTORY") finalPriceVal.takeIf { it > 0 } else null
+        ?: if (job.isDirectHire || (job.source ?: "PUBLISH") == "DIRECTORY") job.budgetMin.takeIf { it > 0 } else null
 
     val isOpenAvailable = normalized == "OPEN"
     val isAssignedToMe = normalized in listOf(
@@ -3432,7 +3427,7 @@ fun ProRadarScanner(
 fun AcceptedServiceYellowBanner(
     job: com.galibu.core.data.model.JobRequest
 ) {
-    val agreedPrice = job.finalPrice ?: job.budgetMin
+    val referencePrice = job.budgetMin.takeIf { it > 0 }
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(16.dp),
@@ -3462,19 +3457,21 @@ fun AcceptedServiceYellowBanner(
                     )
                 }
 
-                // Price display: agreed price
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = "Precio acordado",
-                        color = Color(0xFF94A3B8),
-                        fontSize = 12.sp
-                    )
-                    Text(
-                        text = "$${com.galibu.core.ui.utils.PriceUtils.formatThousands(agreedPrice.toLong().toString())}",
-                        color = PolishBlue,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                // El presupuesto es solo una referencia, no el precio real.
+                if (referencePrice != null) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = "Presupuesto de referencia",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.sp
+                        )
+                        Text(
+                            text = "$${com.galibu.core.ui.utils.PriceUtils.formatThousands(referencePrice.toLong().toString())}",
+                            color = PolishBlue,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
 

@@ -115,7 +115,7 @@ class ProfessionalViewModel(application: Application) : SharedViewModel(applicat
         }
     }
 
-    /** Push del sistema ante oferta aceptada / cliente que finaliza / servicio completado. */
+    /** Push del sistema ante solicitud aceptada / cliente que finaliza / servicio completado. */
     override fun dispatchEventPush(notif: com.galibu.core.data.model.AppNotification) {
         try {
             com.galibu.professional.ui.util.ProPushHelper.showEventPush(
