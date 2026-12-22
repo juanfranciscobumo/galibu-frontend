@@ -79,6 +79,8 @@ import com.galibu.core.ui.components.BoldCheckoutDialog
 import com.galibu.core.ui.components.GalibuLoadingOverlay
 import com.galibu.core.ui.components.GalibuRatingSheet
 import com.galibu.core.ui.components.PrimaryContactButton
+import com.galibu.core.ui.components.PersonRatingsSheet
+import com.galibu.core.ui.components.PersonSummaryCard
 import com.galibu.core.ui.components.PhotoCarousel
 import com.galibu.core.ui.components.RequestSummaryCard
 import com.galibu.core.ui.components.UserPresenceBadge
@@ -2417,116 +2419,27 @@ fun ProfessionalDashboardScreen(
                         .padding(horizontal = 16.dp)
                 ) {
                     // Client Card (tap para ver calificaciones y reseñas reales)
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showClientRatingsHistory = true }
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val initials = client.name.trim().split(" ").take(2).map { it.take(1) }.joinToString("").uppercase()
-                            Box(
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(CircleShape)
-                                    .border(3.dp, PolishBlue, CircleShape)
-                                    .background(PolishIce),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (!client.profilePhotoUrl.isNullOrEmpty()) {
-                                    ZoomableImageUrl(
-                                        url = client.profilePhotoUrl,
-                                        contentDescription = "Foto de perfil",
-                                        modifier = Modifier.fillMaxSize(),
-                                        viewerStyle = ImageViewerStyle.PROFILE
-                                    )
-                                } else {
-                                    Text(
-                                        text = initials.ifEmpty { "U" },
-                                        color = Color.White,
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .size(16.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF22C55E))
-                                        .border(2.dp, Color.White, CircleShape)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = client.name,
-                                    color = proTextMain,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                val ratingsAvg = if (clientRatings.isNotEmpty()) {
-                                    clientRatings.map { it.stars }.average().toFloat()
-                                } else {
-                                    client.rating
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.Star,
-                                        contentDescription = null,
-                                        tint = proOrangeStyle,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = String.format(java.util.Locale.US, "%.1f", ratingsAvg),
-                                        color = proTextMain,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = if (clientRatings.isNotEmpty()) " · ${clientRatings.size} reseñas" else " · Sin reseñas",
-                                        color = proTextSec,
-                                        fontSize = 14.sp
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.Place,
-                                        contentDescription = null,
-                                        tint = proTextSec,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    val muni = client.municipality?.takeIf { it.isNotBlank() } ?: "Rionegro"
-                                    val dept = client.department?.takeIf { it.isNotBlank() } ?: "Antioquia"
-                                    Text(
-                                        text = if (muni.equals(dept, ignoreCase = true)) muni else "$muni, $dept",
-                                        color = proTextSec,
-                                        fontSize = 14.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = proTextSec,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
+                    val clientRatingsAvg = if (clientRatings.isNotEmpty()) {
+                        clientRatings.map { it.stars }.average().toFloat()
+                    } else {
+                        client.rating
                     }
+                    val clientMuni = client.municipality?.takeIf { it.isNotBlank() } ?: "Rionegro"
+                    val clientDept = client.department?.takeIf { it.isNotBlank() } ?: "Antioquia"
+                    val clientLocation = if (clientMuni.equals(clientDept, ignoreCase = true)) {
+                        clientMuni
+                    } else {
+                        "$clientMuni, $clientDept"
+                    }
+                    PersonSummaryCard(
+                        name = client.name,
+                        photoUrl = client.profilePhotoUrl,
+                        ratingAverage = clientRatingsAvg,
+                        ratingCount = clientRatings.size,
+                        location = clientLocation,
+                        onClick = { showClientRatingsHistory = true },
+                        onlineDot = true
+                    )
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -3141,72 +3054,11 @@ fun ProfessionalDashboardScreen(
 
     // Historial de calificaciones y reseñas del cliente (vuelve al detalle al cerrar).
     if (showClientRatingsHistory) {
-        ModalBottomSheet(
-            onDismissRequest = { showClientRatingsHistory = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = Color.White
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp)
-                    .navigationBarsPadding()
-            ) {
-                Text(
-                    text = "Calificaciones y reseñas",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = proTextMain
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = selectedClientProfile?.name?.takeIf { it.isNotBlank() } ?: "Cliente",
-                    color = proTextSec,
-                    fontSize = 13.sp
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                if (clientRatings.isEmpty()) {
-                    Text(
-                        text = "Aún no tiene reseñas.",
-                        color = proTextSec,
-                        fontSize = 14.sp
-                    )
-                } else {
-                    clientRatings.forEach { rating ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = PolishBg),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 10.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row {
-                                    (1..5).forEach { i ->
-                                        Icon(
-                                            imageVector = Icons.Default.Star,
-                                            contentDescription = null,
-                                            tint = if (i <= rating.stars) proOrangeStyle else PolishBorder,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                                if (!rating.comment.isNullOrBlank()) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = "\"${rating.comment}\"",
-                                        fontSize = 13.sp,
-                                        color = proTextSec,
-                                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-        }
+        PersonRatingsSheet(
+            name = selectedClientProfile?.name?.takeIf { it.isNotBlank() } ?: "Cliente",
+            ratings = clientRatings,
+            onDismiss = { showClientRatingsHistory = false }
+        )
     }
     // Pantalla completa de notificaciones (igual que el cliente).
     if (showNotificationsDialog) {

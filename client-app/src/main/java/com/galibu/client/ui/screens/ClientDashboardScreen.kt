@@ -240,6 +240,8 @@ import com.galibu.core.ui.components.PhotoSourceBottomSheet
 import com.galibu.core.ui.components.PhotoCarousel
 import com.galibu.core.ui.components.ProfilePhotoSourceBottomSheet
 import com.galibu.core.ui.components.PasswordField
+import com.galibu.core.ui.components.PersonRatingsSheet
+import com.galibu.core.ui.components.PersonSummaryCard
 import com.galibu.core.ui.components.ProfileOverviewContent
 import com.galibu.core.ui.components.RequestSummaryCard
 import com.galibu.core.ui.components.UserPresenceBadge
@@ -7877,155 +7879,29 @@ fun ClientJobDetailScreen(
         val showAssignedProfessionalCard = !job.professionalId.isNullOrBlank() &&
             jobStatus !in listOf("OPEN", "ABIERTA")
         if (job.isDirectChat() || showAssignedProfessionalCard) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showDetailRatingsSheet = true }
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val cardName = if (showProfessionalCard) {
-                    job.professionalName?.takeIf { it.isNotBlank() }
-                        ?: detailCardProfile?.name?.takeIf { it.isNotBlank() }
-                        ?: "Profesional"
-                } else {
-                    detailCardProfile?.name?.takeIf { it.isNotBlank() }
-                        ?: currentUser?.name?.takeIf { it.isNotBlank() }
-                        ?: "Cliente"
-                }
-                val cardPhoto = if (showProfessionalCard) {
-                    professionalPhotoUrl?.takeIf { it.isNotBlank() }
-                        ?: detailCardProfile?.profilePhotoUrl?.takeIf { it.isNotBlank() }
-                } else {
-                    detailCardProfile?.profilePhotoUrl?.takeIf { it.isNotBlank() }
-                        ?: currentUser?.profilePhotoUrl?.takeIf { it.isNotBlank() }
-                }
-                val initials = cardName.trim().split(" ").take(2).map { it.take(1) }.joinToString("").uppercase()
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .border(3.dp, PolishBlue, CircleShape)
-                        .background(PolishIce),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (cardPhoto != null) {
-                        ZoomableImageUrl(
-                            url = cardPhoto,
-                            contentDescription = "Foto de perfil",
-                            modifier = Modifier.fillMaxSize(),
-                            viewerStyle = ImageViewerStyle.PROFILE
-                        )
-                    } else {
-                        Text(
-                            text = initials.ifEmpty { "U" },
-                            color = PolishBlue,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    val nameParts = cardName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-                    val firstNameLine = if (nameParts.size >= 4) {
-                        nameParts.take(2).joinToString(" ")
-                    } else {
-                        nameParts.firstOrNull() ?: cardName
-                    }
-                    val lastNameLine = when {
-                        nameParts.size >= 4 -> nameParts.drop(2).joinToString(" ")
-                        nameParts.size >= 2 -> nameParts.drop(1).joinToString(" ")
-                        else -> ""
-                    }
-                    Text(
-                        text = firstNameLine,
-                        color = PolishDark,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = lastNameLine,
-                            color = PolishDark,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = "Ver reseñas",
-                            tint = PolishGrayText,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    val cardAvg = if (detailCardRatings.isNotEmpty()) {
-                        detailCardRatings.map { it.stars }.average().toFloat()
-                    } else {
-                        detailCardProfile?.rating ?: currentUser?.rating ?: 0f
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = Color(0xFFF59E0B),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = String.format(Locale.US, "%.1f", cardAvg),
-                            color = PolishDark,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (detailCardRatings.isNotEmpty()) " · ${detailCardRatings.size} reseñas" else " · Sin reseñas",
-                            color = PolishGrayText,
-                            fontSize = 14.sp
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    val cardLocation = listOfNotNull(
-                        detailCardProfile?.municipality?.takeIf { it.isNotBlank() }
-                            ?: if (!showProfessionalCard) currentUser?.municipality?.takeIf { it.isNotBlank() } else null,
-                        detailCardProfile?.department?.takeIf { it.isNotBlank() }
-                            ?: if (!showProfessionalCard) currentUser?.department?.takeIf { it.isNotBlank() } else null
-                    ).distinct().joinToString(", ")
-                    if (cardLocation.isNotBlank()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.LocationOn,
-                                contentDescription = null,
-                                tint = PolishGrayText,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = cardLocation,
-                                color = PolishGrayText,
-                                fontSize = 14.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
+            val assignedName = job.professionalName?.takeIf { it.isNotBlank() }
+                ?: detailCardProfile?.name?.takeIf { it.isNotBlank() }
+                ?: "Profesional"
+            val assignedPhoto = professionalPhotoUrl?.takeIf { it.isNotBlank() }
+                ?: detailCardProfile?.profilePhotoUrl?.takeIf { it.isNotBlank() }
+            val assignedAvg = if (detailCardRatings.isNotEmpty()) {
+                detailCardRatings.map { it.stars }.average().toFloat()
+            } else {
+                detailCardProfile?.rating ?: 0f
             }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
+            val assignedLocation = listOfNotNull(
+                detailCardProfile?.municipality?.takeIf { it.isNotBlank() },
+                detailCardProfile?.department?.takeIf { it.isNotBlank() }
+            ).distinct().joinToString(", ")
+            PersonSummaryCard(
+                name = assignedName,
+                photoUrl = assignedPhoto,
+                ratingAverage = assignedAvg,
+                ratingCount = detailCardRatings.size,
+                location = assignedLocation,
+                onClick = { showDetailRatingsSheet = true }
+            )
+            Spacer(modifier = Modifier.height(12.dp))
         }
 
         Card(
@@ -8195,17 +8071,6 @@ fun ClientJobDetailScreen(
                         ?: application.professionalName
                         ?: "Profesional"
                     val applicantPhoto = applicantProfile?.profilePhotoUrl?.takeIf { it.isNotBlank() }
-                    val nameParts = applicantName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-                    val firstNameLine = if (nameParts.size >= 4) {
-                        nameParts.take(2).joinToString(" ")
-                    } else {
-                        nameParts.firstOrNull() ?: applicantName
-                    }
-                    val lastNameLine = when {
-                        nameParts.size >= 4 -> nameParts.drop(2).joinToString(" ")
-                        nameParts.size >= 2 -> nameParts.drop(1).joinToString(" ")
-                        else -> ""
-                    }
                     val applicantAvg = if (applicantReviews.isNotEmpty()) {
                         applicantReviews.map { it.stars }.average().toFloat()
                     } else {
@@ -8215,142 +8080,16 @@ fun ClientJobDetailScreen(
                         applicantProfile?.municipality?.takeIf { it.isNotBlank() },
                         applicantProfile?.department?.takeIf { it.isNotBlank() }
                     ).distinct().joinToString(", ")
-
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, PolishBorder)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(PolishGreen.copy(alpha = 0.14f))
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = PolishGreen,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = "Postulado",
-                                        color = PolishGreen,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(verticalAlignment = Alignment.Top) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(64.dp)
-                                        .clip(CircleShape)
-                                        .border(3.dp, PolishBlue, CircleShape)
-                                        .background(PolishIce),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (applicantPhoto != null) {
-                                        ZoomableImageUrl(
-                                            url = applicantPhoto,
-                                            contentDescription = applicantName,
-                                            modifier = Modifier.fillMaxSize(),
-                                            viewerStyle = ImageViewerStyle.PROFILE
-                                        )
-                                    } else {
-                                        Text(
-                                            text = applicantName.trim().take(1).uppercase(),
-                                            color = PolishBlue,
-                                            fontSize = 22.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(14.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = firstNameLine,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = PolishDark,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = lastNameLine,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = PolishDark,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Default.Star,
-                                            contentDescription = null,
-                                            tint = Color(0xFFF59E0B),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = String.format(Locale.US, "%.1f", applicantAvg),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = PolishDark
-                                        )
-                                        Text(
-                                            text = if (applicantReviews.isNotEmpty()) " · ${applicantReviews.size} reseñas" else " · Sin reseñas",
-                                            fontSize = 13.sp,
-                                            color = PolishGrayText
-                                        )
-                                    }
-                                    if (applicantLocation.isNotBlank()) {
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                imageVector = Icons.Default.LocationOn,
-                                                contentDescription = null,
-                                                tint = PolishGrayText,
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = applicantLocation,
-                                                fontSize = 13.sp,
-                                                color = PolishGrayText,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Default.AccessTime,
-                                            contentDescription = null,
-                                            tint = PolishGrayText,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = formatApplicationAge(application.createdAt),
-                                            fontSize = 13.sp,
-                                            color = PolishGrayText
-                                        )
-                                    }
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            HorizontalDivider(color = PolishBorder)
-                            Spacer(modifier = Modifier.height(12.dp))
+                    PersonSummaryCard(
+                        name = applicantName,
+                        photoUrl = applicantPhoto,
+                        ratingAverage = applicantAvg,
+                        ratingCount = applicantReviews.size,
+                        location = applicantLocation,
+                        badgeText = "Postulado",
+                        secondaryText = formatApplicationAge(application.createdAt),
+                        modifier = Modifier.padding(bottom = 12.dp),
+                        footer = {
                             val appUnread = unreadCounts[application.id] ?: 0
                             Button(
                                 onClick = { onOpenChat(application.id) },
@@ -8391,7 +8130,7 @@ fun ClientJobDetailScreen(
                                 }
                             }
                         }
-                    }
+                    )
                 }
             }
         }
@@ -8598,101 +8337,18 @@ fun ClientJobDetailScreen(
 
     // Misma hoja de calificaciones y reseñas que el detalle del profesional.
     if (showDetailRatingsSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showDetailRatingsSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = Color.White
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = { showDetailRatingsSheet = false },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver",
-                            tint = PolishDark,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = "Calificaciones y reseñas",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PolishDark
-                        )
-                        Text(
-                            text = if (showProfessionalCard) {
-                                job.professionalName?.takeIf { it.isNotBlank() } ?: "Profesional"
-                            } else {
-                                currentUser?.name?.takeIf { it.isNotBlank() } ?: "Cliente"
-                            },
-                            color = PolishGrayText,
-                            fontSize = 13.sp
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-                if (detailCardRatings.isEmpty()) {
-                    Text(
-                        text = "Aún no tiene reseñas.",
-                        color = PolishGrayText,
-                        fontSize = 14.sp
-                    )
-                } else {
-                    val dateFmt = remember { java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale("es", "CO")) }
-                    detailCardRatings.forEach { rating ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = PolishBg),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 10.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    (1..5).forEach { i ->
-                                        Icon(
-                                            imageVector = Icons.Default.Star,
-                                            contentDescription = null,
-                                            tint = if (i <= rating.stars) Color(0xFFF59E0B) else PolishBorder,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = dateFmt.format(java.util.Date(rating.createdAt.normalizedEpochMs())),
-                                        fontSize = 11.sp,
-                                        color = PolishGrayText
-                                    )
-                                }
-                                if (!rating.comment.isNullOrBlank()) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = "\"${rating.comment}\"",
-                                        fontSize = 13.sp,
-                                        color = PolishDark
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
+        val sheetName = if (showProfessionalCard) {
+            job.professionalName?.takeIf { it.isNotBlank() }
+                ?: detailCardProfile?.name?.takeIf { it.isNotBlank() }
+                ?: "Profesional"
+        } else {
+            currentUser?.name?.takeIf { it.isNotBlank() } ?: "Cliente"
         }
+        PersonRatingsSheet(
+            name = sheetName,
+            ratings = detailCardRatings,
+            onDismiss = { showDetailRatingsSheet = false }
+        )
     }
 }
 }
