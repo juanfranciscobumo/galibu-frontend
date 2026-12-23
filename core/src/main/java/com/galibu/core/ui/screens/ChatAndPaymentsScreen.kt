@@ -886,10 +886,15 @@ fun ChatAndPaymentsScreen(
                     }
                 }
             }
-        // Consulta directa del profesional: aceptar o rechazar la solicitud.
+        // Consulta/contratación directa del profesional: aceptar o rechazar la
+        // solicitud. Aplica tanto a hilos `chat_*` como a solicitudes directas
+        // creadas desde "Solicitar servicio" (`job_*` con profesional asignado
+        // y sin `parentJobId`). Las postulaciones hijas no entran aquí.
         val isProDirectConsult = activeRole.equals("PROFESSIONAL", ignoreCase = true) &&
-            (job?.id?.startsWith("chat_") == true) &&
-            (job?.professionalId == currentUser?.id)
+            job != null &&
+            !viewModel.isDirectDraftJob(jobId) &&
+            job.parentJobId.isNullOrBlank() &&
+            job.professionalId == currentUser?.id
         val canAcceptRejectConsult = isProDirectConsult &&
             (job?.status?.uppercase() ?: "") in listOf("NEGOTIATING", "NEGOCIANDO")
         if (canAcceptRejectConsult) {
