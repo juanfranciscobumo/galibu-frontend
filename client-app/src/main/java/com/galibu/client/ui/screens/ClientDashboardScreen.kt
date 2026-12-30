@@ -1883,25 +1883,34 @@ fun InicioTab(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
                             text = "\u00A1Hola, $firstName!",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = PolishGrayText
+                            modifier = Modifier.weight(1f, fill = false),
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PolishDark
                         )
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(PolishBlue.copy(alpha = 0.1f))
-                                .padding(horizontal = 12.dp, vertical = 5.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(PolishBlue.copy(alpha = 0.10f))
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Person,
+                                contentDescription = null,
+                                tint = PolishBlue,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Text(
-                                text = "Clientes",
+                                text = "Cliente",
                                 color = PolishBlue,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }

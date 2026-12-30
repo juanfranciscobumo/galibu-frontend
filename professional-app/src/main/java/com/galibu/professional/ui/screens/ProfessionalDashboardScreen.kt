@@ -893,25 +893,34 @@ fun ProfessionalDashboardScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
                                     text = "¡Hola, $firstName!",
-                                    color = proTextSec,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Medium
+                                    modifier = Modifier.weight(1f, fill = false),
+                                    color = proTextMain,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
-                                Box(
+                                Row(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(PolishGreen.copy(alpha = 0.1f))
-                                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(PolishGreen.copy(alpha = 0.12f))
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.BusinessCenter,
+                                        contentDescription = null,
+                                        tint = PolishGreen,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                     Text(
-                                        text = "Profesionales",
+                                        text = "Profesional",
                                         color = PolishGreen,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
