@@ -263,7 +263,9 @@ fun ProfessionalDashboardScreen(
         val sentIds = allMessages.filter { it.senderId == currentUser?.id }.map { it.jobId }.toSet()
         allJobs.filter {
             (it.professionalId == currentUser?.id || it.id in sentIds) &&
-                it.status.uppercase() !in listOf("COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO")
+                it.status.uppercase() !in listOf(
+                    "COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO", "CLOSED", "CERRADO"
+                )
         }.map { it.id }
     }
     LaunchedEffect(myChatJobIds) {
@@ -277,7 +279,9 @@ fun ProfessionalDashboardScreen(
         val sentIds = allMessages.filter { it.senderId == currentUser?.id }.map { it.jobId }.toSet()
         allJobs.filter { job ->
             (job.professionalId == currentUser?.id || job.id in sentIds) &&
-                job.status.uppercase() !in listOf("COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO")
+                job.status.uppercase() !in listOf(
+                    "COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO", "CLOSED", "CERRADO"
+                )
         }.map { it.id }.toSet()
     }
     // El colector de sincronización vive mientras dura la pantalla: si cambia

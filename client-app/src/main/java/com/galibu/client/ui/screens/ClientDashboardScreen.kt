@@ -729,7 +729,9 @@ fun ClientDashboardScreen(
     val myActiveChatIds = remember(allJobs, currentUser) {
         allJobs.filter { job ->
             job.clientId == currentUser?.id &&
-                job.status.uppercase() !in listOf("COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO")
+                job.status.uppercase() !in listOf(
+                    "COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO", "CLOSED", "CERRADO"
+                )
         }.map { it.id }
     }
     LaunchedEffect(myActiveChatIds) {
@@ -1405,7 +1407,9 @@ fun MensajesTab(
             job.clientId == currentUserId &&
                 (!job.professionalId.isNullOrEmpty() || job.isDirectChat() ||
                     job.id in jobsWithMessages || (unreadCounts[job.id] ?: 0) > 0) &&
-                job.status.uppercase() !in listOf("COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO")
+                job.status.uppercase() !in listOf(
+                    "COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO", "CLOSED", "CERRADO"
+                )
         }
     }
     // La escucha en vivo la mantiene el dashboard (cubre también abiertas sin asignar).

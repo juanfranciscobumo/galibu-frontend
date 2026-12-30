@@ -176,7 +176,9 @@ fun ChatAndPaymentsScreen(
     val job = roomJob ?: draftJob
     // Chat finalizado: se ve el historial pero no se puede escribir.
     val isChatLocked = remember(job?.status) {
-        job?.status?.uppercase() in listOf("COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO")
+        job?.status?.uppercase() in listOf(
+            "COMPLETED", "COMPLETADO", "CANCELLED", "CANCELADO", "CLOSED", "CERRADO"
+        )
     }
     val jobId by viewModel.selectedJobId.collectAsState()
     val pendingApplyJobId by viewModel.pendingApplyJobId.collectAsState()
