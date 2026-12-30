@@ -3076,7 +3076,6 @@ fun ProfessionalDashboardScreen(
                 onBack = { showNotificationsDialog = false },
                 onOpenJob = { jobId ->
                     showNotificationsDialog = false
-                    viewModel.markJobNotificationsAsRead(jobId)
                     val displayJob = (combinedJobs + directMappedJobs).find { it.id == jobId }
                     if (displayJob != null) {
                         selectedJobForProfileDetails = displayJob

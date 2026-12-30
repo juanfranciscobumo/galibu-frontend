@@ -366,7 +366,6 @@ class MainActivity : ComponentActivity() {
                                                 onBack = { currentRoute = "PROFESSIONAL_DASHBOARD" },
                                                 onOpenJob = { jobId ->
                                                     proViewModel.selectJob(jobId)
-                                                    proViewModel.markJobNotificationsAsRead(jobId)
                                                     currentRoute = "CHAT"
                                                 },
                                                 emptyMessage = "Aquí se grabarán tus alertas push de solicitudes, inicios, finalizaciones y recargas de saldo en tiempo real."
@@ -446,7 +445,6 @@ class MainActivity : ComponentActivity() {
                                                 onOpenJob = { jobId ->
                                                     chatIsDirectConsult = false
                                                     viewModel.selectJob(jobId)
-                                                    viewModel.markJobNotificationsAsRead(jobId)
                                                     currentRoute = "CHAT"
                                                 },
                                                 emptyMessage = "Aquí se grabarán tus alertas push de solicitudes, verificaciones y pagos en tiempo real."
