@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Capturas: se respeta la preferencia del perfil (permitidas por defecto).
+        // Capturas: se respeta el último valor del monitor (permitidas por defecto).
         com.galibu.core.ui.utils.ScreenshotPolicy.apply(
             this,
             com.galibu.core.ui.utils.ScreenshotPolicy.isAllowed(this)

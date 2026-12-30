@@ -514,10 +514,13 @@ fun ClientDashboardScreen(
     val backendCatList by viewModel.backendCategories.collectAsState()
     val backendDeptList by viewModel.backendDepartments.collectAsState()
 
-    // Interruptor global de coachmarks (monitor): se refresca sin bloquear la UI.
+    // Interruptores globales del monitor (coachmarks y capturas de pantalla):
+    // se refrescan sin bloquear la UI.
     LaunchedEffect(Unit) {
         try {
-            CoachmarkManager.applyRemoteConfig(context, viewModel.repository.getPublicConfig())
+            val cfg = viewModel.repository.getPublicConfig()
+            CoachmarkManager.applyRemoteConfig(context, cfg)
+            com.galibu.core.ui.utils.ScreenshotPolicy.applyRemoteConfig(context, cfg)
         } catch (e: Exception) {
             // Sin conexión: se conserva el último valor conocido.
         }

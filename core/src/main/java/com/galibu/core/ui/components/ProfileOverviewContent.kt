@@ -271,8 +271,6 @@ fun ProfileOverviewContent(
                 onClick = onSupport
             )
 
-            ScreenshotToggleCard()
-
             if (needsProfessionalActivation) {
                 ProfileOptionCard(
                     icon = Icons.Default.Work,

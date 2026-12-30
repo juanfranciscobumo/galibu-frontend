@@ -7,22 +7,35 @@ import android.view.WindowManager
 
 /**
  * Preferencia que permite o bloquea las capturas de pantalla en toda la app.
- * Por defecto están permitidas; al desactivarlas se aplica FLAG_SECURE a la
- * ventana de la Activity.
+ * Se controla únicamente desde el monitor (Configuración ▸
+ * `feature.allowScreenshots`); por defecto están permitidas. Al desactivarla
+ * en el monitor se aplica FLAG_SECURE a la ventana de la Activity.
  */
 object ScreenshotPolicy {
     private const val PREFS_NAME = "galibu_prefs"
     private const val KEY_ALLOW_SCREENSHOTS = "allow_screenshots"
+    private const val REMOTE_KEY = "feature.allowScreenshots"
 
+    /** Último valor conocido (cacheado del monitor); por defecto permitidas. */
     fun isAllowed(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_ALLOW_SCREENSHOTS, true)
 
-    fun setAllowed(context: Context, allowed: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_ALLOW_SCREENSHOTS, allowed)
-            .apply()
+    /**
+     * Aplica el valor del monitor: `feature.allowScreenshots=true` permite
+     * capturas; `false` las bloquea. Se cachea para sobrevivir sin red.
+     */
+    fun applyRemoteConfig(context: Context?, config: Map<String, String>?) {
+        val raw = config?.get(REMOTE_KEY) ?: return
+        val normalized = raw.trim().lowercase()
+        val allowed = normalized == "true" || normalized == "1" || normalized == "yes"
+        if (context == null) return
+        try {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_ALLOW_SCREENSHOTS, allowed).apply()
+        } catch (ignored: Exception) {
+            // Sin persistencia se aplica igualmente a la ventana actual.
+        }
         apply(context, allowed)
     }
 
