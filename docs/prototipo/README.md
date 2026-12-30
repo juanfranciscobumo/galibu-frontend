@@ -94,7 +94,9 @@ navegador.
 
 ## Notas
 
-- El **dashboard monitor** no forma parte de este prototipo. En la app real, el interruptor de
-  capturas de pantalla se controla solo desde el monitor (`Configuración ▸
-  feature.allowScreenshots`); en el perfil ya no aparece.
+- El **dashboard monitor** muestra una copia de este prototipo en la pestaña **Prototipo**
+  (archivos en `Galibu-BE/src/main/resources/monitor/prototipo/`). Si modificas el prototipo
+  aquí, copia los archivos actualizados a esa carpeta del backend.
+- En la app real, el interruptor de capturas de pantalla se controla solo desde el monitor
+  (`Configuración ▸ feature.allowScreenshots`); en el perfil ya no aparece.
 - Este prototipo no usa CDN ni librerías externas; el logo es local (`assets/logo.png`).
