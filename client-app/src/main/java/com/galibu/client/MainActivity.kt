@@ -386,59 +386,74 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 )
                                             }
-                                            "CLIENT_DASHBOARD" -> androidx.compose.runtime.key(currentUser?.id ?: "signed-out") {
-                                                ClientDashboardScreen(
-                                                viewModel = viewModel,
-                                                pendingDetailJobId = pendingDetailJobId,
-                                                returnToInicioSignal = returnToInicioSignal,
-                                                onPendingDetailConsumed = { pendingDetailJobId = null },
-                                                pendingProfessionalId = pendingProfessionalId,
-                                                onPendingProfessionalConsumed = { pendingProfessionalId = null },
-                                                onNavigateToChat = { jobId ->
-                                                    chatIsDirectConsult = false
-                                                    viewModel.selectJob(jobId)
-                                                    currentRoute = "CHAT"
-                                                },
-                                                onOpenChatFromDetail = { detailJob, chatJobId ->
-                                                    pendingDetailJobId = detailJob.id
-                                                    chatIsDirectConsult = false
-                                                    viewModel.selectJob(chatJobId)
-                                                    currentRoute = "CHAT"
-                                                },
-                                                onOpenChatFromProfessional = { proId, chatJobId ->
-                                                    pendingProfessionalId = proId
-                                                    chatIsDirectConsult = true
-                                                    viewModel.selectJob(chatJobId)
-                                                    currentRoute = "CHAT"
-                                                },
-                                                onNavigateToNotifications = {
-                                                    selectedTab = "ALERTS"
-                                                    currentRoute = "NOTIFICATIONS_HISTORY"
-                                                },
-                                                    onSwitchRole = { switchMode("PROFESSIONAL") }
-                                                )
-                                            }
-                                            "CHAT" -> ChatAndPaymentsScreen(
-                                                viewModel = viewModel,
-                                                isDirectConsult = chatIsDirectConsult,
-                                                onBack = { currentRoute = "CLIENT_DASHBOARD" },
-                                                // "Contactar profesional" desde el detalle: si el cliente
-                                                // envió un mensaje, atrás regresa al Inicio, no al detalle.
-                                                onBackIfMessageSent = if (chatIsDirectConsult && pendingProfessionalId != null) {
-                                                    {
-                                                        pendingProfessionalId = null
-                                                        chatIsDirectConsult = false
-                                                        currentRoute = "CLIENT_DASHBOARD"
+                                            "CLIENT_DASHBOARD", "CHAT" -> {
+                                                // Se mantiene el dashboard (y su detalle) compuesto
+                                                // mientras el chat se superpone, igual que en modo
+                                                // profesional: al volver no se pierde el estado ni hay
+                                                // flash de Profesionales, del detalle o del Inicio.
+                                                Box(modifier = Modifier.fillMaxSize()) {
+                                                    androidx.compose.runtime.key(currentUser?.id ?: "signed-out") {
+                                                        ClientDashboardScreen(
+                                                            viewModel = viewModel,
+                                                            pendingDetailJobId = pendingDetailJobId,
+                                                            returnToInicioSignal = returnToInicioSignal,
+                                                            onPendingDetailConsumed = { pendingDetailJobId = null },
+                                                            pendingProfessionalId = pendingProfessionalId,
+                                                            onPendingProfessionalConsumed = { pendingProfessionalId = null },
+                                                            onNavigateToChat = { jobId ->
+                                                                chatIsDirectConsult = false
+                                                                viewModel.selectJob(jobId)
+                                                                currentRoute = "CHAT"
+                                                            },
+                                                            onOpenChatFromDetail = { detailJob, chatJobId ->
+                                                                pendingDetailJobId = detailJob.id
+                                                                chatIsDirectConsult = false
+                                                                viewModel.selectJob(chatJobId)
+                                                                currentRoute = "CHAT"
+                                                            },
+                                                            onOpenChatFromProfessional = { proId, chatJobId ->
+                                                                pendingProfessionalId = proId
+                                                                chatIsDirectConsult = true
+                                                                viewModel.selectJob(chatJobId)
+                                                                currentRoute = "CHAT"
+                                                            },
+                                                            onNavigateToNotifications = {
+                                                                selectedTab = "ALERTS"
+                                                                currentRoute = "NOTIFICATIONS_HISTORY"
+                                                            },
+                                                            onSwitchRole = { switchMode("PROFESSIONAL") }
+                                                        )
                                                     }
-                                                } else null,
-                                                onRated = {
-                                                    pendingProfessionalId = null
-                                                    pendingDetailJobId = null
-                                                    chatIsDirectConsult = false
-                                                    returnToInicioSignal = returnToInicioSignal + 1
-                                                    currentRoute = "CLIENT_DASHBOARD"
+                                                    if (currentRoute == "CHAT") {
+                                                        ChatAndPaymentsScreen(
+                                                            viewModel = viewModel,
+                                                            isDirectConsult = chatIsDirectConsult,
+                                                            onBack = {
+                                                                pendingProfessionalId = null
+                                                                chatIsDirectConsult = false
+                                                                currentRoute = "CLIENT_DASHBOARD"
+                                                            },
+                                                            // "Contactar profesional" desde el detalle: si el cliente
+                                                            // envió un mensaje, atrás regresa al Inicio, no al detalle.
+                                                            onBackIfMessageSent = if (chatIsDirectConsult) {
+                                                                {
+                                                                    pendingProfessionalId = null
+                                                                    chatIsDirectConsult = false
+                                                                    returnToInicioSignal = returnToInicioSignal + 1
+                                                                    currentRoute = "CLIENT_DASHBOARD"
+                                                                }
+                                                            } else null,
+                                                            onRated = {
+                                                                pendingProfessionalId = null
+                                                                pendingDetailJobId = null
+                                                                chatIsDirectConsult = false
+                                                                returnToInicioSignal = returnToInicioSignal + 1
+                                                                currentRoute = "CLIENT_DASHBOARD"
+                                                            }
+                                                        )
+                                                    }
                                                 }
-                                            )
+                                            }
                                             "NOTIFICATIONS_HISTORY" -> NotificationsAndHistoryScreen(
                                                 viewModel = viewModel,
                                                 onBack = { currentRoute = "CLIENT_DASHBOARD" },
