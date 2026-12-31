@@ -7649,6 +7649,8 @@ fun ClientJobDetailScreen(
     var chatTargetId by remember(job.id) { mutableStateOf(job.id) }
     var detailChatExpanded by remember(job.id) { mutableStateOf(false) }
     var showDetailRatingsSheet by remember { mutableStateOf(false) }
+    var applicationToHire by remember { mutableStateOf<JobRequest?>(null) }
+    var applicationToReject by remember { mutableStateOf<JobRequest?>(null) }
     val currentUser by viewModel.currentUser.collectAsState()
     // La tarjeta del detalle muestra al profesional si ya tomó el servicio
     // (estado distinto de OPEN) o es una consulta directa; sin profesional
@@ -7995,39 +7997,78 @@ fun ClientJobDetailScreen(
                         onClick = applicantModel?.let { model -> { onOpenProfessional(model) } },
                         footer = {
                             val appUnread = unreadCounts[application.id] ?: 0
-                            Button(
-                                onClick = { onOpenChat(application.id) },
-                                colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(
-                                    Icons.Default.Chat,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    "Chat con el profesional",
-                                    color = Color.White,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                if (appUnread > 0) {
+                            val appStatus = application.status.uppercase()
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Button(
+                                    onClick = { onOpenChat(application.id) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(
+                                        Icons.Default.Chat,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .clip(CircleShape)
-                                            .background(ErrorRed)
-                                            .border(1.5.dp, Color.White, CircleShape),
-                                        contentAlignment = Alignment.Center
+                                    Text(
+                                        "Chat con el profesional",
+                                        color = Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    if (appUnread > 0) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .clip(CircleShape)
+                                                .background(ErrorRed)
+                                                .border(1.5.dp, Color.White, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = if (appUnread > 9) "9+" else "$appUnread",
+                                                color = Color.White,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                                // Mismas acciones que el chat de la postulación:
+                                // contratar o rechazar al profesional desde el detalle.
+                                if (appStatus in listOf("NEGOTIATING", "NEGOCIANDO")) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Button(
+                                        onClick = { applicationToHire = application },
+                                        colors = ButtonDefaults.buttonColors(containerColor = PolishGreen),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
+                                        Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = if (appUnread > 9) "9+" else "$appUnread",
+                                            "Contratar profesional",
                                             color = Color.White,
-                                            fontSize = 9.sp,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    OutlinedButton(
+                                        onClick = { applicationToReject = application },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, ErrorRed),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(Icons.Default.Close, contentDescription = null, tint = ErrorRed, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            "Rechazar profesional",
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -8253,6 +8294,42 @@ fun ClientJobDetailScreen(
             name = sheetName,
             ratings = detailCardRatings,
             onDismiss = { showDetailRatingsSheet = false }
+        )
+    }
+
+    applicationToHire?.let { target ->
+        val proName = target.professionalName?.takeIf { it.isNotBlank() } ?: "este profesional"
+        GalibuAlertDialog(
+            title = "Contratar profesional",
+            message = "¿Deseas contratar a $proName? Se cerrarán las demás postulaciones " +
+                "de esta solicitud.",
+            type = GalibuAlertType.INFO,
+            confirmText = "Contratar profesional",
+            dismissText = "Cancelar",
+            onConfirm = {
+                applicationToHire = null
+                viewModel.clientAcceptJob(target.id)
+            },
+            onDismissRequest = { applicationToHire = null }
+        )
+    }
+
+    applicationToReject?.let { target ->
+        val proName = target.professionalName?.takeIf { it.isNotBlank() } ?: "este profesional"
+        GalibuAlertDialog(
+            title = "Rechazar profesional",
+            message = "¿Deseas rechazar la postulación de $proName? Su conversación se cerrará " +
+                "(el historial queda visible) y tu solicitud seguirá abierta para otros " +
+                "profesionales.",
+            type = GalibuAlertType.WARNING,
+            confirmText = "Rechazar",
+            dismissText = "Cancelar",
+            confirmColor = ErrorRed,
+            onConfirm = {
+                applicationToReject = null
+                viewModel.rejectApplication(target.id)
+            },
+            onDismissRequest = { applicationToReject = null }
         )
     }
 }
