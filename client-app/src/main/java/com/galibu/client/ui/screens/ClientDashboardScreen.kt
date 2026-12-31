@@ -7723,13 +7723,13 @@ fun ClientJobDetailScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.White)
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-            .padding(bottom = if (canChat) 84.dp else 0.dp)
     ) {
+        // Cabecera fija: la flecha y el título no se desplazan con el scroll.
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp)
         ) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = PolishDark)
@@ -7741,7 +7741,14 @@ fun ClientJobDetailScreen(
                 color = PolishDark
             )
         }
-
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp)
+                .padding(bottom = if (canChat) 100.dp else 16.dp)
+        ) {
         Spacer(modifier = Modifier.height(12.dp))
 
         // Consulta directa o solicitud/postulación ya aceptada: mostrar al
@@ -8054,6 +8061,7 @@ fun ClientJobDetailScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+        }
     }
 
     if (canChat) {
