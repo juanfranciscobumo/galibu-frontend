@@ -298,6 +298,32 @@ data class ProfessionalModel(
     val workDescription: String? = null
 )
 
+/** Arma el modelo que consume [ProfessionalDetailScreen] desde un perfil de usuario. */
+fun professionalModelFromProfile(profile: UserProfile): ProfessionalModel = ProfessionalModel(
+    id = profile.id,
+    name = profile.name,
+    ratePerHour = profile.hourlyRate?.let { formatCurrency(it) } ?: "A convenir",
+    tags = listOfNotNull(
+        profile.workCategory,
+        profile.department
+    ),
+    description = "Especialista en ${profile.workCategory ?: "servicios generales"}",
+    photoUrl = profile.profilePhotoUrl,
+    rating = profile.rating?.toFloat() ?: 0f,
+    serviceCount = profile.completedJobs ?: 0,
+    location = "${profile.municipality ?: ""}, ${profile.department ?: ""}".trim().trimEnd(','),
+    isOnline = false,
+    verified = profile.isVerified ?: false,
+    workCategory = profile.workCategory,
+    municipality = profile.municipality,
+    department = profile.department,
+    address = profile.address,
+    hourlyRate = profile.hourlyRate,
+    memberSince = "",
+    workPhotos = profile.workPhotos,
+    workDescription = profile.workDescription
+)
+
 fun decodeBase64ToBitmap(base64Str: String): Bitmap? {
     return try {
         val decodedBytes = Base64.decode(base64Str, Base64.DEFAULT)
@@ -550,6 +576,9 @@ fun ClientDashboardScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showProfessionalDetail by remember { mutableStateOf(false) }
     var selectedProfessional by remember { mutableStateOf<ProfessionalModel?>(null) }
+    // Si el detalle del profesional se abrió desde un postulado en el detalle
+    // de la solicitud, al volver se regresa a esa solicitud (no a Profesionales).
+    var professionalFromJobDetail by remember { mutableStateOf(false) }
     var showJobDetail by remember { mutableStateOf(pendingDetailJobId != null) }
     var showSupportScreen by rememberSaveable { mutableStateOf(false) }
     var selectedJobDetail by remember { mutableStateOf<JobRequest?>(allJobs.find { it.id == pendingDetailJobId }) }
@@ -664,32 +693,7 @@ fun ClientDashboardScreen(
                 // Una cuenta BOTH sin categoría todavía no ha completado su perfil
                 // profesional (p. ej. un cliente que abrió la app profesional y salió).
                 !it.workCategory.isNullOrBlank()
-        }.map { profile ->
-            ProfessionalModel(
-                id = profile.id,
-                name = profile.name,
-                ratePerHour = profile.hourlyRate?.let { formatCurrency(it) } ?: "A convenir",
-                tags = listOfNotNull(
-                    profile.workCategory,
-                    profile.department
-                ),
-                description = "Especialista en ${profile.workCategory ?: "servicios generales"}",
-                photoUrl = profile.profilePhotoUrl,
-                rating = profile.rating?.toFloat() ?: 0f,
-                serviceCount = profile.completedJobs ?: 0,
-                location = "${profile.municipality ?: ""}, ${profile.department ?: ""}".trim().trimEnd(','),
-                isOnline = false,
-                verified = profile.isVerified ?: false,
-                workCategory = profile.workCategory,
-                municipality = profile.municipality,
-                department = profile.department,
-                address = profile.address,
-                hourlyRate = profile.hourlyRate,
-                memberSince = "",
-                workPhotos = profile.workPhotos,
-                workDescription = profile.workDescription
-            )
-        }
+        }.map { profile -> professionalModelFromProfile(profile) }
     }
 
     val filteredProfessionals = remember(professionalModels, selectedCategory) {
@@ -1029,7 +1033,10 @@ fun ClientDashboardScreen(
         ProfessionalDetailScreen(
             professional = selectedProfessional!!,
             viewModel = viewModel,
-            onBack = { showProfessionalDetail = false },
+            onBack = {
+                showProfessionalDetail = false
+                professionalFromJobDetail = false
+            },
             onHire = { pro, offeredPrice ->
                 viewModel.createJobRequest(
                     category = pro.workCategory ?: "General",
@@ -1045,6 +1052,10 @@ fun ClientDashboardScreen(
                     onSuccess = {
                         viewModel.showSuccess("Solicitud enviada")
                         showProfessionalDetail = false
+                        if (professionalFromJobDetail) {
+                            professionalFromJobDetail = false
+                            showJobDetail = false
+                        }
                     },
                     onError = { msg ->
                         viewModel.showAlert("No se pudo enviar la solicitud", msg, true)
@@ -1063,6 +1074,10 @@ fun ClientDashboardScreen(
                     }
                 )
                 showProfessionalDetail = false
+                if (professionalFromJobDetail) {
+                    professionalFromJobDetail = false
+                    showJobDetail = false
+                }
             }
         )
     }
@@ -1076,7 +1091,11 @@ fun ClientDashboardScreen(
         }
     }
 
-    if (showJobDetail && selectedJobDetail != null) {
+    // Al abrir el detalle de un profesional postulado desde la solicitud, su
+    // pantalla queda encima y el detalle de la solicitud se conserva debajo.
+    if (showJobDetail && selectedJobDetail != null &&
+        !(showProfessionalDetail && professionalFromJobDetail)
+    ) {
         val job = selectedJobDetail!!
         val applications = remember(selectedJobDetail, allJobs) {
             if (job.parentJobId == null) {
@@ -1107,7 +1126,12 @@ fun ClientDashboardScreen(
                 showRatingDialog = true
             },
             onRated = { returnToInicioAfterRating() },
-            onOpenChat = { chatId -> onOpenChatFromDetail(job, chatId) }
+            onOpenChat = { chatId -> onOpenChatFromDetail(job, chatId) },
+            onOpenProfessional = { pro ->
+                selectedProfessional = pro
+                professionalFromJobDetail = true
+                showProfessionalDetail = true
+            }
         )
     }
 
@@ -7581,7 +7605,9 @@ fun ClientJobDetailScreen(
     onOpenChat: (String) -> Unit = {},
     professionalPhotoUrl: String? = null,
     professionalWorkPhotos: String? = null,
-    unreadCounts: Map<String, Int> = emptyMap()
+    unreadCounts: Map<String, Int> = emptyMap(),
+    /** Abre el detalle del profesional al tocar una tarjeta de postulado. */
+    onOpenProfessional: (ProfessionalModel) -> Unit = {}
 ) {
     // El detalle muestra el chat como hoja inferior solo cuando ya existe un
     // hilo propio de la solicitud: consulta directa, postulación aceptada o
@@ -7912,6 +7938,21 @@ fun ClientJobDetailScreen(
                         applicantProfile?.municipality?.takeIf { it.isNotBlank() },
                         applicantProfile?.department?.takeIf { it.isNotBlank() }
                     ).distinct().joinToString(", ")
+                    val applicantModel = applicantProfile?.let { professionalModelFromProfile(it) }
+                        ?: application.professionalId?.takeIf { it.isNotBlank() }?.let { proId ->
+                            ProfessionalModel(
+                                id = proId,
+                                name = applicantName,
+                                ratePerHour = "A convenir",
+                                tags = emptyList(),
+                                description = "Especialista en servicios generales",
+                                photoUrl = applicantPhoto,
+                                rating = applicantAvg,
+                                serviceCount = 0,
+                                location = applicantLocation,
+                                verified = false
+                            )
+                        }
                     PersonSummaryCard(
                         name = applicantName,
                         photoUrl = applicantPhoto,
@@ -7921,6 +7962,7 @@ fun ClientJobDetailScreen(
                         badgeText = "Postulado",
                         secondaryText = formatApplicationAge(application.createdAt),
                         modifier = Modifier.padding(bottom = 12.dp),
+                        onClick = applicantModel?.let { model -> { onOpenProfessional(model) } },
                         footer = {
                             val appUnread = unreadCounts[application.id] ?: 0
                             Button(
