@@ -1410,6 +1410,13 @@ class GalibuRepository(
                         professionalName = proName
                     )
                 )
+            } catch (e: HttpException) {
+                // 4xx de negocio (p. ej. 409 por la regla de un solo servicio
+                // activo por cliente, profesional y categoría): propagar para
+                // que la UI muestre el mensaje real del backend.
+                Log.e("GalibuRepository", "Hilo de chat rechazado (${e.code()}): ${e.localizedMessage}")
+                AppTelemetry.error("chat", "No se pudo crear el hilo de chat", e)
+                throw e
             } catch (e: Exception) {
                 Log.e("GalibuRepository", "No se pudo crear el hilo de chat en backend: ${e.localizedMessage}")
                 AppTelemetry.error("chat", "No se pudo crear el hilo de chat", e)

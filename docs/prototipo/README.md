@@ -44,7 +44,11 @@ navegador.
 - **Reglas de negocio:** sin flujo de contraoferta; monto de solicitud y tarifa son opcionales y
   de referencia ("Precio a convenir" si faltan); contratación desde el chat; cancelación del
   padre con hijas activas; código de verificación de un solo uso; calificaciones independientes
-  por rol; notificaciones con los textos del backend.
+  por rol; notificaciones con los textos del backend. Un mismo cliente y profesional solo pueden
+  tener un servicio **aceptado o en progreso** por categoría a la vez (otra categoría sí puede
+  convivir; `NEGOTIATING`/`OPEN` no bloquean y al finalizar o cancelar se libera). El bloqueo
+  aplica a solicitud directa, primer mensaje de consulta directa, postulación, contratación de
+  postulación, aceptación de consulta e inicio directo, con el mismo mensaje del backend.
 
 ## Flujos sugeridos
 

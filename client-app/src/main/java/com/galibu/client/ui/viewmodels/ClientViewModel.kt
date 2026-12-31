@@ -69,12 +69,22 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
                 onSuccess()
             } catch (e: Exception) {
                 hideLoading()
-                val message = e.localizedMessage ?: ""
-                val isConflict = message.contains("409") || message.contains("Conflict", ignoreCase = true) ||
+                val http = e as? HttpException
+                val serverMessage = http?.let { repository.backendErrorMessage(it) }
+                val message = serverMessage ?: e.localizedMessage ?: ""
+                val isConflict = http?.code() == 409 || message.contains("409") ||
+                    message.contains("Conflict", ignoreCase = true) ||
                     message.contains("activa con esta ubicaci", ignoreCase = true)
+                val isDuplicateLocation = message.contains("activa con esta ubicaci", ignoreCase = true)
                 onError(
-                    if (isConflict) "Ya tienes una solicitud activa con esta ubicación y categoría. Revísala en Mis solicitudes."
-                    else "No se pudo publicar la solicitud. Verifica tu conexión."
+                    when {
+                        isConflict && isDuplicateLocation ->
+                            "Ya tienes una solicitud activa con esta ubicación y categoría. Revísala en Mis solicitudes."
+                        isConflict && serverMessage != null -> serverMessage
+                        isConflict ->
+                            "Ya tienes una solicitud activa con esta ubicación y categoría. Revísala en Mis solicitudes."
+                        else -> "No se pudo publicar la solicitud. Verifica tu conexión."
+                    }
                 )
                 Log.e("ClientViewModel", "Error creando solicitud: ${e.localizedMessage}")
             } finally {
@@ -149,6 +159,13 @@ class ClientViewModel(application: Application) : SharedViewModel(application) {
                 hideLoading()
                 showSnackbar("Profesional aceptado. Pueden iniciar el servicio.")
                 onComplete()
+            } catch (e: retrofit2.HttpException) {
+                hideLoading()
+                Log.e("ClientViewModel", "Error al aceptar profesional: HTTP ${e.code()} ${e.localizedMessage}")
+                showError(
+                    repository.backendErrorMessage(e)
+                        ?: "No se pudo aceptar al profesional. Inténtalo de nuevo."
+                )
             } catch (e: Exception) {
                 hideLoading()
                 Log.e("ClientViewModel", "Error al aceptar profesional: ${e.localizedMessage}")

@@ -1323,6 +1323,12 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
             )
             return
         }
+        if (detail.contains("servicio aceptado o en progreso", ignoreCase = true)) {
+            // Regla de negocio: ya hay un servicio ACCEPTED/IN_PROGRESS con
+            // este cliente/profesional en la misma categoría.
+            showWarning(detail)
+            return
+        }
         if (http?.code() == 409) {
             // La solicitud o la conversación ya se cerró (p. ej. el otro
             // participante finalizó). Refrescar para bloquear el chat ya mismo.
@@ -1813,6 +1819,13 @@ open class SharedViewModel(application: Application) : AndroidViewModel(applicat
                 hideLoading()
                 showSnackbar("Profesional aceptado. Pueden iniciar el servicio.")
                 onComplete()
+            } catch (e: retrofit2.HttpException) {
+                hideLoading()
+                Log.e("SharedViewModel", "Error al aceptar profesional: HTTP ${e.code()} ${e.localizedMessage}")
+                showError(
+                    repository.backendErrorMessage(e)
+                        ?: "No se pudo aceptar al profesional. Inténtalo de nuevo."
+                )
             } catch (e: Exception) {
                 hideLoading()
                 Log.e("SharedViewModel", "Error al aceptar profesional: ${e.localizedMessage}")
