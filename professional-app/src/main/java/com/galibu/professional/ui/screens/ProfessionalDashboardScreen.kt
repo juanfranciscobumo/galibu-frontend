@@ -1856,13 +1856,17 @@ fun ProfessionalDashboardScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = proCardBg),
                                 shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             ) {
                                 Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("Promedio", fontSize = 12.sp, color = proTextSec, fontWeight = FontWeight.Medium)
@@ -1879,7 +1883,9 @@ fun ProfessionalDashboardScreen(
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = proCardBg),
                                 shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             ) {
                                 Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text("Calificaciones", fontSize = 12.sp, color = proTextSec, fontWeight = FontWeight.Medium)
