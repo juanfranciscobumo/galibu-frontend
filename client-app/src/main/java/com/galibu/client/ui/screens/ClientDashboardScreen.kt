@@ -1071,14 +1071,16 @@ fun ClientDashboardScreen(
                     direct = true,
                     onStarted = { chatId ->
                         viewModel.selectJob(chatId)
+                        // Mantener el detalle visible mientras se resuelve el chat
+                        // para no pasar por la pestaña Profesionales antes de abrirlo.
+                        showProfessionalDetail = false
+                        if (professionalFromJobDetail) {
+                            professionalFromJobDetail = false
+                            showJobDetail = false
+                        }
                         onOpenChatFromProfessional(pro.id, chatId)
                     }
                 )
-                showProfessionalDetail = false
-                if (professionalFromJobDetail) {
-                    professionalFromJobDetail = false
-                    showJobDetail = false
-                }
             }
         )
     }
