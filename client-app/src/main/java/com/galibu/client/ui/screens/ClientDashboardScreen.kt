@@ -2090,7 +2090,16 @@ fun InicioTab(
         } else {
             filteredJobs.forEach { job ->
                 val applications = applicationsByParent[job.id].orEmpty()
-                val proPhotoUrl = professionalPhotoMap[job.professionalId]
+                // En una oferta publicada la tarjeta muestra al profesional que
+                // se postuló (el más reciente si hay varios); si aún no hay
+                // postulaciones conserva la foto del cliente.
+                val applicantProfessionalId = applications
+                    .maxByOrNull { it.createdAt }
+                    ?.professionalId
+                    ?.takeIf { it.isNotBlank() }
+                val professionalId = job.professionalId?.takeIf { it.isNotBlank() }
+                    ?: applicantProfessionalId
+                val proPhotoUrl = professionalPhotoMap[professionalId]
                 val cardUnread = (unreadCounts[job.id] ?: 0) +
                     applications.sumOf { unreadCounts[it.id] ?: 0 }
                 HomeJobRequestCard(
@@ -2244,12 +2253,15 @@ fun HomeJobRequestCard(
             onClick = onClick,
             infoContent = presenceContent,
             photoContent = {
-                val photoUrl = if (job.isDirectChat()) professionalPhotoUrl else clientPhotoUrl
+                val showsProfessional = job.isDirectChat() ||
+                    !job.professionalId.isNullOrBlank() ||
+                    applicationsCount > 0
+                val photoUrl = if (showsProfessional) professionalPhotoUrl else clientPhotoUrl
                 Box {
                     if (photoUrl != null) {
                         ZoomableImageUrl(
                             url = photoUrl,
-                            contentDescription = if (job.isDirectChat()) (job.professionalName ?: "Profesional") else "Cliente",
+                            contentDescription = if (showsProfessional) (job.professionalName ?: "Profesional") else "Cliente",
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
