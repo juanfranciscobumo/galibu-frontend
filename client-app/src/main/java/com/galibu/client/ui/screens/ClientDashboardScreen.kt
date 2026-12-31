@@ -1033,6 +1033,7 @@ fun ClientDashboardScreen(
         ProfessionalDetailScreen(
             professional = selectedProfessional!!,
             viewModel = viewModel,
+            showContactSection = !professionalFromJobDetail,
             onBack = {
                 showProfessionalDetail = false
                 professionalFromJobDetail = false
@@ -2838,7 +2839,9 @@ fun ProfessionalDetailScreen(
     viewModel: ClientViewModel,
     onBack: () -> Unit,
     onHire: (ProfessionalModel, Double) -> Unit,
-    onChat: (ProfessionalModel) -> Unit
+    onChat: (ProfessionalModel) -> Unit,
+    /** En el flujo solicitud abierta ▸ postulado ya existe chat: ocultar contacto. */
+    showContactSection: Boolean = true
 ) {
     var showRatingsSheet by remember { mutableStateOf(false) }
     var showOfferSheet by remember { mutableStateOf(false) }
@@ -3151,76 +3154,78 @@ fun ProfessionalDetailScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            if (showContactSection) {
+                Spacer(modifier = Modifier.height(16.dp))
 
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFE9F7EF)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE9F7EF)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFD9F0DF)),
-                            contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFD9F0DF)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Chat,
+                                    contentDescription = null,
+                                    tint = PolishGreen,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "Profesional disponible",
+                                    color = PolishGreen,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Contacta al profesional para conversar y acordar el precio por el chat.",
+                                    color = PolishGrayText,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Button(
+                            onClick = { onChat(professional) },
+                            colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Chat,
                                 contentDescription = null,
-                                tint = PolishGreen,
-                                modifier = Modifier.size(18.dp)
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
                             )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Profesional disponible",
-                                color = PolishGreen,
-                                fontSize = 15.sp,
+                                text = "Contactar profesional",
+                                color = Color.White,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Contacta al profesional para conversar y acordar el precio por el chat.",
-                                color = PolishGrayText,
-                                fontSize = 12.sp
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Button(
-                    onClick = { onChat(professional) },
-                    colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Chat,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Contactar profesional",
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
                 }
-                }
+
+                Spacer(modifier = Modifier.height(16.dp))
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 
