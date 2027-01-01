@@ -9,6 +9,7 @@ import com.galibu.core.data.model.FirebaseCategory
 import com.galibu.core.data.model.FirebaseDepartment
 import com.galibu.core.data.remote.ApiClient
 import com.galibu.core.data.remote.KeystoreTokenStorage
+import com.galibu.core.data.remote.SessionEvents
 import com.galibu.core.data.remote.SyncStateDto
 import com.galibu.core.data.remote.TokenStore
 import com.galibu.core.data.repository.GalibuRepository
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -65,6 +67,16 @@ object AppGraph {
 
     /** Notificación que la app muestra como banner in-app. Única para todo el proceso. */
     val activeBannerNotification = MutableStateFlow<AppNotification?>(null)
+
+    /** Aviso mostrado tras cerrar la sesión local por rechazo definitivo del servidor. */
+    data class SessionEndedNotice(val title: String, val message: String)
+
+    private val _sessionEndedNotice = MutableStateFlow<SessionEndedNotice?>(null)
+    val sessionEndedNotice: StateFlow<SessionEndedNotice?> = _sessionEndedNotice.asStateFlow()
+
+    fun dismissSessionEndedNotice() {
+        _sessionEndedNotice.value = null
+    }
 
     /**
      * La app está en primer plano. Lo actualiza la Activity principal y lo usa
@@ -143,6 +155,30 @@ object AppGraph {
                     Log.e("AppGraph", "Error restaurando sesión: ${e.localizedMessage}")
                 } finally {
                     _sessionReady.value = true
+                }
+            }
+
+            // Refresh rechazado de forma definitiva (sesión reemplazada por
+            // otro dispositivo, tokens revocados, etc.): limpiar la sesión
+            // local sin llamar a /auth/logout y avisar en la UI.
+            processScope.launch {
+                SessionEvents.ended.filterNotNull().collect { ended ->
+                    SessionEvents.consumeEnded()
+                    try {
+                        repo.endSessionLocally()
+                    } catch (e: Exception) {
+                        Log.e("AppGraph", "Error cerrando sesión local: ${e.localizedMessage}")
+                    }
+                    val message = if (ended.code == SessionEvents.REASON_SESSION_REPLACED) {
+                        ended.message?.takeIf { it.isNotBlank() }
+                            ?: SessionEvents.DEFAULT_SESSION_REPLACED_MESSAGE
+                    } else {
+                        SessionEvents.GENERIC_SESSION_ENDED_MESSAGE
+                    }
+                    _sessionEndedNotice.value = SessionEndedNotice(
+                        title = "Sesión cerrada",
+                        message = message
+                    )
                 }
             }
 

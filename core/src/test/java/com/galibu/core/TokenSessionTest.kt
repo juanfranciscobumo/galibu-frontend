@@ -1,8 +1,10 @@
 package com.galibu.core
 
 import com.galibu.core.data.remote.InMemoryTokenStorage
+import com.galibu.core.data.remote.SessionRejectedException
 import com.galibu.core.data.remote.TokenAuthenticator
 import com.galibu.core.data.remote.TokenStore
+import com.galibu.core.data.remote.parseSessionError
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -121,6 +123,65 @@ class TokenSessionTest {
 
         assertNull(auth.authenticate(null, denied(request())))
         assertTrue(!store.hasTokens())
+    }
+
+    @Test
+    fun `authenticator reports session replaced reason and clears tokens`() {
+        val store = TokenStore(InMemoryTokenStorage())
+        store.saveTokens("old-access", "revoked-refresh")
+        var endedCode: String? = "unset"
+        var endedMessage: String? = "unset"
+        val auth = TokenAuthenticator(
+            store = store,
+            refreshCall = {
+                throw SessionRejectedException("SESSION_REPLACED", "Tu sesión se cerró.")
+            },
+            onSessionEnded = { code, message ->
+                endedCode = code
+                endedMessage = message
+            }
+        )
+
+        assertNull(auth.authenticate(null, denied(request())))
+        assertTrue(!store.hasTokens())
+        assertEquals("SESSION_REPLACED", endedCode)
+        assertEquals("Tu sesión se cerró.", endedMessage)
+    }
+
+    @Test
+    fun `authenticator reports backend reason from 401 refresh body`() {
+        val store = TokenStore(InMemoryTokenStorage())
+        store.saveTokens("old-access", "revoked-refresh")
+        var endedCode: String? = null
+        var endedMessage: String? = null
+        val body = """{"status":401,"code":"SESSION_REPLACED","message":"Sesión reemplazada."}"""
+        val auth = TokenAuthenticator(
+            store = store,
+            refreshCall = {
+                throw HttpException(
+                    retrofit2.Response.error<Any>(401, body.toResponseBody())
+                )
+            },
+            onSessionEnded = { code, message ->
+                endedCode = code
+                endedMessage = message
+            }
+        )
+
+        assertNull(auth.authenticate(null, denied(request())))
+        assertTrue(!store.hasTokens())
+        assertEquals("SESSION_REPLACED", endedCode)
+        assertEquals("Sesión reemplazada.", endedMessage)
+    }
+
+    @Test
+    fun `parseSessionError extracts code and message from backend body`() {
+        val (code, message) = parseSessionError(
+            """{"status":401,"code":"SESSION_REPLACED","message":"Tu sesión se cerró."}"""
+        )
+
+        assertEquals("SESSION_REPLACED", code)
+        assertEquals("Tu sesión se cerró.", message)
     }
 
     @Test

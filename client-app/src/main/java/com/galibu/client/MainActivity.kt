@@ -44,6 +44,7 @@ import com.galibu.core.ui.theme.GalibuTheme
 import com.galibu.core.ui.theme.PolishBlue
 import com.galibu.core.ui.components.GalibuLoadingOverlay
 import com.galibu.core.ui.components.GalibuAlertDialog
+import com.galibu.core.ui.components.GalibuAlertType
 import com.galibu.core.data.remote.ApiConfig
 import com.galibu.core.data.telemetry.AppTelemetry
 import androidx.lifecycle.ViewModelProvider
@@ -131,6 +132,7 @@ class MainActivity : ComponentActivity() {
                 val isGlobalLoading = if (activeRole == "PROFESSIONAL") proIsGlobalLoading else clientIsGlobalLoading
                 val globalLoadingMessage = if (activeRole == "PROFESSIONAL") proGlobalLoadingMessage else clientGlobalLoadingMessage
                 val globalAlert by viewModel.globalAlert.collectAsState()
+                val sessionEndedNotice by com.galibu.core.data.AppGraph.sessionEndedNotice.collectAsState()
                 val snackbarHostState = remember { SnackbarHostState() }
                 var pendingDetailJobId by remember { mutableStateOf<String?>(null) }
                 // Señal para pedir al dashboard volver a Inicio (p. ej. tras calificar).
@@ -185,6 +187,9 @@ class MainActivity : ComponentActivity() {
                         currentRoute = "AUTH"
                         viewModel.resetSessionState()
                         proViewModel.resetSessionState()
+                    } else {
+                        // Un login nuevo descarta cualquier aviso de sesión anterior.
+                        com.galibu.core.data.AppGraph.dismissSessionEndedNotice()
                     }
                 }
 
@@ -531,6 +536,24 @@ class MainActivity : ComponentActivity() {
                                         onDismissRequest = { proViewModel.dismissAlert() }
                                     )
                                 }
+                            }
+
+                            // Sesión cerrada desde el servidor (p. ej. login en
+                            // otro dispositivo). Vive fuera de los ViewModels
+                            // para sobrevivir al reset de sesión y verse en AUTH.
+                            sessionEndedNotice?.let { notice ->
+                                GalibuAlertDialog(
+                                    title = notice.title,
+                                    message = notice.message,
+                                    type = GalibuAlertType.WARNING,
+                                    confirmText = "Entendido",
+                                    onConfirm = {
+                                        com.galibu.core.data.AppGraph.dismissSessionEndedNotice()
+                                    },
+                                    onDismissRequest = {
+                                        com.galibu.core.data.AppGraph.dismissSessionEndedNotice()
+                                    }
+                                )
                             }
 
                             SnackbarHost(hostState = snackbarHostState)

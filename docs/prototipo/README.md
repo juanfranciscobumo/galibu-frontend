@@ -9,8 +9,8 @@ mismos textos, estados, reglas de negocio, colores y componentes.
 1. Abre `docs/prototipo/index.html` en Chrome, Edge o Firefox (doble clic o arrastrar al navegador).
 2. No requiere servidor, compilación ni conexión: todo es HTML/CSS/JS local.
 
-A la izquierda está el **panel demo** (solo fuera del teléfono): cuentas demo, flujos sugeridos y
-**Reiniciar demo**. El teléfono simula la app real con status bar 9:41, sin controles demo dentro.
+A la izquierda está el **panel demo** (solo fuera del teléfono): cuentas demo, flujos sugeridos,
+**Simular otro dispositivo** y **Reiniciar demo**. El teléfono simula la app real con status bar 9:41, sin controles demo dentro.
 
 ## Cuentas demo
 
@@ -29,7 +29,11 @@ navegador.
 - **Autenticación:** splash, login (correo/contraseña y Google simulado), registro en 4 pasos
   (foto, rol y datos, ubicación con GPS simulado, contraseña y términos) y recuperación de
   contraseña en 3 pasos. En la recuperación, el prototipo muestra el código demo enviado
-  porque no hay correo real.
+  porque no hay correo real. Hay **sesión única por cuenta**: si la misma cuenta inicia sesión
+  en otro dispositivo, la sesión anterior se invalida y vuelve al login con el aviso
+  "Sesión cerrada" ("Tu sesión se cerró porque alguien inició sesión con tu cuenta en otro
+  dispositivo o cambió el acceso a tu cuenta. Vuelve a iniciar sesión."). En el prototipo se
+  reproduce con el botón **Simular otro dispositivo** del panel demo.
 - **Clienta:** Inicio (solicitudes visibles según estado, directorio, postulación), publicar
   solicitud (categoría personalizada, foto, GPS, presupuesto opcional), detalle de solicitud,
   profesionales (filtros por categoría), detalle del profesional, calificaciones y reseñas,
@@ -85,6 +89,9 @@ navegador.
   almacenamiento y restaura el seed inicial.
 - El pago de Bues Pro y los códigos/Google son simulaciones locales; no se envía nada a
   ningún servidor ni se procesa dinero real.
+- **Simular otro dispositivo** del panel demo cierra la sesión local sin pasar por el logout
+  normal y muestra el mismo aviso de sesión reemplazada que la app real al recibir
+  `SESSION_REPLACED` del backend.
 
 ## Estructura
 

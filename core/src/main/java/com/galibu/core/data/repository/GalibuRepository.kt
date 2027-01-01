@@ -30,6 +30,7 @@ import com.galibu.core.data.remote.TokenStore
 import com.galibu.core.data.remote.UpdateProfileDto
 import com.galibu.core.data.remote.WalletTransactionDto
 import com.galibu.core.data.remote.RequestTrace
+import com.galibu.core.data.remote.SessionEvents
 import com.galibu.core.data.telemetry.AppTelemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -606,6 +607,7 @@ class GalibuRepository(
             return "No se pudo iniciar sesión con Google. Inténtalo nuevamente."
         }
         tokenStore.saveTokens(auth.accessToken, auth.refreshToken)
+        SessionEvents.consumeEnded()
         val backendUser = auth.user
             ?: return "No se pudo iniciar sesión. Inténtalo nuevamente."
         // Existing account material: the backend owns the role. The frontend
@@ -705,6 +707,7 @@ class GalibuRepository(
                 return@withTransaction "No se pudo iniciar sesión. Inténtalo nuevamente."
             }
             tokenStore.saveTokens(auth.accessToken, auth.refreshToken)
+            SessionEvents.consumeEnded()
             val profile = auth.user
             if (profile == null) {
                 tokenStore.clear()
@@ -785,6 +788,7 @@ class GalibuRepository(
         telemetryEvent: String
     ): String? {
         tokenStore.saveTokens(auth.accessToken, auth.refreshToken)
+        SessionEvents.consumeEnded()
         val profile = auth.user
         if (profile == null) {
             tokenStore.clear()
@@ -809,6 +813,7 @@ class GalibuRepository(
             if (!googleIdToken.isNullOrBlank()) {
                 val resp = apiService.google(GoogleLoginRequestDto(googleIdToken, role, "REGISTER"))
                 tokenStore.saveTokens(resp.accessToken, resp.refreshToken)
+                SessionEvents.consumeEnded()
                 resp.user ?: throw IllegalStateException("El servidor no retornó el perfil.")
             } else if (password.isNotBlank()) {
                 try {
@@ -816,6 +821,7 @@ class GalibuRepository(
                         RegisterRequestDto(name, normalizedEmail, phone, password, role, department, municipality, address)
                     )
                     tokenStore.saveTokens(resp.accessToken, resp.refreshToken)
+                    SessionEvents.consumeEnded()
                     resp.user ?: throw IllegalStateException("El servidor no retornó el perfil.")
                 } catch (e: HttpException) {
                     if (e.code() != 409) throw e
@@ -1052,37 +1058,45 @@ class GalibuRepository(
     }
 
     suspend fun deleteAccount(): String? = withContext(Dispatchers.IO) {
+        // El backend revoca los tokens al eliminar la cuenta; silenciar el
+        // aviso de sesión reemplazada por si un refresh en vuelo falla.
+        SessionEvents.mute()
+        SessionEvents.consumeEnded()
         try {
-            apiService.deleteMe()
-        } catch (e: HttpException) {
-            if (e.code() == 409) {
-                return@withContext "No puedes eliminar tu cuenta mientras tengas solicitudes activas."
+            try {
+                apiService.deleteMe()
+            } catch (e: HttpException) {
+                if (e.code() == 409) {
+                    return@withContext "No puedes eliminar tu cuenta mientras tengas solicitudes activas."
+                }
+                return@withContext "No se pudo eliminar la cuenta en el servidor."
+            } catch (e: IOException) {
+                return@withContext "Sin conexión: no se pudo eliminar la cuenta."
+            } catch (e: Exception) {
+                return@withContext "No se pudo eliminar la cuenta: ${e.localizedMessage}"
             }
-            return@withContext "No se pudo eliminar la cuenta en el servidor."
-        } catch (e: IOException) {
-            return@withContext "Sin conexión: no se pudo eliminar la cuenta."
-        } catch (e: Exception) {
-            return@withContext "No se pudo eliminar la cuenta: ${e.localizedMessage}"
+            // La cuenta queda desactivada y el backend ya revocó los tokens.
+            // Purgar TODO el estado local evita que la siguiente sesión vea datos
+            // del usuario anterior (jobs, chats, notificaciones y perfiles).
+            repositoryScope.cancel()
+            repositoryScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+            lastRefreshJobsMs = 0L
+            tokenStore.clear()
+            firebaseService.firebaseSignOut()
+            try {
+                jobRequestDao.deleteAllJobs()
+                userProfileDao.deleteAllUserProfiles()
+                chatMessageDao.deleteAllChatMessages()
+                notificationDao.deleteAllNotifications()
+            } catch (e: Exception) {
+                Log.e("GalibuRepository", "Error purgando Room tras eliminar cuenta: ${e.localizedMessage}")
+            }
+            setCurrentUser(null)
+            AppTelemetry.event("profile.delete")
+            null
+        } finally {
+            SessionEvents.unmute()
         }
-        // La cuenta queda desactivada y el backend ya revocó los tokens.
-        // Purgar TODO el estado local evita que la siguiente sesión vea datos
-        // del usuario anterior (jobs, chats, notificaciones y perfiles).
-        repositoryScope.cancel()
-        repositoryScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-        lastRefreshJobsMs = 0L
-        tokenStore.clear()
-        firebaseService.firebaseSignOut()
-        try {
-            jobRequestDao.deleteAllJobs()
-            userProfileDao.deleteAllUserProfiles()
-            chatMessageDao.deleteAllChatMessages()
-            notificationDao.deleteAllNotifications()
-        } catch (e: Exception) {
-            Log.e("GalibuRepository", "Error purgando Room tras eliminar cuenta: ${e.localizedMessage}")
-        }
-        setCurrentUser(null)
-        AppTelemetry.event("profile.delete")
-        null
     }
 
     suspend fun walletHistory(): List<WalletTransactionDto> = withContext(Dispatchers.IO) {
@@ -1144,20 +1158,44 @@ class GalibuRepository(
     }
 
     suspend fun logout() {
-        // Revocar sesiones/refresh + dispositivos en backend antes de borrar
-        // tokens locales. Si no hay red, igual se cierra la sesión local.
+        // Un logout explícito revoca los tokens en el backend; cualquier
+        // refresh en vuelo de esta misma sesión no debe mostrar el aviso de
+        // "sesión reemplazada".
+        SessionEvents.mute()
+        SessionEvents.consumeEnded()
         try {
-            apiService.logout()
-        } catch (e: Exception) {
-            Log.w("GalibuRepository", "No se pudo revocar sesión en backend: ${e.localizedMessage}")
+            // Revocar sesiones/refresh + dispositivos en backend antes de borrar
+            // tokens locales. Si no hay red, igual se cierra la sesión local.
+            try {
+                apiService.logout()
+            } catch (e: Exception) {
+                Log.w("GalibuRepository", "No se pudo revocar sesión en backend: ${e.localizedMessage}")
+            }
+            purgeLocalSession()
+            AppTelemetry.event("auth.logout")
+        } finally {
+            SessionEvents.unmute()
         }
-        // No permitir que jobs async de A sobrescriban session B.
+    }
+
+    /**
+     * Limpia la sesión local cuando el servidor ya rechazó el refresh de forma
+     * definitiva (p. ej. otra sesión inició con la misma cuenta). No llama a
+     * `/auth/logout` para no revocar los tokens de la sesión nueva.
+     */
+    suspend fun endSessionLocally() {
+        purgeLocalSession()
+        AppTelemetry.event("auth.session_ended")
+    }
+
+    private suspend fun purgeLocalSession() {
+        // No permitir que jobs async de la sesión anterior sobrescriban la siguiente.
         repositoryScope.cancel()
         repositoryScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         lastRefreshJobsMs = 0L
         tokenStore.clear()
         firebaseService.firebaseSignOut()
-        
+
         withContext(Dispatchers.IO) {
             try {
                 // Completely purge local Room database to prevent caching or stale state issues for the next user session
@@ -1170,7 +1208,6 @@ class GalibuRepository(
             }
         }
         setCurrentUser(null)
-        AppTelemetry.event("auth.logout")
     }
 
     /**

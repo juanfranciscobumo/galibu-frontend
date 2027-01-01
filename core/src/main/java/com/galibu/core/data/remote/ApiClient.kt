@@ -54,7 +54,12 @@ object ApiClient {
             .create()
     }
 
-    fun authedService(store: TokenStore): ApiService {
+    fun authedService(
+        store: TokenStore,
+        onSessionEnded: (String?, String?) -> Unit = { code, message ->
+            SessionEvents.notifyEnded(code, message)
+        }
+    ): ApiService {
         val bare = bareService()
         val client = baseClient().newBuilder()
             .addInterceptor(networkLogging())
@@ -70,18 +75,30 @@ object ApiClient {
                 }
                 chain.proceed(request)
             }
-            .authenticator(TokenAuthenticator(store) { refreshToken ->
-                // null solo ante rechazo definitivo (401/403); el resto se lanza
-                // para que TokenAuthenticator conserve la sesión en fallos
-                // transitorios (red, timeouts, 5xx).
-                val res = bare.refresh(RefreshRequestDto(refreshToken)).execute()
-                when {
-                    res.isSuccessful -> res.body()
-                        ?: throw java.io.IOException("Respuesta de refresh vacía")
-                    res.code() == 401 || res.code() == 403 -> null
-                    else -> throw retrofit2.HttpException(res)
-                }
-            })
+            .authenticator(TokenAuthenticator(
+                store = store,
+                refreshCall = { refreshToken ->
+                    // Solo un rechazo definitivo (401/403) termina la sesión;
+                    // el resto se lanza para que TokenAuthenticator conserve la
+                    // sesión en fallos transitorios (red, timeouts, 5xx).
+                    val res = bare.refresh(RefreshRequestDto(refreshToken)).execute()
+                    when {
+                        res.isSuccessful -> res.body()
+                            ?: throw java.io.IOException("Respuesta de refresh vacía")
+                        res.code() == 401 || res.code() == 403 -> {
+                            val errorBody = try {
+                                res.errorBody()?.string()
+                            } catch (ignored: Exception) {
+                                null
+                            }
+                            val (code, message) = parseSessionError(errorBody)
+                            throw SessionRejectedException(code, message)
+                        }
+                        else -> throw retrofit2.HttpException(res)
+                    }
+                },
+                onSessionEnded = onSessionEnded
+            ))
             .build()
         return Retrofit.Builder()
             .baseUrl(ApiConfig.baseUrl)
