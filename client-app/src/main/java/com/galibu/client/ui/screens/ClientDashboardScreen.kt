@@ -7998,7 +7998,89 @@ fun ClientJobDetailScreen(
                         footer = {
                             val appUnread = unreadCounts[application.id] ?: 0
                             val appStatus = application.status.uppercase()
-                            Column(modifier = Modifier.fillMaxWidth()) {
+                            val canHireReject = appStatus in listOf("NEGOTIATING", "NEGOCIANDO")
+                            if (canHireReject) {
+                                // Tres acciones compactas en una sola fila para no
+                                // alargar el detalle de la solicitud.
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Button(
+                                        onClick = { onOpenChat(application.id) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            "Chat",
+                                            color = Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                        if (appUnread > 0) {
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(16.dp)
+                                                    .clip(CircleShape)
+                                                    .background(ErrorRed)
+                                                    .border(1.5.dp, Color.White, CircleShape),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = if (appUnread > 9) "9+" else "$appUnread",
+                                                    color = Color.White,
+                                                    fontSize = 8.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Button(
+                                        onClick = { applicationToHire = application },
+                                        colors = ButtonDefaults.buttonColors(containerColor = PolishGreen),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            "Contratar",
+                                            color = Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = { applicationToReject = application },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, ErrorRed),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Default.Close, contentDescription = null, tint = ErrorRed, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            "Rechazar",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            } else {
                                 Button(
                                     onClick = { onOpenChat(application.id) },
                                     colors = ButtonDefaults.buttonColors(containerColor = PolishBlue),
@@ -8035,42 +8117,6 @@ fun ClientJobDetailScreen(
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
-                                    }
-                                }
-                                // Mismas acciones que el chat de la postulación:
-                                // contratar o rechazar al profesional desde el detalle.
-                                if (appStatus in listOf("NEGOTIATING", "NEGOCIANDO")) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Button(
-                                        onClick = { applicationToHire = application },
-                                        colors = ButtonDefaults.buttonColors(containerColor = PolishGreen),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            "Contratar profesional",
-                                            color = Color.White,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    OutlinedButton(
-                                        onClick = { applicationToReject = application },
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, ErrorRed),
-                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(Icons.Default.Close, contentDescription = null, tint = ErrorRed, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            "Rechazar profesional",
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
                                     }
                                 }
                             }
