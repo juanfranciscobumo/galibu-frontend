@@ -64,8 +64,10 @@ navegador.
    cuenta (bloqueada si hay solicitudes activas, como en el backend).
 
 **Profesional (Andrés)**
-1. Inicio → "Servicio de Plomería" (consulta directa de Laura) → Chat → "Aceptar solicitud" →
-   "Iniciar servicio" con el código `731204` → "Finalizar servicio" → calificar a la clienta.
+1. Inicio → "Servicio de Plomería" (consulta directa de Laura) → en "Solicitud de servicio" pulsa
+   "Aceptar" o "Rechazar" (las mismas acciones del chat, donde aparecen como "Aceptar solicitud" y
+   "Rechazar solicitud") → tras aceptar, "Iniciar servicio" con el código `731204` → "Finalizar
+   servicio" → calificar a la clienta.
 2. Inicio → "Solicitudes" → elige una abierta (por ejemplo "Cambio de tubería en el baño") →
    "Chat con Marta Ríos" → envía el primer mensaje para crear la postulación.
 3. Inicio → "Destape de sifón en el baño" (historial) → "Calificar al cliente" (pendiente).

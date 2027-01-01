@@ -630,6 +630,7 @@ fun ProfessionalDashboardScreen(
     // Confirmación explícita antes de cerrar el servicio: la calificación es
     // opcional, pero finalizar nunca debe ocurrir solo por abrir o cerrar una hoja.
     var showProFinalizeConfirm by remember { mutableStateOf(false) }
+    var showProRejectConsultConfirm by remember { mutableStateOf(false) }
     var clientRatings by remember { mutableStateOf<List<RatingDto>>(emptyList()) }
     var showClientRatingsHistory by remember { mutableStateOf(false) }
     // Diálogo de código de verificación para iniciar el servicio.
@@ -2652,7 +2653,7 @@ fun ProfessionalDashboardScreen(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = if (detailStatus == "NEGOTIATING") {
-                                            "Acepta la solicitud desde el chat para poder iniciar el servicio."
+                                            "Acepta la solicitud para poder iniciar el servicio."
                                         } else if (isApplication) {
                                             "El cliente aceptó tu postulación. Inicia el servicio cuando llegues."
                                         } else {
@@ -2662,7 +2663,39 @@ fun ProfessionalDashboardScreen(
                                         fontSize = 12.sp
                                     )
                                     Spacer(modifier = Modifier.height(12.dp))
-                                    if (!(detailStatus == "NEGOTIATING" && !isApplication)) {
+                                    if (detailStatus == "NEGOTIATING" && !isApplication) {
+                                        // Mismas acciones que el chat de la consulta
+                                        // directa, también disponibles desde el detalle.
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Button(
+                                                onClick = { viewModel.professionalAccept(realJob?.id ?: detail.id) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = PolishGreen),
+                                                shape = RoundedCornerShape(12.dp),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Aceptar", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            OutlinedButton(
+                                                onClick = { showProRejectConsultConfirm = true },
+                                                shape = RoundedCornerShape(12.dp),
+                                                border = BorderStroke(1.dp, ErrorRed),
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorRed),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(Icons.Default.Close, contentDescription = null, tint = ErrorRed, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Rechazar", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    } else {
                                         Button(
                                             onClick = {
                                                 startServiceVerificationCode = ""
@@ -3016,6 +3049,24 @@ fun ProfessionalDashboardScreen(
 }
 }
 }
+    if (showProRejectConsultConfirm && selectedJobForProfileDetails != null) {
+        GalibuAlertDialog(
+            title = "Rechazar solicitud",
+            message = "¿Deseas rechazar esta consulta? La conversación se cerrará y el cliente será notificado.",
+            type = GalibuAlertType.WARNING,
+            confirmText = "Rechazar",
+            dismissText = "Cancelar",
+            confirmColor = ErrorRed,
+            onConfirm = {
+                showProRejectConsultConfirm = false
+                selectedJobForProfileDetails?.id?.let { id ->
+                    viewModel.cancelJob(id, "El profesional rechazó la consulta")
+                }
+            },
+            onDismissRequest = { showProRejectConsultConfirm = false }
+        )
+    }
+
     // Finalizar servicio: confirmación explícita. Solo este botón cierra el
     // trabajo; abrir o cerrar la hoja de calificación después no cambia el estado.
     if (showProFinalizeConfirm && selectedJobForProfileDetails != null) {
