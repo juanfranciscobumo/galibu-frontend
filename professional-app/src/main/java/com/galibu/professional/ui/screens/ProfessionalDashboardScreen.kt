@@ -699,7 +699,10 @@ fun ProfessionalDashboardScreen(
         AppGraph.syncEvents.collect { scope ->
             when (scope) {
                 SyncScope.JOBS -> {
-                    if (selectedJobForProfileDetails == null &&
+                    // Solo refrescar la lista si el detalle no está tapando la
+                    // pantalla; con el detalle abierto se refresca su snapshot.
+                    if (selectedClientProfile == null &&
+                        selectedJobForProfileDetails == null &&
                         (selectedTab == "Inicio" || selectedTab == "Mensajes")
                     ) {
                         viewModel.refreshMyJobs(force = true)
@@ -757,6 +760,10 @@ fun ProfessionalDashboardScreen(
             }
         } else {
             selectedClientProfile = null
+            // Si se cerró el detalle, no dejar la solicitud seleccionada: su
+            // colector de snapshot seguiría vivo y bloquearía el refresco de
+            // Inicio ante cambios en tiempo real.
+            selectedJobForProfileDetails = null
             isLoadingClientProfile = false
         }
     }
@@ -2397,7 +2404,10 @@ fun ProfessionalDashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
-                        onClick = { selectedClientIdForProfile = null },
+                        onClick = {
+                            selectedClientIdForProfile = null
+                            selectedJobForProfileDetails = null
+                        },
                         modifier = Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(12.dp))
