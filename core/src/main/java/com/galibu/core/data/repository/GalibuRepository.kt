@@ -1555,6 +1555,33 @@ class GalibuRepository(
             throw e
         }
         insertJobSafe(accepted)
+        // El backend cubre la solicitud padre (ASSIGNED + profesional elegido)
+        // y cierra a las demás postulaciones, pero la respuesta solo trae la
+        // postulación aceptada. Reflejar el padre de inmediato en Room para que
+        // el detalle cambie sin salir y volver a entrar; luego se confirma con
+        // el estado real del servidor (si falla, queda la actualización local).
+        val parentId = accepted.parentJobId
+        if (!parentId.isNullOrBlank()) {
+            try {
+                val localParent = jobRequestDao.getJobByIdSync(parentId)
+                if (localParent != null) {
+                    insertJobSafe(
+                        localParent.copy(
+                            status = "ASSIGNED",
+                            professionalId = accepted.professionalId,
+                            professionalName = accepted.professionalName
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e("GalibuRepository", "No se pudo actualizar el padre tras aceptar: ${e.localizedMessage}")
+            }
+            try {
+                insertJobSafe(apiService.getJob(parentId))
+            } catch (e: Exception) {
+                Log.e("GalibuRepository", "No se pudo refrescar el padre tras aceptar: ${e.localizedMessage}")
+            }
+        }
         AppTelemetry.event("job.client_accept", mapOf("jobId" to jobId))
         accepted
     }

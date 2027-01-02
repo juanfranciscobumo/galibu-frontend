@@ -602,13 +602,25 @@ fun ClientDashboardScreen(
         if (returnToInicioSignal > 0) returnToInicioAfterRating()
     }
 
-    // Si la lista se actualiza (push o sondeo) y el detalle está abierto, el
-    // detalle debe reflejar el mismo estado sin cerrarse ni quedar viejo.
+    // Si la lista se actualiza (push, sondeo o una acción del cliente) y el
+    // detalle está abierto, debe reflejar el mismo estado sin cerrarse ni
+    // quedar viejo. Cuando el cliente contrata desde una solicitud publicada,
+    // el padre pasa a ASSIGNED y el servicio activo es la postulación aceptada:
+    // mostrar esa postulación de inmediato (profesional, código y chat).
     LaunchedEffect(allJobs, showJobDetail) {
-        val id = selectedJobDetail?.id ?: return@LaunchedEffect
-        if (showJobDetail) {
-            allJobs.find { it.id == id }?.let { selectedJobDetail = it }
-        }
+        val current = selectedJobDetail ?: return@LaunchedEffect
+        if (!showJobDetail) return@LaunchedEffect
+        val fresh = allJobs.find { it.id == current.id } ?: current
+        val assignedChild = if (fresh.parentJobId == null && fresh.status.equals("ASSIGNED", ignoreCase = true)) {
+            allJobs.firstOrNull { child ->
+                child.parentJobId == fresh.id && child.status.uppercase() in listOf(
+                    "ACCEPTED", "ACEPTADO", "IN_PROGRESS", "EN_PROGRESO",
+                    "PENDING_RATING", "PENDIENTE_CALIFICACION",
+                    "COMPLETED", "COMPLETADO"
+                )
+            }
+        } else null
+        selectedJobDetail = assignedChild ?: fresh
     }
 
     LaunchedEffect(pendingDetailJobId, allJobs) {
